@@ -97,6 +97,15 @@ func (s *Server) handleSimilarProfiles(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"matches": out})
 }
 
+func validProfileGender(gender string) bool {
+	switch gender {
+	case "unspecified", "male", "female", "nonbinary", "other":
+		return true
+	default:
+		return false
+	}
+}
+
 func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())
 	qp := r.URL.Query()
@@ -105,6 +114,7 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 	pageSize := parseIntDefault(qp.Get("pageSize"), 24, 1, 60)
 	search := strings.TrimSpace(qp.Get("q"))
 	categoryID := strings.TrimSpace(qp.Get("categoryId"))
+	gender := strings.TrimSpace(qp.Get("gender"))
 	ratedFilter := strings.TrimSpace(qp.Get("rated")) // all, rated, unrated
 	scoreAttr := strings.TrimSpace(qp.Get("scoreAttr"))
 	minScoreStr := strings.TrimSpace(qp.Get("minScore"))
@@ -134,6 +144,15 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 	if categoryID != "" {
 		where = append(where, "p.category_id = ?")
 		args = append(args, categoryID)
+	}
+
+	if gender != "" && gender != "all" {
+		if !validProfileGender(gender) {
+			writeError(w, http.StatusBadRequest, "invalid gender filter")
+			return
+		}
+		where = append(where, "p.gender = ?")
+		args = append(args, gender)
 	}
 
 	switch ratedFilter {
@@ -203,7 +222,7 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 
 	offset := (page - 1) * pageSize
 	listQuery := fmt.Sprintf(`
-		SELECT p.id, p.display_name, p.nickname, COALESCE(p.category_id, ''),
+		SELECT p.id, p.display_name, p.nickname, p.gender, COALESCE(p.category_id, ''),
 		       COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
 		       p.description, p.avatar_seed, p.avatar_path,
 		       COALESCE(p.linked_member_id, ''), p.created_by, p.created_at, p.updated_at,
@@ -233,14 +252,14 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 
 	for rows.Next() {
 		var (
-			id, displayName, nickname, catID, catName, catColor, desc, avatarSeed, avatarPath, linkedMemID, createdBy, createdAt, updatedAt string
+			id, displayName, nickname, gender, catID, catName, catColor, desc, avatarSeed, avatarPath, linkedMemID, createdBy, createdAt, updatedAt string
 			ratingCount                                                                                                                      int64
 			looksAvg, compAvg, realAvg, humbleAvg, normAvg                                                                                   sql.NullFloat64
 			myRatID                                                                                                                          sql.NullString
 			myLooks, myComp, myReal, myHumble, myNorm                                                                                        sql.NullInt64
 		)
 		if err := rows.Scan(
-			&id, &displayName, &nickname, &catID, &catName, &catColor,
+			&id, &displayName, &nickname, &gender, &catID, &catName, &catColor,
 			&desc, &avatarSeed, &avatarPath, &linkedMemID, &createdBy, &createdAt, &updatedAt,
 			&ratingCount, &looksAvg, &compAvg, &realAvg, &humbleAvg, &normAvg,
 			&myRatID, &myLooks, &myComp, &myReal, &myHumble, &myNorm,
@@ -263,6 +282,7 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 			"id":             id,
 			"displayName":    displayName,
 			"nickname":       nickname,
+			"gender":         gender,
 			"categoryId":     catID,
 			"categoryName":   catName,
 			"categoryColor":  catColor,
@@ -311,6 +331,7 @@ func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		DisplayName string   `json:"displayName"`
 		Nickname    string   `json:"nickname"`
+		Gender      string   `json:"gender"`
 		CategoryID  string   `json:"categoryId"`
 		Description string   `json:"description"`
 		Tags        []string `json:"tags"`
@@ -322,6 +343,13 @@ func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
 	req.DisplayName = strings.TrimSpace(req.DisplayName)
 	if req.DisplayName == "" || len(req.DisplayName) > 80 {
 		writeError(w, http.StatusBadRequest, "display name is required (1-80 characters)")
+		return
+	}
+	if req.Gender == "" {
+		req.Gender = "unspecified"
+	}
+	if !validProfileGender(req.Gender) {
+		writeError(w, http.StatusBadRequest, "invalid gender")
 		return
 	}
 	req.Nickname = strings.TrimSpace(req.Nickname)
@@ -350,6 +378,7 @@ func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
 		ID:                        id,
 		DisplayName:               req.DisplayName,
 		Nickname:                  req.Nickname,
+		Gender:                    req.Gender,
 		CategoryID:                catNull,
 		Description:               req.Description,
 		AvatarSeed:                auth.NewID("seed"),
@@ -387,6 +416,7 @@ func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
 			"id":          prof.ID,
 			"displayName": prof.DisplayName,
 			"nickname":    prof.Nickname,
+			"gender":      prof.Gender,
 			"categoryId":  prof.CategoryID.String,
 			"description": prof.Description,
 			"avatarSeed":  prof.AvatarSeed,
@@ -451,6 +481,7 @@ func (s *Server) handleGetProfile(w http.ResponseWriter, r *http.Request) {
 			"id":             prof.ID,
 			"displayName":    prof.DisplayName,
 			"nickname":       prof.Nickname,
+			"gender":         prof.Gender,
 			"categoryId":     prof.CategoryID.String,
 			"categoryName":   prof.CategoryName,
 			"categoryColor":  prof.CategoryColor,
@@ -570,6 +601,7 @@ func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		DisplayName string    `json:"displayName"`
 		Nickname    string    `json:"nickname"`
+		Gender      *string   `json:"gender"`
 		CategoryID  string    `json:"categoryId"`
 		Description string    `json:"description"`
 		Tags        *[]string `json:"tags"`
@@ -598,9 +630,19 @@ func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 		catNull = sql.NullString{String: strings.TrimSpace(req.CategoryID), Valid: true}
 	}
 
+	gender := sql.NullString{}
+	if req.Gender != nil {
+		if !validProfileGender(*req.Gender) {
+			writeError(w, http.StatusBadRequest, "invalid gender")
+			return
+		}
+		gender = sql.NullString{String: *req.Gender, Valid: true}
+	}
+
 	if _, err := q.UpdateProfile(r.Context(), sqlcdb.UpdateProfileParams{
 		DisplayName: req.DisplayName,
 		Nickname:    strings.TrimSpace(req.Nickname),
+		Gender:      gender,
 		CategoryID:  catNull,
 		Description: strings.TrimSpace(req.Description),
 		UpdatedAt:   now,

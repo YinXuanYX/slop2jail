@@ -105,6 +105,7 @@ type Profile struct {
 	DeletedAt                 sql.NullString `json:"deleted_at"`
 	CreatedAt                 string         `json:"created_at"`
 	UpdatedAt                 string         `json:"updated_at"`
+	Gender                    string         `json:"gender"`
 }
 
 type ProfileStat struct {

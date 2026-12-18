@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { ATTRIBUTES } from '../lib/attributes';
+import { GENDERS } from '../lib/genders';
 import { useApp } from '../context/AppContext';
 import { ProfileCard } from '../components/ProfileCard';
 import type { ProfileSummary } from '../types/facet';
@@ -22,6 +23,7 @@ const STORAGE_KEY = 'facet_people_state';
 interface StoredPeopleState {
   q: string;
   categoryId: string;
+  gender: string;
   rated: string;
   scoreAttr: string;
   minScore: string;
@@ -52,6 +54,7 @@ export function PeoplePage() {
 
   const [q, setQ] = useState(() => searchParams.get('q') ?? saved.current.q ?? '');
   const [categoryId, setCategoryId] = useState(() => searchParams.get('categoryId') ?? saved.current.categoryId ?? '');
+  const [gender, setGender] = useState(() => searchParams.get('gender') ?? saved.current.gender ?? '');
   const [rated, setRated] = useState(() => searchParams.get('rated') ?? saved.current.rated ?? 'all');
   const [scoreAttr, setScoreAttr] = useState(() => saved.current.scoreAttr ?? '');
   const [minScore, setMinScore] = useState(() => saved.current.minScore ?? '');
@@ -76,6 +79,7 @@ export function PeoplePage() {
         const next: StoredPeopleState = {
           q,
           categoryId,
+          gender,
           rated,
           scoreAttr,
           minScore,
@@ -91,7 +95,7 @@ export function PeoplePage() {
         // ignore
       }
     },
-    [q, categoryId, rated, scoreAttr, minScore, maxScore, sort, dir, view, page],
+    [q, categoryId, gender, rated, scoreAttr, minScore, maxScore, sort, dir, view, page],
   );
 
   const loadProfiles = useCallback(async () => {
@@ -102,6 +106,7 @@ export function PeoplePage() {
       params.set('pageSize', '24');
       if (q.trim()) params.set('q', q.trim());
       if (categoryId) params.set('categoryId', categoryId);
+      if (gender) params.set('gender', gender);
       if (rated && rated !== 'all') params.set('rated', rated);
       if (scoreAttr) {
         params.set('scoreAttr', scoreAttr);
@@ -126,7 +131,7 @@ export function PeoplePage() {
     } finally {
       setLoading(false);
     }
-  }, [page, q, categoryId, rated, scoreAttr, minScore, maxScore, sort, dir]);
+  }, [page, q, categoryId, gender, rated, scoreAttr, minScore, maxScore, sort, dir]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -163,6 +168,7 @@ export function PeoplePage() {
   const resetFilters = () => {
     setQ('');
     setCategoryId('');
+    setGender('');
     setRated('all');
     setScoreAttr('');
     setMinScore('');
@@ -273,7 +279,7 @@ export function PeoplePage() {
               onClick={() => setShowFilters((v) => !v)}
               aria-expanded={showFilters}
               className={`inline-flex items-center gap-1.5 h-11 rounded-xl px-3.5 text-xs font-semibold border ${
-                showFilters || categoryId || rated !== 'all' || scoreAttr
+                showFilters || categoryId || gender || rated !== 'all' || scoreAttr
                   ? 'border-[var(--facet-accent)] bg-[var(--facet-accent)]/12 text-[var(--facet-accent)]'
                   : 'facet-btn-secondary'
               }`}
@@ -285,7 +291,7 @@ export function PeoplePage() {
         </div>
 
         {showFilters && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-[var(--facet-border)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 pt-3 border-t border-[var(--facet-border)]">
             <div className="space-y-1">
               <label className="block text-[11px] text-[var(--facet-text-muted)]">Category</label>
               <select
@@ -301,6 +307,24 @@ export function PeoplePage() {
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="people-gender" className="block text-[11px] text-[var(--facet-text-muted)]">Gender</label>
+              <select
+                id="people-gender"
+                value={gender}
+                onChange={(e) => {
+                  setGender(e.target.value);
+                  setPage(1);
+                }}
+                className="h-10 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] px-3 text-xs"
+              >
+                <option value="">All Genders</option>
+                {GENDERS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
               </select>
             </div>
@@ -342,7 +366,7 @@ export function PeoplePage() {
               </select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 sm:col-span-2">
               <label className="block text-[11px] text-[var(--facet-text-muted)]">Score Range (0–100)</label>
               <div className="flex items-center gap-2">
                 <input

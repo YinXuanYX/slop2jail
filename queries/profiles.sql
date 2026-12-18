@@ -35,12 +35,12 @@ ORDER BY t.name COLLATE NOCASE ASC;
 INSERT INTO profiles (
     id, display_name, nickname, category_id, description,
     avatar_seed, avatar_path, avatar_permission_confirmed,
-    linked_member_id, created_by, created_at, updated_at
+    linked_member_id, created_by, created_at, updated_at, gender
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id, display_name, nickname, category_id, description,
           avatar_seed, avatar_path, avatar_permission_confirmed,
-          linked_member_id, created_by, deleted_at, created_at, updated_at;
+          linked_member_id, created_by, deleted_at, created_at, updated_at, gender;
 
 -- name: InitProfileStats :exec
 INSERT OR IGNORE INTO profile_stats (profile_id, rating_count, updated_at)
@@ -54,7 +54,7 @@ SELECT p.id, p.display_name, p.nickname, p.category_id, COALESCE(c.name, '') AS 
        p.deleted_at, p.created_at, p.updated_at,
        COALESCE(ps.rating_count, 0) AS rating_count,
        ps.looks_avg, ps.competence_avg, ps.real_avg, ps.humble_avg, ps.normality_avg,
-       ps.last_rated_at
+       ps.last_rated_at, p.gender
 FROM profiles p
 JOIN members m ON m.id = p.created_by
 LEFT JOIN categories c ON c.id = p.category_id
@@ -63,11 +63,11 @@ WHERE p.id = ? AND p.deleted_at IS NULL;
 
 -- name: UpdateProfile :one
 UPDATE profiles
-SET display_name = ?, nickname = ?, category_id = ?, description = ?, updated_at = ?
+SET display_name = ?, nickname = ?, category_id = ?, description = ?, updated_at = ?, gender = COALESCE(sqlc.narg(gender), gender)
 WHERE id = ? AND deleted_at IS NULL
 RETURNING id, display_name, nickname, category_id, description,
           avatar_seed, avatar_path, avatar_permission_confirmed,
-          linked_member_id, created_by, deleted_at, created_at, updated_at;
+          linked_member_id, created_by, deleted_at, created_at, updated_at, gender;
 
 -- name: UpdateProfileAvatar :exec
 UPDATE profiles
