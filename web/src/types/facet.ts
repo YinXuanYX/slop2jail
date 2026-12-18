@@ -1,3 +1,5 @@
+import type { Gender } from '../lib/genders';
+
 export type AttributeKey = 'looks' | 'competence' | 'real' | 'humble' | 'normality';
 
 export type MotionMode = 'full' | 'balanced' | 'reduced';
@@ -59,6 +61,7 @@ export interface MyRating {
 }
 
 export interface ProfileSummary {
+  gender: Gender;
   id: string;
   displayName: string;
   nickname: string;

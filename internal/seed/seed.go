@@ -93,6 +93,7 @@ func SeedDemo(ctx context.Context, store *db.Store) error {
 			ID:                        id,
 			DisplayName:               dp.name,
 			Nickname:                  dp.nick,
+			Gender:                    "unspecified",
 			CategoryID:                sql.NullString{String: dp.catID, Valid: true},
 			Description:               dp.desc,
 			AvatarSeed:                fmt.Sprintf("demo-seed-%02d-%s", i, dp.nick),

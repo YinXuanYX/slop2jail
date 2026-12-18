@@ -31,6 +31,7 @@ import { Avatar } from '../components/Avatar';
 import { RadarChart } from '../components/RadarChart';
 import { RatingEditor } from '../components/RatingEditor';
 import { GatedNotice } from '../components/GatedNotice';
+import { GENDERS, genderLabel } from '../lib/genders';
 import type { ProfileDetailResponse } from '../types/facet';
 
 export function ProfilePage() {
@@ -50,6 +51,7 @@ export function ProfilePage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editNick, setEditNick] = useState('');
+  const [editGender, setEditGender] = useState('unspecified');
   const [editCat, setEditCat] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editTags, setEditTags] = useState('');
@@ -129,6 +131,7 @@ export function ProfilePage() {
     if (!data) return;
     setEditName(data.profile.displayName);
     setEditNick(data.profile.nickname || '');
+    setEditGender(data.profile.gender || 'unspecified');
     setEditCat(data.profile.categoryId || '');
     setEditDesc(data.profile.description || '');
     setEditTags((data.profile.tags || []).join(', '));
@@ -143,6 +146,7 @@ export function ProfilePage() {
         body: JSON.stringify({
           displayName: editName.trim(),
           nickname: editNick.trim(),
+          gender: editGender,
           categoryId: editCat,
           description: editDesc.trim(),
           tags: editTags
@@ -375,6 +379,11 @@ export function ProfilePage() {
               </h1>
               {profile.nickname && (
                 <span className="text-base text-[var(--facet-text-muted)]">"{profile.nickname}"</span>
+              )}
+              {profile.gender && profile.gender !== 'unspecified' && (
+                <span className="rounded-full bg-[var(--facet-surface-elevated)] border border-[var(--facet-border)] px-3 py-1 text-xs font-medium">
+                  {genderLabel(profile.gender)}
+                </span>
               )}
               {profile.categoryName && (
                 <span className="rounded-full bg-[var(--facet-surface-elevated)] border border-[var(--facet-border)] px-3 py-1 text-xs font-medium">
@@ -875,7 +884,7 @@ export function ProfilePage() {
       {/* Edit Profile Modal */}
       {editOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs" role="dialog" aria-modal="true">
-          <form onSubmit={handleSaveProfileEdit} className="facet-glass w-full max-w-md rounded-3xl p-6 space-y-4">
+          <form onSubmit={handleSaveProfileEdit} className="facet-glass w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl p-6 space-y-4">
             <h2 className="font-display text-lg font-bold">Edit Profile</h2>
             <div className="space-y-1">
               <label className="block text-xs font-semibold">Display Name</label>
@@ -895,6 +904,14 @@ export function ProfilePage() {
                   ))}
                 </select>
               </div>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="edit-gender" className="block text-xs font-semibold">Gender</label>
+              <select id="edit-gender" value={editGender} onChange={(e) => setEditGender(e.target.value)} className="h-11 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-bg)] px-3 text-sm">
+                {GENDERS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
             </div>
             <div className="space-y-1">
               <label className="block text-xs font-semibold">Tags (comma-separated)</label>

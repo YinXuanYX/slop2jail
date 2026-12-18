@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, Plus, Search, UserPlus, X } from 'lucide-react'
 import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { Avatar } from './Avatar';
+import { GENDERS } from '../lib/genders';
 
 interface SimilarMatch {
   id: string;
@@ -23,6 +24,7 @@ export function QuickAddModal() {
 
   const [displayName, setDisplayName] = useState('');
   const [nickname, setNickname] = useState('');
+  const [gender, setGender] = useState('unspecified');
   const [categoryId, setCategoryId] = useState('');
   const [description, setDescription] = useState('');
   const [tagsRaw, setTagsRaw] = useState('');
@@ -38,6 +40,7 @@ export function QuickAddModal() {
     } else {
       setDisplayName('');
       setNickname('');
+      setGender('unspecified');
       setCategoryId('');
       setDescription('');
       setTagsRaw('');
@@ -95,6 +98,7 @@ export function QuickAddModal() {
         body: JSON.stringify({
           displayName: name,
           nickname: nickname.trim(),
+          gender,
           categoryId: categoryId || '',
           description: description.trim(),
           tags,
@@ -210,6 +214,20 @@ export function QuickAddModal() {
                   </div>
                 </div>
               )}
+
+              <div className="space-y-1">
+                <label htmlFor="qa-gender" className="block text-xs font-semibold">Gender</label>
+                <select
+                  id="qa-gender"
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] px-3 text-sm"
+                >
+                  {GENDERS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
 
               {/* Optional details accordion */}
               <div>

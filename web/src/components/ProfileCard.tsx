@@ -5,6 +5,7 @@ import { Check, ShieldAlert, Sparkles } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { RadarChart } from './RadarChart';
 import { ATTRIBUTES, formatScore } from '../lib/attributes';
+import { genderLabel } from '../lib/genders';
 import { useApp } from '../context/AppContext';
 import type { ProfileSummary } from '../types/facet';
 
@@ -109,6 +110,11 @@ export function ProfileCard({
               {profile.nickname && (
                 <span className="truncate text-xs text-[var(--facet-text-muted)]">"{profile.nickname}"</span>
               )}
+              {profile.gender && profile.gender !== 'unspecified' && (
+                <span className="rounded-full bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-[11px] text-[var(--facet-text-muted)]">
+                  {genderLabel(profile.gender)}
+                </span>
+              )}
               {profile.categoryName && (
                 <span className="rounded-full bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-[11px] text-[var(--facet-text-muted)]">
                   {profile.categoryName}
@@ -208,6 +214,11 @@ export function ProfileCard({
               <p className="truncate text-xs text-[var(--facet-text-muted)] mt-0.5">"{profile.nickname}"</p>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {profile.gender && profile.gender !== 'unspecified' && (
+                <span className="rounded-full bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-[11px] text-[var(--facet-text-muted)]">
+                  {genderLabel(profile.gender)}
+                </span>
+              )}
               {profile.categoryName && (
                 <span className="rounded-full bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--facet-text-muted)]">
                   {profile.categoryName}

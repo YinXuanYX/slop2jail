@@ -22,7 +22,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	// 1. New profiles (latest 8)
 	newProfiles := make([]map[string]any, 0, 8)
 	if rows, err := s.Store.DB.QueryContext(ctx, `
-		SELECT p.id, p.display_name, p.nickname, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
+		SELECT p.id, p.display_name, p.nickname, p.gender, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
 		       p.avatar_seed, p.avatar_path, p.created_at, COALESCE(ps.rating_count, 0),
 		       ps.looks_avg, ps.competence_avg, ps.real_avg, ps.humble_avg, ps.normality_avg
 		FROM profiles p
@@ -33,12 +33,12 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		LIMIT 8
 	`); err == nil {
 		for rows.Next() {
-			var id, dn, nn, cn, cc, seed, av, cat string
+			var id, dn, nn, gender, cn, cc, seed, av, cat string
 			var cnt int64
 			var l, c, rl, h, n sql.NullFloat64
-			if err := rows.Scan(&id, &dn, &nn, &cn, &cc, &seed, &av, &cat, &cnt, &l, &c, &rl, &h, &n); err == nil {
+			if err := rows.Scan(&id, &dn, &nn, &gender, &cn, &cc, &seed, &av, &cat, &cnt, &l, &c, &rl, &h, &n); err == nil {
 				newProfiles = append(newProfiles, map[string]any{
-					"id": id, "displayName": dn, "nickname": nn,
+					"id": id, "displayName": dn, "nickname": nn, "gender": gender,
 					"categoryName": cn, "categoryColor": cc,
 					"avatarSeed": seed, "hasAvatar": av != "", "avatarUrl": avatarURL(id, av),
 					"createdAt": cat,
@@ -52,7 +52,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	// 2. Unrated eligible profiles for current member (up to 8)
 	unratedProfiles := make([]map[string]any, 0, 8)
 	if rows, err := s.Store.DB.QueryContext(ctx, `
-		SELECT p.id, p.display_name, p.nickname, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
+		SELECT p.id, p.display_name, p.nickname, p.gender, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
 		       p.avatar_seed, p.avatar_path, COALESCE(ps.rating_count, 0)
 		FROM profiles p
 		LEFT JOIN categories c ON c.id = p.category_id
@@ -63,11 +63,11 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		LIMIT 8
 	`, u.MemberID, u.MemberID); err == nil {
 		for rows.Next() {
-			var id, dn, nn, cn, cc, seed, av string
+			var id, dn, nn, gender, cn, cc, seed, av string
 			var cnt int64
-			if err := rows.Scan(&id, &dn, &nn, &cn, &cc, &seed, &av, &cnt); err == nil {
+			if err := rows.Scan(&id, &dn, &nn, &gender, &cn, &cc, &seed, &av, &cnt); err == nil {
 				unratedProfiles = append(unratedProfiles, map[string]any{
-					"id": id, "displayName": dn, "nickname": nn,
+					"id": id, "displayName": dn, "nickname": nn, "gender": gender,
 					"categoryName": cn, "categoryColor": cc,
 					"avatarSeed": seed, "hasAvatar": av != "", "avatarUrl": avatarURL(id, av),
 					"ratingCount": cnt,
@@ -80,7 +80,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	// 3. Trending profiles (default measure: recent distinct raters in trend window)
 	trendingProfiles := make([]map[string]any, 0, 8)
 	if rows, err := s.Store.DB.QueryContext(ctx, `
-		SELECT p.id, p.display_name, p.nickname, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
+		SELECT p.id, p.display_name, p.nickname, p.gender, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
 		       p.avatar_seed, p.avatar_path,
 		       COUNT(DISTINCT sr.member_id) AS recent_raters,
 		       COALESCE(ps.rating_count, 0),
@@ -95,12 +95,12 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		LIMIT 8
 	`, since); err == nil {
 		for rows.Next() {
-			var id, dn, nn, cn, cc, seed, av string
+			var id, dn, nn, gender, cn, cc, seed, av string
 			var recentRaters, cnt int64
 			var l, c, rl, h, n sql.NullFloat64
-			if err := rows.Scan(&id, &dn, &nn, &cn, &cc, &seed, &av, &recentRaters, &cnt, &l, &c, &rl, &h, &n); err == nil {
+			if err := rows.Scan(&id, &dn, &nn, &gender, &cn, &cc, &seed, &av, &recentRaters, &cnt, &l, &c, &rl, &h, &n); err == nil {
 				trendingProfiles = append(trendingProfiles, map[string]any{
-					"id": id, "displayName": dn, "nickname": nn,
+					"id": id, "displayName": dn, "nickname": nn, "gender": gender,
 					"categoryName": cn, "categoryColor": cc,
 					"avatarSeed": seed, "hasAvatar": av != "", "avatarUrl": avatarURL(id, av),
 					"recentDistinctRaters": recentRaters,
@@ -531,6 +531,7 @@ func (s *Server) handleVersus(w http.ResponseWriter, r *http.Request) {
 			"id":            prof.ID,
 			"displayName":   prof.DisplayName,
 			"nickname":      prof.Nickname,
+			"gender":        prof.Gender,
 			"categoryName":  prof.CategoryName,
 			"categoryColor": prof.CategoryColor,
 			"avatarSeed":    prof.AvatarSeed,
@@ -799,6 +800,7 @@ func (s *Server) handleRandomDraw(w http.ResponseWriter, r *http.Request) {
 			"id":            prof.ID,
 			"displayName":   prof.DisplayName,
 			"nickname":      prof.Nickname,
+			"gender":        prof.Gender,
 			"categoryId":    prof.CategoryID.String,
 			"categoryName":  prof.CategoryName,
 			"categoryColor": prof.CategoryColor,

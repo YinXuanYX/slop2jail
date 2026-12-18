@@ -89,12 +89,12 @@ const createProfile = `-- name: CreateProfile :one
 INSERT INTO profiles (
     id, display_name, nickname, category_id, description,
     avatar_seed, avatar_path, avatar_permission_confirmed,
-    linked_member_id, created_by, created_at, updated_at
+    linked_member_id, created_by, created_at, updated_at, gender
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id, display_name, nickname, category_id, description,
           avatar_seed, avatar_path, avatar_permission_confirmed,
-          linked_member_id, created_by, deleted_at, created_at, updated_at
+          linked_member_id, created_by, deleted_at, created_at, updated_at, gender
 `
 
 type CreateProfileParams struct {
@@ -110,6 +110,7 @@ type CreateProfileParams struct {
 	CreatedBy                 string         `json:"created_by"`
 	CreatedAt                 string         `json:"created_at"`
 	UpdatedAt                 string         `json:"updated_at"`
+	Gender                    string         `json:"gender"`
 }
 
 func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (Profile, error) {
@@ -126,6 +127,7 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.Gender,
 	)
 	var i Profile
 	err := row.Scan(
@@ -142,6 +144,7 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Gender,
 	)
 	return i, err
 }
@@ -190,7 +193,7 @@ SELECT p.id, p.display_name, p.nickname, p.category_id, COALESCE(c.name, '') AS 
        p.deleted_at, p.created_at, p.updated_at,
        COALESCE(ps.rating_count, 0) AS rating_count,
        ps.looks_avg, ps.competence_avg, ps.real_avg, ps.humble_avg, ps.normality_avg,
-       ps.last_rated_at
+       ps.last_rated_at, p.gender
 FROM profiles p
 JOIN members m ON m.id = p.created_by
 LEFT JOIN categories c ON c.id = p.category_id
@@ -222,6 +225,7 @@ type GetProfileByIDRow struct {
 	HumbleAvg                 sql.NullFloat64 `json:"humble_avg"`
 	NormalityAvg              sql.NullFloat64 `json:"normality_avg"`
 	LastRatedAt               sql.NullString  `json:"last_rated_at"`
+	Gender                    string         `json:"gender"`
 }
 
 func (q *Queries) GetProfileByID(ctx context.Context, id string) (GetProfileByIDRow, error) {
@@ -251,6 +255,7 @@ func (q *Queries) GetProfileByID(ctx context.Context, id string) (GetProfileByID
 		&i.HumbleAvg,
 		&i.NormalityAvg,
 		&i.LastRatedAt,
+		&i.Gender,
 	)
 	return i, err
 }
@@ -470,11 +475,11 @@ func (q *Queries) UnlinkMemberProfiles(ctx context.Context, arg UnlinkMemberProf
 
 const updateProfile = `-- name: UpdateProfile :one
 UPDATE profiles
-SET display_name = ?, nickname = ?, category_id = ?, description = ?, updated_at = ?
+SET display_name = ?, nickname = ?, category_id = ?, description = ?, updated_at = ?, gender = COALESCE(?, gender)
 WHERE id = ? AND deleted_at IS NULL
 RETURNING id, display_name, nickname, category_id, description,
           avatar_seed, avatar_path, avatar_permission_confirmed,
-          linked_member_id, created_by, deleted_at, created_at, updated_at
+          linked_member_id, created_by, deleted_at, created_at, updated_at, gender
 `
 
 type UpdateProfileParams struct {
@@ -483,6 +488,7 @@ type UpdateProfileParams struct {
 	CategoryID  sql.NullString `json:"category_id"`
 	Description string         `json:"description"`
 	UpdatedAt   string         `json:"updated_at"`
+	Gender      sql.NullString `json:"gender"`
 	ID          string         `json:"id"`
 }
 
@@ -493,6 +499,7 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (P
 		arg.CategoryID,
 		arg.Description,
 		arg.UpdatedAt,
+		arg.Gender,
 		arg.ID,
 	)
 	var i Profile
@@ -510,6 +517,7 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (P
 		&i.DeletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Gender,
 	)
 	return i, err
 }
