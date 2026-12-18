@@ -1,0 +1,39 @@
+# Binaries & build outputs
+/facet
+/bin/
+/dist/
+*.exe
+*.out
+*.test
+
+# Frontend
+web/node_modules/
+web/dist/
+web/.vite/
+web/playwright-report/
+web/test-results/
+playwright-report/
+test-results/
+
+# Local data, uploads, backups, secrets (NEVER commit)
+data/
+uploads/
+backups/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.enc
+*.age
+config.env
+.env
+.env.*
+!.env.example
+!config.env.example
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+*.swp

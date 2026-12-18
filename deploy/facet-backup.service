@@ -1,0 +1,11 @@
+[Unit]
+Description=FACET Daily Encrypted Backup
+After=facet.service
+
+[Service]
+Type=oneshot
+User=facet
+Group=facet
+WorkingDirectory=/home/facet/facet
+EnvironmentFile=/home/facet/facet/config.env
+ExecStart=/home/facet/facet/deploy/backup.sh

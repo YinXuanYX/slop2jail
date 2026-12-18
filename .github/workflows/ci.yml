@@ -1,0 +1,50 @@
+name: CI and Release Builds
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Frontend typecheck, lint, and production build
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run lint
+          npm run build
+
+      - name: Go vet and tests
+        run: |
+          go vet ./...
+          go test -v -count=1 ./...
+
+      - name: Cross-compile Raspberry Pi & Linux binaries (CGO_ENABLED=0)
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/facet-linux-arm64 ./cmd/facet
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags="-s -w" -o dist/facet-linux-armv7 ./cmd/facet
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/facet-linux-amd64 ./cmd/facet
+          ls -lh dist/
+
+      - name: Upload release binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: facet-release-binaries
+          path: dist/facet-linux-*

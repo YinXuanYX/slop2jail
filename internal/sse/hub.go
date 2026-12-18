@@ -1,0 +1,87 @@
+package sse
+
+import (
+	"encoding/json"
+	"sync"
+	"time"
+)
+
+// Event represents a minimal, privacy-safe live update payload.
+// Never include anonymous author identifiers, usernames, or private comment text here.
+type Event struct {
+	Type      string `json:"type"`
+	ProfileID string `json:"profileId,omitempty"`
+	At        string `json:"at"`
+}
+
+type client struct {
+	ch       chan Event
+	memberID string
+}
+
+type Hub struct {
+	mu      sync.RWMutex
+	clients map[*client]struct{}
+}
+
+func NewHub() *Hub {
+	return &Hub{
+		clients: make(map[*client]struct{}),
+	}
+}
+
+func (h *Hub) Subscribe(memberID string) (<-chan Event, func()) {
+	c := &client{
+		ch:       make(chan Event, 32),
+		memberID: memberID,
+	}
+	h.mu.Lock()
+	h.clients[c] = struct{}{}
+	h.mu.Unlock()
+
+	cancel := func() {
+		h.mu.Lock()
+		if _, ok := h.clients[c]; ok {
+			delete(h.clients, c)
+			close(c.ch)
+		}
+		h.mu.Unlock()
+	}
+	return c.ch, cancel
+}
+
+func (h *Hub) Broadcast(eventType, profileID string) {
+	ev := Event{
+		Type:      eventType,
+		ProfileID: profileID,
+		At:        time.Now().UTC().Format(time.RFC3339),
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for c := range h.clients {
+		select {
+		case c.ch <- ev:
+		default:
+			// Drop if client is stalled; client will refetch on next event/reconnect.
+		}
+	}
+}
+
+func (h *Hub) DisconnectMember(memberID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients {
+		if c.memberID == memberID {
+			delete(h.clients, c)
+			close(c.ch)
+		}
+	}
+}
+
+func FormatSSE(ev Event) ([]byte, error) {
+	b, err := json.Marshal(ev)
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]byte("event: update\ndata: "), b...), []byte("\n\n")...), nil
+}

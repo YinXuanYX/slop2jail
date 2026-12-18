@@ -5,6 +5,9 @@
     "ghcr.io/devcontainers/features/sshd:1": {
       "version": "latest"
     },
+    "ghcr.io/devcontainers/features/go:1": {
+      "version": "1.24"
+    },
     "ghcr.io/devcontainers/features/node:1": {},
     "ghcr.io/devcontainers/features/python:1": {},
     "ghcr.io/devcontainers/features/github-cli:1": {}
@@ -12,18 +15,18 @@
   "hostRequirements": {
     "cpus": 2
   },
-  "forwardPorts": [3000, 5173, 8000],
+  "forwardPorts": [3000, 5173, 8080],
   "portsAttributes": {
     "3000": {
       "label": "App",
       "onAutoForward": "notify"
     },
     "5173": {
-      "label": "Vite / Frontend",
+      "label": "Vite Dev Server",
       "onAutoForward": "notify"
     },
-    "8000": {
-      "label": "API",
+    "8080": {
+      "label": "FACET Go Server",
       "onAutoForward": "notify"
     }
   },
@@ -35,9 +38,9 @@
       },
       "extensions": [
         "github.vscode-pull-request-github",
+        "golang.go",
         "esbenp.prettier-vscode",
-        "dbaeumer.vscode-eslint",
-        "ms-python.python"
+        "dbaeumer.vscode-eslint"
       ]
     }
   }

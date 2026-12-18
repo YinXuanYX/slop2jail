@@ -1,0 +1,31 @@
+[Unit]
+Description=FACET Private Five-Attribute Rating App
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=facet
+Group=facet
+WorkingDirectory=/home/facet/facet
+EnvironmentFile=/home/facet/facet/config.env
+ExecStart=/home/facet/facet/facet serve
+Restart=on-failure
+RestartSec=5s
+
+# Lightweight resource guardrails for 2 GB RAM Raspberry Pi
+MemoryMax=300M
+MemoryHigh=220M
+TasksMax=64
+
+# Filesystem & kernel hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/facet/facet/data /home/facet/facet/uploads /home/facet/facet/backups
+LockPersonality=true
+RestrictRealtime=true
+
+[Install]
+WantedBy=multi-user.target
