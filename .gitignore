@@ -16,9 +16,9 @@ playwright-report/
 test-results/
 
 # Local data, uploads, backups, secrets (NEVER commit)
-data/
-uploads/
-backups/
+/data/
+/uploads/
+/backups/
 *.db
 *.db-shm
 *.db-wal
