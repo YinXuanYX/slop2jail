@@ -1,6 +1,11 @@
 {
   "name": "slop2jail",
-  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {},
+    "ghcr.io/devcontainers/features/python:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
   "hostRequirements": {
     "cpus": 2
   },
@@ -19,7 +24,6 @@
       "onAutoForward": "notify"
     }
   },
-  "postCreateCommand": "git --version && node --version && python3 --version && gh --version",
   "customizations": {
     "vscode": {
       "settings": {
