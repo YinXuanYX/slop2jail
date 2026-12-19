@@ -22,24 +22,38 @@ export function lit(color: string) {
   return new THREE.MeshBasicMaterial({ color, toneMapped: false });
 }
 
-export function mesh<M extends THREE.Material>(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: M, ...at: Point) {
-  const object = mount(parent, new THREE.Mesh(geo, mat), ...at);
-  object.castShadow = object.receiveShadow = true;
+export function mesh<M extends THREE.Material>(
+  parent: THREE.Object3D,
+  geo: THREE.BufferGeometry,
+  mat: M,
+  x = 0,
+  y = 0,
+  z = 0,
+  shadow = true,
+) {
+  const object = mount(parent, new THREE.Mesh(geo, mat), x, y, z);
+  object.castShadow = shadow;
+  object.receiveShadow = shadow;
   return object;
 }
 
-export function box(parent: THREE.Object3D, mat: THREE.Material, size: Point, at: Point, radius = 0.04) {
-  return mesh(parent, new RoundedBoxGeometry(...size, 2, radius), mat, ...at);
+export function box(parent: THREE.Object3D, mat: THREE.Material, size: Point, at: Point, radius = 0) {
+  const [w, h, d] = size;
+  const maxDim = Math.max(w, h, d);
+  const geo = radius > 0 && maxDim >= 0.4
+    ? new RoundedBoxGeometry(w, h, d, 1, radius)
+    : new THREE.BoxGeometry(w, h, d);
+  return mesh(parent, geo, mat, ...at, maxDim >= 0.28);
 }
 
-export function disc(parent: THREE.Object3D, mat: THREE.Material, r: number, h: number, at: Point, sides = 40) {
-  return mesh(parent, new THREE.CylinderGeometry(r, r, h, sides), mat, ...at);
+export function disc(parent: THREE.Object3D, mat: THREE.Material, r: number, h: number, at: Point, sides = 24) {
+  return mesh(parent, new THREE.CylinderGeometry(r, r, h, sides), mat, ...at, r >= 0.14);
 }
 
 export function rod(parent: THREE.Object3D, mat: THREE.Material, r: number, from: Point, to: Point) {
   const a = new THREE.Vector3(...from);
   const b = new THREE.Vector3(...to);
-  const part = disc(parent, mat, r, a.distanceTo(b), a.clone().lerp(b, 0.5).toArray(), 16);
+  const part = disc(parent, mat, r, a.distanceTo(b), a.clone().lerp(b, 0.5).toArray(), 10);
   part.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize());
 }
 

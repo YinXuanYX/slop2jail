@@ -31,25 +31,23 @@ export function buildStudio(scene: THREE.Scene, p: Palette, reduced: boolean) {
   const timber = surface('#ffffff', 0, 0.61);
   timber.map = timber.bumpMap = wood(p.light);
   timber.bumpScale = 0.055;
-  box(table, timber, [14.5, 0.56, 8.8], [0, -0.344, 0], 0.16);
-  box(table, surface('#7e7774', 0.88, 0.38), [14.38, 0.051, 8.81], [0, -0.413, 0]);
-  box(table, surface('#191921'), [14.23, 0.15, 8.63], [0, -0.638, 0]);
-  box(table, surface(p.light ? '#747875' : '#101114'), [10.84, 0.045, 6.24], [0, -0.043, 0]);
+  box(table, timber, [14.5, 0.56, 8.8], [0, -0.344, 0], 0.16).castShadow = false;
+  box(table, surface('#7e7774', 0.88, 0.38), [14.38, 0.051, 8.81], [0, -0.413, 0]).castShadow = false;
+  box(table, surface('#191921'), [14.23, 0.15, 8.63], [0, -0.638, 0]).castShadow = false;
+  box(table, surface(p.light ? '#747875' : '#101114'), [10.84, 0.045, 6.24], [0, -0.043, 0]).castShadow = false;
   const mat = surface('#ffffff', 0, 0.9);
   mat.map = cuttingMat(p);
-  box(table, mat, [10.8, 0.037, 6.2], [0, -0.019, 0]);
-  // Padded room beneath the lip keeps the horizon seamless at all aspect ratios.
-  mesh(scene, new THREE.PlaneGeometry(200, 200), surface(p.bg, 0, 0.93), 0, -1.25, 0).rotation.x = -Math.PI / 2;
-  const fill = mount(scene, new THREE.HemisphereLight('#f0f6ff', '#aa846f', 0.5));
-  const rim = mount(scene, new THREE.DirectionalLight(p.secondary, 1.28), 4, 3, -5);
-  mount(scene, new THREE.DirectionalLight(p.accent, 0.42), -5, 1, 2);
+  box(table, mat, [10.8, 0.037, 6.2], [0, -0.019, 0]).castShadow = false;
+
+  const fill = mount(scene, new THREE.HemisphereLight('#f0f6ff', '#aa846f', 0.55));
+  const rim = mount(scene, new THREE.DirectionalLight(p.secondary, 1.25), 4, 3, -5);
   const key = mount(scene, new THREE.DirectionalLight('#ffecd4', 1.55), -5.1, 8, -2.7);
   key.castShadow = true;
-  key.shadow.mapSize.set(1536, 1536);
-  Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 0.1, far: 24 });
-  key.shadow.normalBias = 0.018;
-  key.shadow.bias = -0.00035;
-  const tungsten = mount(scene, new THREE.SpotLight('#ffbc76', 27, 8, 1, 1.0, 2));
+  key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5, near: 0.5, far: 22 });
+  key.shadow.normalBias = 0.02;
+  key.shadow.bias = -0.0004;
+  const tungsten = mount(scene, new THREE.SpotLight('#ffbc76', 24, 8, 1, 1.0, 2));
   scene.add(tungsten.target);
 
   const beam = group(scene);

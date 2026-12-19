@@ -28,9 +28,9 @@ export function createTabletop(options: Options) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!context) throw new Error('WebGL 2 unavailable');
-  const renderer = new THREE.WebGLRenderer({ canvas, context });
+  const renderer = new THREE.WebGLRenderer({ canvas, context, powerPreference: 'high-performance' });
   const events = new AbortController();
   let environment: THREE.WebGLRenderTarget | undefined;
   let resize: ResizeObserver | undefined;
@@ -53,8 +53,9 @@ export function createTabletop(options: Options) {
 
   try {
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.transmissionResolutionScale = 0.5;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     environment = reflections(renderer, colors);
     scene.environment = environment.texture;
     const studio = buildStudio(scene, colors, reduced);
@@ -80,6 +81,9 @@ export function createTabletop(options: Options) {
     let transition: { route: Route; start: number } | null = null;
     let previous = 0;
     let time = 0;
+    let labelsDirty = true;
+    const lastCameraPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+    const lastFocusPos = new THREE.Vector3(Infinity, Infinity, Infinity);
 
     function requestFrame() {
       if (!disposed && !frame) frame = requestAnimationFrame(render);
@@ -91,11 +95,13 @@ export function createTabletop(options: Options) {
       top = header.getBoundingClientRect().bottom + 10;
       bottom = dock.getBoundingClientRect().top - 22;
       portrait = width < (bottom - top) * 1.17;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, motion === 'full' ? 1.75 : 1.3, Math.sqrt(3000000 / (width * height))));
+      renderer.setPixelRatio(Math.min(devicePixelRatio, motion === 'full' ? 1.5 : 1.15, Math.sqrt(1800000 / (width * height))));
       renderer.setSize(width, height, false);
       studio.place(portrait);
       targets.forEach(target => target.place(portrait));
       scene.updateMatrixWorld();
+      renderer.shadowMap.needsUpdate = true;
+      labelsDirty = true;
       // Fit the actual padded hit volumes, including the articulated lamp and tall trophies.
       bounds.length = 0;
       for (const hit of hits) {
@@ -180,12 +186,25 @@ export function createTabletop(options: Options) {
       light = THREE.MathUtils.lerp(light, Number(bright), blend);
       artifacts.bulb.color.copy(warm).lerp(white, light);
       studio.illuminate(light, time);
+      let shadowDirty = false;
       targets.forEach((target, id) => {
-        const amount = THREE.MathUtils.lerp(levels.get(id) ?? 0, Number(id === active), blend);
+        const prev = levels.get(id) ?? 0;
+        const amount = THREE.MathUtils.lerp(prev, Number(id === active), blend);
+        if (Math.abs(amount - prev) > 0.002) shadowDirty = true;
         levels.set(id, amount);
         target.pose(amount, time);
       });
-      positionLabels();
+      if (shadowDirty) renderer.shadowMap.needsUpdate = true;
+      if (
+        labelsDirty ||
+        lastCameraPos.distanceToSquared(camera.position) > 1e-6 ||
+        lastFocusPos.distanceToSquared(focus) > 1e-6
+      ) {
+        lastCameraPos.copy(camera.position);
+        lastFocusPos.copy(focus);
+        labelsDirty = false;
+        positionLabels();
+      }
       try {
         renderer.render(scene, camera);
       } catch {
@@ -198,6 +217,7 @@ export function createTabletop(options: Options) {
     function highlight(id: Target | null) {
       if (transition || id === active) return;
       active = id;
+      labelsDirty = true;
       canvas.style.cursor = id ? 'pointer' : 'grab';
       onHover(id);
       requestFrame();
@@ -280,6 +300,7 @@ export function createTabletop(options: Options) {
       dispose, highlight, activate,
       update(data: Parameters<typeof artifacts.update>[0]) {
         artifacts.update(data);
+        labelsDirty = true;
         requestFrame();
       },
       reset() {

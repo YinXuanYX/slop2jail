@@ -78,17 +78,27 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
     disc(root, accent, 0.47, 0.02, [x, 0.165, 0.19]);
     disc(root, black, 0.43, 0.02, [x, 0.18, 0.19]);
     const prism = group(root, x, 0.92, 0.19);
+    // Glossy translucent crystal without transmission avoids a full extra render pass every frame.
     const glass = new THREE.MeshPhysicalMaterial({
-      color: p.secondary, roughness: 0.08, transmission: 0.63, thickness: 0.55,
-      clearcoat: 1, flatShading: true, emissive: p.secondary, emissiveIntensity: 0.14,
+      color: p.secondary,
+      roughness: 0.08,
+      metalness: 0.12,
+      transparent: true,
+      opacity: 0.52,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.75,
+      flatShading: true,
+      depthWrite: false,
+      emissive: p.secondary,
+      emissiveIntensity: 0.24,
     });
     for (const direction of [-1, 1]) {
-      const cap = mesh(prism, new THREE.CylinderGeometry(0.095, 0.48, 0.56, 5), glass, 0, direction * 0.28, 0);
+      const cap = mesh(prism, new THREE.CylinderGeometry(0.095, 0.48, 0.56, 5), glass, 0, direction * 0.28, 0, false);
       if (direction < 0) cap.rotation.z = Math.PI;
       outline(cap, '#ede2ff');
     }
-    mesh(prism, new THREE.OctahedronGeometry(0.28), accent, 0, 0, 0);
-    const light = mount(root, new THREE.PointLight(p.secondary, 1, 1.9), x, 0.6, 0.19);
+    const core = mesh(prism, new THREE.OctahedronGeometry(0.28), accent, 0, 0, 0, false);
     let angle = 0;
     let lastTime = 0;
     return (hover, time) => {
@@ -97,7 +107,8 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
       lcd.material.color.setScalar(0.88 + hover * 0.42);
       prism.position.y = 0.92 + 0.33 * hover + Math.sin(time * 1.6) * 0.07;
       prism.rotation.y = angle + hover * 0.6;
-      light.intensity = 1.1 + hover;
+      core.scale.setScalar(1 + hover * 0.14);
+      glass.emissiveIntensity = 0.24 + hover * 0.28;
     };
   });
 
@@ -249,8 +260,8 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
     box(root, titanium, [1.95, 0.24, 1.28], [0, 0.25, 0], 0.09);
     const knob = group(root, -0.39, 0.4, 0);
     disc(knob, black, 0.46, 0.084, [0, 0, 0]);
-    disc(knob, ink, 0.412, 0.33, [0, 0.18, 0], 64);
-    const ridges = new THREE.InstancedMesh(new THREE.BoxGeometry(0.018, 0.26, 0.018), black, 56);
+    disc(knob, ink, 0.412, 0.33, [0, 0.18, 0], 32);
+    const ridges = new THREE.InstancedMesh(new THREE.BoxGeometry(0.018, 0.26, 0.018), black, 36);
     for (let i = 0; i < ridges.count; i++) {
       const a = i * Math.PI * 2 / ridges.count;
       ridges.setMatrixAt(i, new THREE.Matrix4().makeTranslation(Math.cos(a) * 0.413, 0.18, Math.sin(a) * 0.413));
@@ -307,7 +318,7 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
     head.rotation.set(-1.04, 0, 0.61);
     disc(head, black, 0.22, 0.46, [0, -0.23, 0]);
     disc(head, brass, 0.235, 0.08, [0, -0.35, 0]);
-    mesh(head, new THREE.CylinderGeometry(0.25, 0.68, 0.61, 48), ink, 0, -0.705, 0);
+    mesh(head, new THREE.CylinderGeometry(0.25, 0.68, 0.61, 28), ink, 0, -0.705, 0);
     disc(head, brass, 0.686, 0.045, [0, -1.02, 0]);
     disc(head, bulb, 0.65, 0.033, [0, -1.055, 0]);
     const flare = mount(head, new THREE.Sprite(new THREE.SpriteMaterial({

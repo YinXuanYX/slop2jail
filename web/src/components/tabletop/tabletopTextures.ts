@@ -29,22 +29,22 @@ function text(c: Pen, value: string, x: number, y: number, size: number, color: 
 }
 
 export function wood(light: boolean) {
-  return texture(2048, 1024, c => {
+  return texture(1024, 512, c => {
     c.fillStyle = light ? '#dabc98' : '#51352c';
-    c.fillRect(0, 0, 2048, 1024);
-    // Long, wandering fibres in several growth bands. Use the same field for relief.
-    for (let i = 0; i < 7200; i++) {
-      const y = Math.random() * 1060 - 18;
-      const start = Math.random() * 3200 - 1350;
-      const end = start + Math.random() * 1400 + 120;
-      const scale = Math.sin(y * 0.047) * 8;
+    c.fillRect(0, 0, 1024, 512);
+    // Layered wood fibres at half-res canvas for fast startup and low VRAM.
+    for (let i = 0; i < 900; i++) {
+      const y = Math.random() * 530 - 9;
+      const start = Math.random() * 1600 - 675;
+      const end = start + Math.random() * 700 + 80;
+      const scale = Math.sin(y * 0.094) * 4;
       c.strokeStyle = Math.random() < 0.5 ? '#ffce90' : '#1a0d08';
-      c.globalAlpha = Math.random() * (light ? 0.085 : 0.13);
-      c.lineWidth = i < 350 ? 6 : 0.35 + Math.random();
+      c.globalAlpha = Math.random() * (light ? 0.11 : 0.16);
+      c.lineWidth = i < 90 ? 4 : 0.6 + Math.random() * 1.1;
       c.beginPath();
-      for (let x = start; x < end; x += 12) {
-        const grain = scale * Math.sin(x * 0.006 + y * 0.002) + 2 * Math.sin(x * 0.018 + y * 0.08);
-        c.lineTo(x, y + grain + Math.random() * 0.65);
+      for (let x = start; x < end; x += 24) {
+        const grain = scale * Math.sin(x * 0.012 + y * 0.004) + Math.sin(x * 0.036 + y * 0.16);
+        c.lineTo(x, y + grain);
       }
       c.stroke();
     }
@@ -52,33 +52,33 @@ export function wood(light: boolean) {
 }
 
 export function cuttingMat(p: Palette) {
-  return texture(2160, 1240, c => {
+  return texture(1080, 620, c => {
     c.fillStyle = p.light ? '#b9bec0' : p.surface;
-    c.fillRect(0, 0, 2160, 1240);
+    c.fillRect(0, 0, 1080, 620);
     c.fillStyle = p.light ? '#ffffff30' : '#8ca3b321';
-    c.fillRect(0, 0, 2160, 1240);
+    c.fillRect(0, 0, 1080, 620);
     c.strokeStyle = p.text;
     for (let i = 0; i < 108; i++) {
-      const d = i * 20;
+      const d = i * 10;
       c.globalAlpha = (i % 5 ? 0.067 : 0.155) * (p.light ? 1.6 : 1);
-      c.lineWidth = i % 5 ? 1 : 1.7;
-      line(c, d, 0, d, 1240);
-      line(c, 0, d, 2160, d);
+      c.lineWidth = i % 5 ? 0.75 : 1.25;
+      line(c, d, 0, d, 620);
+      if (d <= 620) line(c, 0, d, 1080, d);
       c.globalAlpha = 0.5;
-      line(c, d, 20, d, i % 5 ? 28 : 40);
-      line(c, d, 1220, d, i % 5 ? 1212 : 1200);
+      line(c, d, 10, d, i % 5 ? 14 : 20);
+      line(c, d, 610, d, i % 5 ? 606 : 600);
     }
-    c.lineWidth = 2;
-    c.strokeRect(20, 20, 2120, 1200);
-    for (const x of [70, 2090]) for (const y of [70, 1170]) {
-      line(c, x - 28, y, x + 28, y);
-      line(c, x, y - 28, x, y + 28);
+    c.lineWidth = 1.5;
+    c.strokeRect(10, 10, 1060, 600);
+    for (const x of [35, 1045]) for (const y of [35, 585]) {
+      line(c, x - 14, y, x + 14, y);
+      line(c, x, y - 14, x, y + 14);
       c.beginPath();
-      c.arc(x, y, 14, 0, 2 * Math.PI);
+      c.arc(x, y, 7, 0, 2 * Math.PI);
       c.stroke();
     }
-    text(c, 'FACET  //  STUDIO 05', 128, 1173, 23, '#ffffff42', true);
-    text(c, 'FACET  //  STUDIO 05', 128, 1170, 23, p.text, true);
+    text(c, 'FACET  //  STUDIO 05', 64, 587, 13, '#ffffff42', true);
+    text(c, 'FACET  //  STUDIO 05', 64, 585, 13, p.text, true);
   });
 }
 
