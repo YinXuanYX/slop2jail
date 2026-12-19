@@ -3,23 +3,21 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Award,
-  Home,
+  Compass,
   Layers,
   LogOut,
   MoreHorizontal,
   Plus,
   Settings,
   ShieldCheck,
-  Shuffle,
   Swords,
-  Trophy,
-  Users,
   WifiOff,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FacetLogo } from './FacetLogo';
 import { QuickAddModal } from './QuickAddModal';
+import { destinations } from './tabletop/tabletopConfig';
 
 interface NavItem {
   to: string;
@@ -29,23 +27,11 @@ interface NavItem {
 }
 
 const DESKTOP_NAV: NavItem[] = [
-  { to: '/', label: 'Home', icon: Home },
-  { to: '/people', label: 'People', icon: Users },
-  { to: '/random', label: 'Random', icon: Shuffle },
-  { to: '/leaderboard', label: 'Rankings', icon: Trophy },
-  { to: '/versus', label: 'Versus', icon: Swords },
-  { to: '/tiers', label: 'Tier List', icon: Layers },
-  { to: '/achievements', label: 'Badges', icon: Award },
-  { to: '/settings', label: 'Settings', icon: Settings },
-  { to: '/admin', label: 'Admin', icon: ShieldCheck, adminOnly: true },
+  { to: '/', label: 'Desk', icon: Compass },
+  ...destinations.map((item) => ({ ...item, adminOnly: item.to === '/admin' })),
 ];
 
-const MOBILE_PRIMARY: NavItem[] = [
-  { to: '/', label: 'Home', icon: Home },
-  { to: '/people', label: 'People', icon: Users },
-  { to: '/random', label: 'Random', icon: Shuffle },
-  { to: '/leaderboard', label: 'Rankings', icon: Trophy },
-];
+const MOBILE_PRIMARY = DESKTOP_NAV.slice(0, 5);
 
 const MOBILE_MORE: NavItem[] = [
   { to: '/versus', label: 'Versus Compare', icon: Swords },
@@ -56,7 +42,17 @@ const MOBILE_MORE: NavItem[] = [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { member, isOnline, sseConnected, setQuickAddOpen, logout, toasts, dismissToast, effectiveMotion } = useApp();
+  const { pathname } = useLocation();
+  return (
+    <>
+      {pathname === '/' ? children : <DashboardLayout>{children}</DashboardLayout>}
+      <GlobalOverlays />
+    </>
+  );
+}
+
+function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { member, isOnline, sseConnected, setQuickAddOpen, logout, effectiveMotion } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -167,7 +163,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--facet-border)] bg-[var(--facet-surface)]/95 backdrop-blur-xl safe-pb"
       >
-        <div className="grid grid-cols-5 h-16 max-w-lg mx-auto">
+        <div className="grid grid-cols-6 h-16 max-w-lg mx-auto">
           {MOBILE_PRIMARY.map((item) => {
             const Icon = item.icon;
             return (
@@ -177,7 +173,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 end={item.to === '/'}
                 onClick={() => setMoreOpen(false)}
                 className={({ isActive }) =>
-                  `flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                  `flex flex-col items-center justify-center gap-1 text-[10px] sm:text-[11px] font-medium transition-colors ${
                     isActive ? 'text-[var(--facet-accent)]' : 'text-[var(--facet-text-muted)]'
                   }`
                 }
@@ -267,11 +263,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
 
-      {/* Global Quick Add Modal */}
+function GlobalOverlays() {
+  const { toasts, dismissToast, effectiveMotion } = useApp();
+  return (
+    <>
       <QuickAddModal />
-
-      {/* Toast Stack */}
       <div
         aria-live="polite"
         className="fixed bottom-20 lg:bottom-6 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"
@@ -304,6 +304,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
           ))}
         </AnimatePresence>
       </div>
-    </div>
+    </>
   );
 }

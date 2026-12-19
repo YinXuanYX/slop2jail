@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { InviteAcceptPage } from './pages/InviteAcceptPage';
 import { HomePage } from './pages/HomePage';
+import { TabletopPage } from './pages/TabletopPage';
 import { PeoplePage } from './pages/PeoplePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
@@ -38,7 +39,8 @@ function AppRoutes() {
             element={
               <Layout>
                 <Routes>
-                  <Route path="/" element={<HomePage />} />
+                  <Route path="/" element={<TabletopPage />} />
+                  <Route path="/dashboard" element={<HomePage />} />
                   <Route path="/people" element={<PeoplePage />} />
                   <Route path="/profiles/:id" element={<ProfilePage />} />
                   <Route path="/leaderboard" element={<LeaderboardPage />} />

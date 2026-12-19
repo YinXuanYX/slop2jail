@@ -20,7 +20,7 @@ import { Avatar } from '../components/Avatar';
 import { GatedNotice } from '../components/GatedNotice';
 import type { MemberAchievement, ProfileSummary } from '../types/facet';
 
-interface HomeData {
+export interface HomeData {
   summary: {
     totalProfiles: number;
     myRatedCount: number;
