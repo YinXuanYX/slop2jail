@@ -69,6 +69,7 @@ interface FoilPackStageProps {
   batch: GachaBatchResponse;
   packArtwork: PackArtworkInfo;
   muted: boolean;
+  pulling?: boolean;
   onToggleMute: () => void;
   onClose: () => void;
   onPullAgain: (count: 1 | 10) => void;
@@ -119,6 +120,7 @@ export function FoilPackStage({
   batch,
   packArtwork,
   muted,
+  pulling = false,
   onToggleMute,
   onClose,
   onPullAgain,
@@ -630,11 +632,12 @@ export function FoilPackStage({
                 </button>
                 <button
                   type="button"
+                  disabled={pulling}
                   onClick={() => onPullAgain(batch.count === 10 ? 10 : 1)}
-                  className="facet-btn-primary inline-flex items-center gap-2 rounded-full px-7 py-2.5 text-sm font-bold min-h-[44px] shadow-[0_0_28px_rgba(205,255,77,0.35)]"
+                  className="facet-btn-primary inline-flex items-center gap-2 rounded-full px-7 py-2.5 text-sm font-bold min-h-[44px] shadow-[0_0_28px_rgba(205,255,77,0.35)] disabled:opacity-60"
                 >
                   <Sparkles className="h-4 w-4" />
-                  Open {batch.count}× Pack Again
+                  {pulling ? 'Preparing Pack...' : `Open ${batch.count}× Pack Again`}
                 </button>
               </div>
             </motion.div>

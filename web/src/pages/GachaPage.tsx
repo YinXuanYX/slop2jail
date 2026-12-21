@@ -872,9 +872,11 @@ export function GachaPage() {
       {/* FULLSCREEN 3D BOOSTER PACK OPENING MODAL */}
       {activeBatch && (
         <FoilPackStage
+          key={activeBatch.batchId}
           batch={activeBatch}
           packArtwork={packArtwork}
           muted={muted}
+          pulling={pulling}
           onToggleMute={toggleMute}
           onClose={() => setActiveBatch(null)}
           onPullAgain={(count) => void handlePull(count)}
