@@ -84,6 +84,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const listenersRef = useRef<Set<(ev: LiveEvent) => void>>(new Set());
+  const committedPrefsRef = useRef<Preferences>(preferences);
+  const pendingPrefsRef = useRef<{ gen: number; prefs: Preferences } | null>(null);
+  const inFlightRef = useRef(false);
+  const saveGenRef = useRef(0);
+  const prefWaitersRef = useRef(
+    new Map<number, { resolve: () => void; reject: (reason: unknown) => void }>(),
+  );
 
   const toast = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {
     const id = Math.random().toString(36).slice(2);
@@ -156,6 +163,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAuthenticated(true);
         setMember(res.member);
         if (res.preferences) {
+          committedPrefsRef.current = res.preferences;
           setPreferences(res.preferences);
         }
         await refreshCategories();
@@ -224,18 +232,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authenticated, isOnline, refreshAuth]);
 
-  const updatePreferences = useCallback(
-    async (next: Preferences) => {
-      setPreferences(next);
-      if (authenticated) {
+  // Drains the latest-pending preference target so only one PUT is ever in flight.
+  const drainPreferenceWrites = useCallback(async () => {
+    while (pendingPrefsRef.current) {
+      const target = pendingPrefsRef.current;
+      pendingPrefsRef.current = null;
+      const waiter = prefWaitersRef.current.get(target.gen);
+      const superseded = () => saveGenRef.current !== target.gen;
+      try {
         const saved = await apiFetch<Preferences>('/api/me/preferences', {
           method: 'PUT',
-          body: JSON.stringify(next),
+          body: JSON.stringify(target.prefs),
         });
-        setPreferences(saved);
+        committedPrefsRef.current = saved;
+        if (!superseded()) setPreferences(saved);
+        if (waiter) {
+          prefWaitersRef.current.delete(target.gen);
+          waiter.resolve();
+        }
+      } catch (err) {
+        // A newer write already owns the outcome: never roll back or surface its error.
+        if (!superseded()) setPreferences({ ...committedPrefsRef.current });
+        if (waiter) {
+          prefWaitersRef.current.delete(target.gen);
+          if (superseded()) waiter.resolve();
+          else waiter.reject(err);
+        }
       }
+    }
+    inFlightRef.current = false;
+  }, []);
+
+  const updatePreferences = useCallback(
+    async (next: Preferences) => {
+      const gen = ++saveGenRef.current;
+      setPreferences(next);
+
+      if (!authenticated) {
+        committedPrefsRef.current = next;
+        return;
+      }
+
+      const supersededTarget = pendingPrefsRef.current;
+      pendingPrefsRef.current = { gen, prefs: next };
+      if (supersededTarget) {
+        const stale = prefWaitersRef.current.get(supersededTarget.gen);
+        if (stale) {
+          prefWaitersRef.current.delete(supersededTarget.gen);
+          stale.resolve();
+        }
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        prefWaitersRef.current.set(gen, { resolve, reject });
+        if (!inFlightRef.current) {
+          inFlightRef.current = true;
+          void drainPreferenceWrites();
+        }
+      });
     },
-    [authenticated],
+    [authenticated, drainPreferenceWrites],
   );
 
   const logout = useCallback(async () => {

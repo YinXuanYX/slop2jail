@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ATTRIBUTES, formatScore } from '../lib/attributes';
 import { useApp } from '../context/AppContext';
 import type { AttributeKey } from '../types/facet';
@@ -15,7 +15,7 @@ export interface RadarSeries {
   fillOpacity?: number;
 }
 
-interface RadarChartProps {
+export interface RadarChartProps {
   draftScores?: ScoreMap | null;
   groupScores?: ScoreMap | null;
   series?: RadarSeries[];
@@ -35,7 +35,6 @@ function polarPoint(cx: number, cy: number, radius: number, index: number, value
   return {
     x: cx + r * Math.cos(angle),
     y: cy + r * Math.sin(angle),
-    angle,
   };
 }
 
@@ -55,7 +54,6 @@ function buildPolygonPoints(cx: number, cy: number, radius: number, scores: Scor
       vertices.push({ key, x: pt.x, y: pt.y, value: raw as number, idx });
       validCoords.push(`${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
     } else {
-      // Unset axes stay visually marked at mid-spoke as hollow missing indicators — NEVER drawn at 0!
       const marker = polarPoint(cx, cy, radius, idx, 18);
       vertices.push({ key, x: marker.x, y: marker.y, value: null, idx });
     }
@@ -68,15 +66,27 @@ function buildPolygonPoints(cx: number, cy: number, radius: number, scores: Scor
   };
 }
 
-const PARTICLES = Array.from({ length: 12 }, (_, i) => {
-  const angle = (i * 2 * Math.PI) / 12;
-  return {
-    id: i,
-    dx: Math.cos(angle) * (72 + (i % 3) * 18),
-    dy: Math.sin(angle) * (72 + (i % 3) * 18),
-    color: i % 2 === 0 ? 'var(--facet-accent)' : 'var(--facet-secondary)',
-  };
-});
+function axisLabelPlacement(
+  cx: number,
+  cy: number,
+  radius: number,
+  idx: number,
+  hasSubvalue: boolean,
+): { x: number; y: number; anchor: 'start' | 'middle' | 'end' } {
+  const outer = polarPoint(cx, cy, radius, idx, 100);
+  switch (idx) {
+    case 0:
+      return { x: cx, y: hasSubvalue ? 26 : 42, anchor: 'middle' };
+    case 1:
+      return { x: outer.x + 12, y: outer.y + (hasSubvalue ? -3 : 4), anchor: 'start' };
+    case 2:
+      return { x: outer.x + 10, y: outer.y + 20, anchor: 'start' };
+    case 3:
+      return { x: outer.x - 10, y: outer.y + 20, anchor: 'end' };
+    default:
+      return { x: outer.x - 12, y: outer.y + (hasSubvalue ? -3 : 4), anchor: 'end' };
+  }
+}
 
 export function RadarChart({
   draftScores,
@@ -89,10 +99,11 @@ export function RadarChart({
   className = '',
 }: RadarChartProps) {
   const { effectiveMotion } = useApp();
-  const vb = compact ? 180 : 340;
-  const cx = vb / 2;
-  const cy = vb / 2 + (compact ? 2 : 6);
-  const radius = compact ? 64 : 108;
+  const vbW = compact ? 180 : 392;
+  const vbH = compact ? 180 : 308;
+  const cx = vbW / 2;
+  const cy = compact ? 92 : 162;
+  const radius = compact ? 64 : 96;
 
   const computedSeries = useMemo<RadarSeries[]>(() => {
     if (series && series.length > 0) return series;
@@ -102,7 +113,7 @@ export function RadarChart({
         id: 'group',
         label: 'Group mean',
         scores: groupScores,
-        color: '#B29AFF',
+        color: 'var(--app-chart-2)',
         dashed: true,
         fillOpacity: 0.14,
       });
@@ -112,9 +123,9 @@ export function RadarChart({
         id: 'draft',
         label: 'Your rating',
         scores: draftScores,
-        color: 'var(--facet-accent)',
+        color: 'var(--app-accent-fg)',
         dashed: false,
-        fillOpacity: 0.24,
+        fillOpacity: 0.2,
       });
     }
     return list;
@@ -133,22 +144,22 @@ export function RadarChart({
       .join('. ');
   }, [computedSeries]);
 
-  const showParticles = celebrateKey > 0 && effectiveMotion !== 'reduced';
+  const showPulse = celebrateKey > 0 && effectiveMotion !== 'reduced';
+  const showReadouts = !series;
 
   return (
     <div
-      className={`relative flex flex-col items-center justify-center ${className}`}
+      className={`relative flex w-full flex-col items-center justify-center ${className}`}
       style={{ maxWidth: compact ? size : '100%' }}
     >
       <svg
-        viewBox={`0 0 ${vb} ${vb}`}
+        viewBox={`0 0 ${vbW} ${vbH}`}
         width={compact ? size : undefined}
         height={compact ? size : undefined}
-        className={compact ? 'block' : 'w-full max-w-[360px] h-auto overflow-visible'}
+        className={compact ? 'block' : 'block h-auto w-full max-w-[392px]'}
         role="img"
         aria-label={accessibleSummary}
       >
-        {/* Concentric pentagon rings */}
         {RINGS.map((ring) => {
           const pts = AXES.map((_, i) => {
             const p = polarPoint(cx, cy, radius, i, ring);
@@ -160,14 +171,13 @@ export function RadarChart({
               points={pts}
               fill="none"
               stroke="currentColor"
-              strokeOpacity={ring === 100 ? 0.18 : 0.08}
+              strokeOpacity={ring === 100 ? 0.24 : 0.11}
               strokeWidth={ring === 100 ? 1.2 : 0.9}
               strokeDasharray={ring === 60 ? '2 3' : undefined}
             />
           );
         })}
 
-        {/* Axis spokes */}
         {AXES.map((key, idx) => {
           const outer = polarPoint(cx, cy, radius, idx, 100);
           return (
@@ -178,13 +188,12 @@ export function RadarChart({
               x2={outer.x}
               y2={outer.y}
               stroke="currentColor"
-              strokeOpacity="0.11"
+              strokeOpacity="0.14"
               strokeWidth="1"
             />
           );
         })}
 
-        {/* Ring numeric scale (non-compact) */}
         {!compact &&
           [40, 80, 100].map((ring) => {
             const pt = polarPoint(cx, cy, radius, 0, ring);
@@ -196,33 +205,31 @@ export function RadarChart({
                 fill="var(--facet-text-muted)"
                 fontSize="8.5"
                 fontFamily="JetBrains Mono, monospace"
-                opacity="0.65"
+                opacity="0.72"
               >
                 {ring}
               </text>
             );
           })}
 
-        {/* Save confirmation pulse ring */}
         <AnimatePresence>
-          {showParticles && (
+          {showPulse && (
             <motion.circle
               key={`pulse-${celebrateKey}`}
               cx={cx}
               cy={cy}
-              r={radius * 0.25}
+              r={radius * 0.24}
               fill="none"
-              stroke="var(--facet-accent)"
-              strokeWidth="2.5"
-              initial={{ r: radius * 0.2, opacity: 0.9 }}
-              animate={{ r: radius * 1.15, opacity: 0 }}
+              stroke="var(--app-accent-fg)"
+              strokeWidth="2"
+              initial={{ r: radius * 0.24, opacity: 0.75 }}
+              animate={{ r: radius * 1.12, opacity: 0 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.65, ease: 'easeOut' }}
+              transition={{ duration: 0.55, ease: 'easeOut' }}
             />
           )}
         </AnimatePresence>
 
-        {/* Data series polygons */}
         {computedSeries.map((s) => {
           const { points, vertices, completeCount } = buildPolygonPoints(cx, cy, radius, s.scores);
           const isLine = completeCount === 2;
@@ -234,16 +241,17 @@ export function RadarChart({
                 <motion.polygon
                   points={points}
                   fill={s.color}
-                  fillOpacity={s.fillOpacity ?? 0.2}
+                  fillOpacity={s.fillOpacity ?? 0.18}
                   stroke={s.color}
-                  strokeWidth={compact ? 1.8 : 2.3}
+                  strokeWidth={compact ? 1.8 : 2.2}
                   strokeLinejoin="round"
                   strokeDasharray={s.dashed ? '6 4' : undefined}
+                  initial={false}
                   animate={{ points }}
                   transition={
                     effectiveMotion === 'reduced'
                       ? { duration: 0 }
-                      : { type: 'spring', stiffness: 260, damping: 24 }
+                      : { type: 'spring', stiffness: 260, damping: 26 }
                   }
                 />
               )}
@@ -264,85 +272,66 @@ export function RadarChart({
                     key={`${s.id}-${v.key}`}
                     cx={v.x}
                     cy={v.y}
-                    r={compact ? 2.6 : 4.2}
-                    fill={s.dashed ? 'var(--facet-bg)' : s.color}
+                    r={compact ? 2.6 : 4}
+                    fill={s.dashed ? 'var(--facet-surface)' : s.color}
                     stroke={s.color}
                     strokeWidth={s.dashed ? 2 : 1.5}
+                    initial={false}
                     animate={{ cx: v.x, cy: v.y }}
                     transition={
                       effectiveMotion === 'reduced'
                         ? { duration: 0 }
-                        : { type: 'spring', stiffness: 280, damping: 24 }
+                        : { type: 'spring', stiffness: 280, damping: 26 }
                     }
                   />
                 ) : !s.dashed && !compact ? (
-                  // Distinct hollow dashed marker indicating an unset score (never 0!)
-                  <g key={`${s.id}-${v.key}-unset`}>
-                    <circle
-                      cx={v.x}
-                      cy={v.y}
-                      r={4.5}
-                      fill="var(--facet-bg)"
-                      stroke="var(--facet-text-muted)"
-                      strokeWidth="1.4"
-                      strokeDasharray="2 2"
-                    />
-                  </g>
+                  <circle
+                    key={`${s.id}-${v.key}-unset`}
+                    cx={v.x}
+                    cy={v.y}
+                    r={4.2}
+                    fill="var(--facet-surface)"
+                    stroke="var(--facet-text-muted)"
+                    strokeWidth="1.4"
+                    strokeDasharray="2 2"
+                  />
                 ) : null,
               )}
             </g>
           );
         })}
 
-        {/* Celebration particle burst (only after server confirms save) */}
-        <AnimatePresence>
-          {showParticles &&
-            PARTICLES.map((p) => (
-              <motion.rect
-                key={`p-${celebrateKey}-${p.id}`}
-                x={cx - 2.5}
-                y={cy - 2.5}
-                width="5"
-                height="5"
-                rx="1"
-                fill={p.color}
-                initial={{ x: 0, y: 0, opacity: 1, scale: 1, rotate: 0 }}
-                animate={{ x: p.dx, y: p.dy, opacity: 0, scale: 0.25, rotate: 140 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.6, ease: 'easeOut' }}
-              />
-            ))}
-        </AnimatePresence>
-
-        {/* Axis labels & numeric readouts */}
         {!compact &&
           ATTRIBUTES.map((attr, idx) => {
-            const labelPt = polarPoint(cx, cy, radius + 30, idx, 100);
+            const place = axisLabelPlacement(cx, cy, radius, idx, showReadouts);
             const primaryVal = draftScores ? draftScores[attr.key] : groupScores?.[attr.key];
-            const anchor =
-              Math.abs(labelPt.x - cx) < 10 ? 'middle' : labelPt.x > cx ? 'start' : 'end';
-            const dyOffset = idx === 0 ? -4 : idx === 2 || idx === 3 ? 8 : 2;
             const isMissing = primaryVal === null || primaryVal === undefined;
 
             return (
               <g key={attr.key}>
                 <text
-                  x={labelPt.x}
-                  y={labelPt.y + dyOffset}
-                  textAnchor={anchor}
+                  x={place.x}
+                  y={place.y}
+                  textAnchor={place.anchor}
                   fill="var(--facet-text)"
                   fontFamily="Space Grotesk, sans-serif"
-                  fontSize="11.5"
+                  fontSize="11"
                   fontWeight="600"
                 >
                   {attr.label}
                 </text>
-                {!series && (
+                {showReadouts && (
                   <text
-                    x={labelPt.x}
-                    y={labelPt.y + dyOffset + 13}
-                    textAnchor={anchor}
-                    fill={isMissing ? 'var(--facet-text-muted)' : draftScores ? 'var(--facet-accent)' : '#B29AFF'}
+                    x={place.x}
+                    y={place.y + 14}
+                    textAnchor={place.anchor}
+                    fill={
+                      isMissing
+                        ? 'var(--facet-text-muted)'
+                        : draftScores
+                          ? 'var(--app-accent-fg)'
+                          : 'var(--app-chart-2)'
+                    }
                     fontFamily="JetBrains Mono, monospace"
                     fontSize="10.5"
                     fontWeight="600"
@@ -358,9 +347,6 @@ export function RadarChart({
             );
           })}
       </svg>
-
-      {/* Screen-reader accessible exact values summary */}
-      <span className="sr-only">{accessibleSummary}</span>
     </div>
   );
 }

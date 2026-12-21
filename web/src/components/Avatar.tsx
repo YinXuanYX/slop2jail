@@ -8,36 +8,39 @@ interface AvatarProps {
   hasAvatar?: boolean;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
+  decorative?: boolean;
 }
 
 const SIZE_CLASSES: Record<NonNullable<AvatarProps['size']>, string> = {
   xs: 'w-8 h-8 text-xs rounded-lg',
-  sm: 'w-10 h-10 text-xs rounded-xl',
-  md: 'w-14 h-14 text-base rounded-2xl',
+  sm: 'w-10 h-10 text-xs rounded-[10px]',
+  md: 'w-14 h-14 text-base rounded-xl',
   lg: 'w-20 h-20 text-xl rounded-2xl',
-  xl: 'w-28 h-28 text-2xl rounded-3xl',
+  xl: 'w-28 h-28 text-2xl rounded-2xl',
 };
 
-export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', className = '' }: AvatarProps) {
-  const [imgFailed, setImgFailed] = useState(false);
+export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', className = '', decorative = false }: AvatarProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const spec = useMemo(() => buildAvatarSpec(seed, name), [seed, name]);
-  const showImage = Boolean(hasAvatar && avatarUrl && !imgFailed);
+  const showImage = hasAvatar && avatarUrl && avatarUrl !== failedUrl;
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden border border-[var(--facet-border)] bg-[var(--facet-surface-elevated)] ${SIZE_CLASSES[size]} ${className}`}
-      aria-label={`${name} avatar`}
+      className={`relative shrink-0 overflow-hidden border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] ${SIZE_CLASSES[size]} ${className}`}
+      aria-label={decorative ? undefined : `${name} avatar`}
+      aria-hidden={decorative || undefined}
     >
       {showImage ? (
         <img
+          key={avatarUrl}
           src={avatarUrl}
-          alt={name}
+          alt={decorative ? '' : name}
           loading="lazy"
-          onError={() => setImgFailed(true)}
+          onError={() => setFailedUrl(avatarUrl)}
           className="h-full w-full object-cover"
         />
       ) : (
-        <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={name}>
+        <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={decorative ? undefined : name}>
           <rect width="100" height="100" fill={spec.deep} />
           <g transform={`rotate(${spec.rotation} 50 50)`}>
             {spec.polygons.map((poly, idx) => (
