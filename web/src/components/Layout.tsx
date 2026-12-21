@@ -7,6 +7,7 @@ import {
   Layers,
   LogOut,
   MoreHorizontal,
+  PackageOpen,
   Plus,
   Settings,
   ShieldCheck,
@@ -26,14 +27,18 @@ interface NavItem {
   adminOnly?: boolean;
 }
 
+const BASE_DESTINATIONS: NavItem[] = destinations.map((item) => ({ ...item, adminOnly: item.to === '/admin' }));
 const DESKTOP_NAV: NavItem[] = [
   { to: '/', label: 'Desk', icon: Compass },
-  ...destinations.map((item) => ({ ...item, adminOnly: item.to === '/admin' })),
+  ...BASE_DESTINATIONS.slice(0, 4),
+  { to: '/gacha', label: 'Gacha', icon: PackageOpen },
+  ...BASE_DESTINATIONS.slice(4),
 ];
 
 const MOBILE_PRIMARY = DESKTOP_NAV.slice(0, 5);
 
 const MOBILE_MORE: NavItem[] = [
+  { to: '/gacha', label: 'Gacha Packs', icon: PackageOpen },
   { to: '/versus', label: 'Versus Compare', icon: Swords },
   { to: '/tiers', label: 'Personal Tier List', icon: Layers },
   { to: '/achievements', label: 'Achievements & Badges', icon: Award },

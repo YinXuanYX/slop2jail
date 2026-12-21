@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Home, LampDesk, LogOut, Move, Plus, RotateCcw, Sun, WifiOff } from 'lucide-react';
+import { ArrowRight, Home, LampDesk, LogOut, Move, PackageOpen, Plus, RotateCcw, Sun, WifiOff } from 'lucide-react';
 import { FacetLogo } from '../components/FacetLogo';
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../lib/api';
@@ -114,6 +114,9 @@ export function TabletopPage() {
           )}
           <Link className="desk-action" to="/dashboard" aria-label="Dashboard">
             <Home /><span>Dashboard</span>
+          </Link>
+          <Link className="desk-action" to="/gacha" aria-label="Gacha Packs">
+            <PackageOpen /><span>Gacha</span>
           </Link>
           <button className="desk-action facet-btn-primary" onClick={() => setQuickAddOpen(true)} aria-label="Quick Add">
             <Plus /><span>Quick Add</span>

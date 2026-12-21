@@ -12,6 +12,7 @@ import { LeaderboardPage } from './pages/LeaderboardPage';
 import { VersusPage } from './pages/VersusPage';
 import { TierListPage } from './pages/TierListPage';
 import { RandomPage } from './pages/RandomPage';
+import { GachaPage } from './pages/GachaPage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { AdminPage } from './pages/AdminPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -47,6 +48,7 @@ function AppRoutes() {
                   <Route path="/versus" element={<VersusPage />} />
                   <Route path="/tiers" element={<TierListPage />} />
                   <Route path="/random" element={<RandomPage />} />
+                  <Route path="/gacha" element={<GachaPage />} />
                   <Route path="/achievements" element={<AchievementsPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/admin" element={<AdminPage />} />

@@ -86,6 +86,12 @@ func (s *Server) buildRouter() chi.Router {
 		r.Get("/api/random", s.handleRandomDraw)
 		r.Get("/api/achievements", s.handleAchievements)
 
+		// Gacha (miHoYo-style pulls, pity, history, collection)
+		r.Get("/api/gacha/state", s.handleGachaState)
+		r.Post("/api/gacha/pull", s.handleGachaPull)
+		r.Get("/api/gacha/history", s.handleGachaHistory)
+		r.Get("/api/gacha/collection", s.handleGachaCollection)
+
 		// Personal Tier List
 		r.Get("/api/tiers", s.handleGetTiers)
 		r.Put("/api/tiers", s.handleSaveTiers)

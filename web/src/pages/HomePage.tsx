@@ -5,6 +5,7 @@ import {
   Activity,
   Award,
   Flame,
+  PackageOpen,
   Plus,
   Search,
   Shuffle,
@@ -169,6 +170,13 @@ export function HomePage() {
             >
               <Shuffle className="h-4 w-4 text-[var(--facet-secondary)]" />
               Draw Random
+            </Link>
+            <Link
+              to="/gacha"
+              className="facet-btn-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold min-h-[44px] border-amber-400/35 hover:border-amber-400/60"
+            >
+              <PackageOpen className="h-4 w-4 text-amber-300" />
+              Gacha Packs
             </Link>
           </div>
         </div>

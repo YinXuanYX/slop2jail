@@ -48,3 +48,18 @@ Tested against **5,000 synthetic profiles** and **9 concurrent active member ses
 1. **Overall Scoring Formula & Tier Cutoffs:** Undecided — overall rankings, automatic group tiers, and formula-dependent badges remain cleanly gated in both backend API and UI.
 2. **"Normality" Definition:** Label fixed as `Normality`; helper text is editable live by admins under **Admin → Group Config**.
 3. **Remote Push & Live Pi Deployment:** Commits are saved cleanly in Git inside the Codespace (`/workspaces/slop2jail`) and ready to push / deploy once explicitly authorized.
+---
+
+## Branch `laiow/facet` — miHoYo-Style Gacha Pack System (2026-12-21)
+
+- **Design Spec:** `docs/superpowers/specs/2026-12-21-gacha-system-design.md`
+- **Database Migration:** `migrations/0003_gacha.sql` (`gacha_pity_state`, `gacha_pulls`, `gacha_collection`)
+- **Backend Engine & API:**
+  - `internal/gacha/engine.go` + `engine_test.go`: Exact miHoYo pity curve (`0.6%` base 5★, soft pity @74 `+6%/pull`, hard pity @90; `5.1%` base 4★, soft @9, hard @10), weekly rate-up rotation, 50/50 + 100% Guarantee state, and 14 original 3★ FACET Keepsakes.
+  - `internal/api/gacha_handlers.go` + `gacha_test.go`: `GET /api/gacha/state`, `POST /api/gacha/pull`, `GET /api/gacha/history`, `GET /api/gacha/collection`. Gacha-scoped Overall Marks (`>= 80.0` = 5★ Gold, `< 80.0` = 4★ Holo, with automatic top-3 fallback if no profile reaches 80+ yet). Main app overall-score gating remains untouched.
+- **Frontend & Sealed Foil Pack Experience:**
+  - `web/src/pages/GachaPage.tsx`: Prism Spotlight (weekly rate-up) & Permanent Collection banners, Live Pity Tracker, Drop Pool & Rates, personal Collection (`C0–C6`), and paginated Wish History.
+  - `web/src/components/gacha/FoilPackStage.tsx`: Interactive Sealed Foil Pack tear-strip gesture (drag/swipe or click/keyboard), rarity light leak + fake-out gold crack, single-card holographic reveal with Overall Marks & mini 5-axis radar, 10-pack summary grid, persistent Skip button, and Reduced Motion support.
+  - `web/src/lib/gachaAudio.ts`: Synthesized Web Audio SFX with persistent Mute toggle.
+  - Navigation wired in `App.tsx`, `Layout.tsx`, `TabletopPage.tsx`, and `HomePage.tsx`.
+- **Verification:** `npm run typecheck`, `npm run lint`, `npm run build`, `go vet ./...`, `go test -v -count=1 ./...` (all 7 suites PASS), and Playwright E2E + visual QA across desktop (1440px) and mobile (390px) with zero console errors or overflow.
