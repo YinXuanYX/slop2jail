@@ -12,7 +12,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { playCardFlick, playFoilRip, playPackDrop, playRarityReveal } from '../../lib/gachaAudio';
 import { BoosterPack3D } from './BoosterPack3D';
-import { HoloTradingCard, type HoloCardData } from './HoloTradingCard';
+import { HoloTradingCard, type GachaRarity, type HoloCardData } from './HoloTradingCard';
 import type { PackArtworkInfo } from './packTextures';
 
 export interface GachaProfileData {
@@ -43,7 +43,7 @@ export interface GachaKeepsakeData {
 
 export interface GachaPullResult {
   id: string;
-  rarity: 3 | 4 | 5;
+  rarity: GachaRarity;
   itemKind: 'profile' | 'keepsake';
   isNew: boolean;
   copies?: number;
@@ -61,7 +61,7 @@ export interface GachaBatchResponse {
   batchId: string;
   banner: 'featured' | 'standard';
   count: number;
-  highestRarity: 3 | 4 | 5;
+  highestRarity: GachaRarity;
   packFakeOut: boolean;
   pulls: GachaPullResult[];
 }
@@ -75,6 +75,71 @@ interface FoilPackStageProps {
   onClose: () => void;
   onPullAgain: (count: 1 | 10) => void;
 }
+
+const RARITY_FX: Record<
+  GachaRarity,
+  {
+    aura: string;
+    sliceLine: string;
+    sliceGlow: string;
+    burstConic: string;
+    burstPill: string;
+    burstText: string;
+    deckEdge: string;
+    trailBg: string;
+  }
+> = {
+  5: {
+    aura: 'radial-gradient(circle at 50% 45%, rgba(250,204,21,0.32), rgba(205,255,77,0.08) 38%, rgba(8,8,14,0.98) 72%)',
+    sliceLine: 'linear-gradient(90deg, transparent 4%, rgba(250,204,21,0.5) 18%, #ffffff 50%, rgba(250,204,21,0.5) 82%, transparent 96%)',
+    sliceGlow: '0 0 18px 4px rgba(250,204,21,0.65), 0 0 42px 10px rgba(250,204,21,0.28)',
+    burstConic: 'conic-gradient(from 0deg, #facc15, #fef08a, #d4ff4d, #f59e0b, #facc15)',
+    burstPill: 'border-amber-200 bg-amber-400/25 text-amber-100',
+    burstText: '★★★★★ CROWN GOLD PULL',
+    deckEdge: 'border-amber-300 shadow-[0_0_24px_rgba(250,204,21,0.55)] bg-amber-950/80',
+    trailBg: 'rgba(254, 240, 138, 0.9)',
+  },
+  4: {
+    aura: 'radial-gradient(circle at 50% 45%, rgba(178,154,255,0.28), rgba(96,165,250,0.08) 38%, rgba(8,8,14,0.98) 72%)',
+    sliceLine: 'linear-gradient(90deg, transparent 4%, rgba(192,132,252,0.5) 18%, #ffffff 50%, rgba(192,132,252,0.5) 82%, transparent 96%)',
+    sliceGlow: '0 0 18px 4px rgba(192,132,252,0.65), 0 0 42px 10px rgba(192,132,252,0.28)',
+    burstConic: 'conic-gradient(from 0deg, #c084fc, #818cf8, #e9d5ff, #a855f7, #c084fc)',
+    burstPill: 'border-violet-200 bg-violet-400/25 text-violet-100',
+    burstText: '★★★★ PRISM VIOLET PULL',
+    deckEdge: 'border-violet-300 shadow-[0_0_16px_rgba(178,154,255,0.4)] bg-violet-950/80',
+    trailBg: 'rgba(233, 213, 255, 0.9)',
+  },
+  3: {
+    aura: 'radial-gradient(circle at 50% 45%, rgba(56,189,248,0.24), rgba(14,18,34,0.96) 55%, rgba(8,8,14,0.99) 80%)',
+    sliceLine: 'linear-gradient(90deg, transparent 4%, rgba(56,189,248,0.5) 18%, #ffffff 50%, rgba(56,189,248,0.5) 82%, transparent 96%)',
+    sliceGlow: '0 0 18px 4px rgba(56,189,248,0.65), 0 0 42px 10px rgba(56,189,248,0.28)',
+    burstConic: 'conic-gradient(from 0deg, #38bdf8, #60a5fa, #bae6fd, #0284c7, #38bdf8)',
+    burstPill: 'border-sky-200 bg-sky-400/25 text-sky-100',
+    burstText: '★★★ COBALT RARE PULL',
+    deckEdge: 'border-sky-300/70 shadow-[0_0_12px_rgba(56,189,248,0.3)] bg-[#0f1d35]/90',
+    trailBg: 'rgba(186, 230, 253, 0.9)',
+  },
+  2: {
+    aura: 'radial-gradient(circle at 50% 45%, rgba(52,211,153,0.22), rgba(10,24,20,0.96) 55%, rgba(8,8,14,0.99) 80%)',
+    sliceLine: 'linear-gradient(90deg, transparent 4%, rgba(52,211,153,0.5) 18%, #ffffff 50%, rgba(52,211,153,0.5) 82%, transparent 96%)',
+    sliceGlow: '0 0 18px 4px rgba(52,211,153,0.6), 0 0 42px 10px rgba(52,211,153,0.24)',
+    burstConic: 'conic-gradient(from 0deg, #34d399, #6ee7b7, #a7f3d0, #059669, #34d399)',
+    burstPill: 'border-emerald-200 bg-emerald-400/25 text-emerald-100',
+    burstText: '★★ EMERALD PULL',
+    deckEdge: 'border-emerald-300/60 bg-[#0d221c]/90',
+    trailBg: 'rgba(167, 243, 208, 0.9)',
+  },
+  1: {
+    aura: 'radial-gradient(circle at 50% 45%, rgba(148,163,184,0.20), rgba(15,18,28,0.96) 55%, rgba(8,8,14,0.99) 80%)',
+    sliceLine: 'linear-gradient(90deg, transparent 4%, rgba(148,163,184,0.5) 18%, #ffffff 50%, rgba(148,163,184,0.5) 82%, transparent 96%)',
+    sliceGlow: '0 0 16px 3px rgba(203,213,225,0.5), 0 0 36px 8px rgba(148,163,184,0.22)',
+    burstConic: 'conic-gradient(from 0deg, #cbd5e1, #94a3b8, #f1f5f9, #64748b, #cbd5e1)',
+    burstPill: 'border-slate-200 bg-slate-400/25 text-slate-100',
+    burstText: '★ PACK OPENED',
+    deckEdge: 'border-slate-400/50 bg-[#151924]/90',
+    trailBg: 'rgba(226, 232, 240, 0.9)',
+  },
+};
 
 function pullToCard(pull: GachaPullResult, index: number): HoloCardData {
   if (pull.itemKind === 'profile' && pull.profile) {
@@ -108,7 +173,7 @@ function pullToCard(pull: GachaPullResult, index: number): HoloCardData {
   const k = pull.keepsake;
   return {
     id: pull.id,
-    rarity: 3,
+    rarity: pull.rarity,
     itemType: 'keepsake',
     name: k?.name || 'FACET Keepsake',
     subtitle: k?.subtitle || 'Collectible group keepsake',
@@ -152,23 +217,16 @@ export function FoilPackStage({
     });
   }, [cards]);
 
-  // Reset stage cleanly whenever a fresh batch arrives (e.g. Open Pack Again)
   useEffect(() => {
-    sliceTriggeredRef.current = false;
-    setTearProgress(0);
-    setCardIndex(0);
-    setInspectedCard(null);
     if (isReduced) {
-      setPhase('summary');
       playRarityReveal(batch.highestRarity, mutedRef.current, false);
     } else {
-      setPhase('sealed');
       playPackDrop(mutedRef.current);
     }
   }, [batch.batchId, batch.highestRarity, isReduced]);
 
-  // Always accurately match the highest rarity inside this pack (5★ Gold, 4★ Purple, 3★ Blue)
-  const leakRarity: 3 | 4 | 5 = batch.highestRarity;
+  const leakRarity: GachaRarity = batch.highestRarity;
+  const leakFx = RARITY_FX[leakRarity] || RARITY_FX[1];
 
   const completeSliceAndBurst = useCallback(() => {
     if (sliceTriggeredRef.current) return;
@@ -186,7 +244,6 @@ export function FoilPackStage({
     }, 240);
   }, [batch.highestRarity]);
 
-  // Smooth automated slice animation when user taps "Slice Open Pack" or presses Enter/Space
   const triggerAutoSlice = useCallback(() => {
     if (sliceTriggeredRef.current || phase !== 'sealed') return;
     const start = performance.now();
@@ -225,7 +282,6 @@ export function FoilPackStage({
     playRarityReveal(batch.highestRarity, mutedRef.current, false);
   }, [batch.highestRarity]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -246,7 +302,6 @@ export function FoilPackStage({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleNextCard, inspectedCard, onClose, phase, triggerAutoSlice]);
 
-  // Drag-to-slice pointer math on the top foil cut zone
   const updateSliceFromClientX = (clientX: number) => {
     const track = sliceTrackRef.current;
     if (!track || sliceTriggeredRef.current) return;
@@ -263,13 +318,11 @@ export function FoilPackStage({
   const remainingDeck = cards.slice(cardIndex + 1, cardIndex + 5);
 
   const stageAura =
-    phase === 'burst' || phase === 'reveal'
-      ? (phase === 'reveal' ? activeCard?.rarity : leakRarity) === 5
-        ? 'radial-gradient(circle at 50% 45%, rgba(250,204,21,0.32), rgba(205,255,77,0.08) 38%, rgba(8,8,14,0.98) 72%)'
-        : (phase === 'reveal' ? activeCard?.rarity : leakRarity) === 4
-          ? 'radial-gradient(circle at 50% 45%, rgba(178,154,255,0.28), rgba(96,165,250,0.08) 38%, rgba(8,8,14,0.98) 72%)'
-          : 'radial-gradient(circle at 50% 45%, rgba(96,165,250,0.22), rgba(14,18,34,0.96) 55%, rgba(8,8,14,0.99) 80%)'
-      : 'radial-gradient(circle at 50% 44%, rgba(255,255,255,0.09), rgba(14,15,24,0.96) 52%, rgba(8,8,13,0.99) 85%)';
+    phase === 'burst'
+      ? leakFx.aura
+      : phase === 'reveal' && activeCard
+        ? (RARITY_FX[activeCard.rarity] || RARITY_FX[1]).aura
+        : 'radial-gradient(circle at 50% 44%, rgba(255,255,255,0.09), rgba(14,15,24,0.96) 52%, rgba(8,8,13,0.99) 85%)';
 
   return (
     <div
@@ -279,10 +332,8 @@ export function FoilPackStage({
       aria-modal="true"
       aria-label="FACET Booster Pack Opening"
     >
-      {/* Subtle Pocket studio floor light grid */}
       <div className="pointer-events-none absolute inset-0 facet-grid-bg opacity-35" />
 
-      {/* Top HUD Bar */}
       <header className="relative z-30 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-white/10 bg-black/30 backdrop-blur-md">
         <div className="flex items-center gap-2 text-xs font-mono-score tracking-wider uppercase text-white/80">
           <Sparkles className="h-4 w-4 text-[var(--facet-accent)]" />
@@ -323,20 +374,17 @@ export function FoilPackStage({
         </div>
       </header>
 
-      {/* Main Stage Body */}
       <div className="relative z-20 flex-1 flex flex-col items-center justify-center px-4 py-4 overflow-y-auto">
         <AnimatePresence mode="wait">
-          {/* STAGE 1: 3D SEALED BOOSTER PACK + HORIZONTAL SLICE GESTURE */}
           {phase === 'sealed' && (
             <motion.div
               key="sealed"
               initial={{ opacity: 0, scale: 0.9, y: 24 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 1.08 }}
+              exit={{ opacity: 0, scale: 1.04, transition: { duration: 0.15 } }}
               transition={{ type: 'spring', stiffness: 260, damping: 24 }}
               className="relative flex flex-col items-center justify-center w-full max-w-3xl"
             >
-              {/* 3D Metallic Foil Pack Canvas */}
               <div className="relative w-full max-w-[680px] h-[490px] sm:h-[560px]">
                 <BoosterPack3D
                   artwork={packArtwork}
@@ -348,7 +396,6 @@ export function FoilPackStage({
                   className="w-full h-full"
                 />
 
-                {/* Signature Pokémon TCG Pocket crisp horizontal white-to-rarity slice beam */}
                 {tearProgress > 0.02 && (
                   <div
                     className="pointer-events-none fixed left-0 right-0 z-20 transition-opacity duration-75"
@@ -356,23 +403,12 @@ export function FoilPackStage({
                       top: 'calc(50% - 110px)',
                       height: '3px',
                       opacity: Math.min(1, 0.35 + tearProgress * 0.75),
-                      background:
-                        leakRarity === 5
-                          ? 'linear-gradient(90deg, transparent 4%, rgba(250,204,21,0.5) 18%, #ffffff 50%, rgba(250,204,21,0.5) 82%, transparent 96%)'
-                          : leakRarity === 4
-                            ? 'linear-gradient(90deg, transparent 4%, rgba(192,132,252,0.5) 18%, #ffffff 50%, rgba(192,132,252,0.5) 82%, transparent 96%)'
-                            : 'linear-gradient(90deg, transparent 4%, rgba(56,189,248,0.5) 18%, #ffffff 50%, rgba(56,189,248,0.5) 82%, transparent 96%)',
-                      boxShadow:
-                        leakRarity === 5
-                          ? '0 0 18px 4px rgba(250,204,21,0.65), 0 0 42px 10px rgba(250,204,21,0.28)'
-                          : leakRarity === 4
-                            ? '0 0 18px 4px rgba(192,132,252,0.65), 0 0 42px 10px rgba(192,132,252,0.28)'
-                            : '0 0 18px 4px rgba(56,189,248,0.65), 0 0 42px 10px rgba(56,189,248,0.28)',
+                      background: leakFx.sliceLine,
+                      boxShadow: leakFx.sliceGlow,
                     }}
                   />
                 )}
 
-                {/* Interactive Horizontal Slice-Across Overlay Zone (aligned with pack top crimp!) */}
                 <div
                   ref={sliceTrackRef}
                   onPointerDown={(e) => {
@@ -390,31 +426,19 @@ export function FoilPackStage({
                       setTearProgress(0);
                     }
                   }}
-                  className="absolute top-[32%] left-1/2 -translate-x-1/2 w-[210px] sm:w-[235px] h-14 z-30 flex items-center cursor-ew-resize touch-none"
+                  className="absolute top-[28%] left-1/2 -translate-x-1/2 w-[210px] sm:w-[235px] h-14 z-30 flex items-center cursor-ew-resize touch-none"
                 >
-                  {/* Dotted Pocket cut guide line */}
                   <div className="relative w-full h-[3px] rounded-full bg-white/25 overflow-visible">
-                    {/* Subtle thin cut trail (volumetric beam renders natively in 3D!) */}
                     <div
                       className="h-full rounded-full transition-[width] duration-75"
                       style={{
                         width: `${Math.round(tearProgress * 100)}%`,
-                        background:
-                          leakRarity === 5
-                            ? 'rgba(254, 240, 138, 0.9)'
-                            : leakRarity === 4
-                              ? 'rgba(233, 213, 255, 0.9)'
-                              : 'rgba(186, 230, 253, 0.9)',
+                        background: leakFx.trailBg,
                       }}
                     />
 
-                    {/* Animated slicing reticle puck */}
                     <motion.div
-                      animate={
-                        isDraggingSlice || tearProgress > 0
-                          ? { x: 0 }
-                          : { x: [0, 14, 0] }
-                      }
+                      animate={isDraggingSlice || tearProgress > 0 ? { x: 0 } : { x: [0, 14, 0] }}
                       transition={{ repeat: Infinity, duration: 1.5, ease: 'easeInOut' }}
                       style={{ left: `${Math.round(tearProgress * 100)}%` }}
                       className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-black/80 text-[var(--facet-accent)] shadow-[0_0_24px_rgba(205,255,77,0.75)]"
@@ -423,7 +447,6 @@ export function FoilPackStage({
                     </motion.div>
                   </div>
 
-                  {/* Floating hint pill */}
                   {tearProgress < 0.08 && (
                     <div className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-black/75 px-3 py-1 text-[10px] font-mono-score font-bold tracking-widest uppercase text-white shadow-lg backdrop-blur-md">
                       Slice across top seal →
@@ -432,7 +455,6 @@ export function FoilPackStage({
                 </div>
               </div>
 
-              {/* Clean Pocket-Style Action Button */}
               <div className="mt-2 flex flex-col items-center gap-2">
                 <button
                   type="button"
@@ -449,7 +471,6 @@ export function FoilPackStage({
             </motion.div>
           )}
 
-          {/* STAGE 2: DRAMATIC RARITY LIGHT BURST (WITH FAKE-OUT SUPPORT) */}
           {phase === 'burst' && (
             <motion.div
               key="burst"
@@ -463,14 +484,7 @@ export function FoilPackStage({
                 animate={{ rotate: 360, scale: [0.95, 1.18, 1] }}
                 transition={{ duration: 1.2, ease: 'easeOut' }}
                 className="h-64 w-64 rounded-full blur-2xl"
-                style={{
-                  background:
-                    leakRarity === 5
-                      ? 'conic-gradient(from 0deg, #facc15, #fef08a, #d4ff4d, #f59e0b, #facc15)'
-                      : leakRarity === 4
-                        ? 'conic-gradient(from 0deg, #c084fc, #818cf8, #e9d5ff, #a855f7, #c084fc)'
-                        : 'conic-gradient(from 0deg, #60a5fa, #38bdf8, #bae6fd, #3b82f6, #60a5fa)',
-                }}
+                style={{ background: leakFx.burstConic }}
               />
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
@@ -478,25 +492,14 @@ export function FoilPackStage({
                 className="absolute flex flex-col items-center gap-2"
               >
                 <span
-                  className={`rounded-full border px-4 py-1.5 font-mono-score text-xs font-extrabold tracking-widest uppercase shadow-2xl ${
-                    leakRarity === 5
-                      ? 'border-amber-200 bg-amber-400/25 text-amber-100'
-                      : leakRarity === 4
-                        ? 'border-violet-200 bg-violet-400/25 text-violet-100'
-                        : 'border-sky-200 bg-sky-400/25 text-sky-100'
-                  }`}
+                  className={`rounded-full border px-4 py-1.5 font-mono-score text-xs font-extrabold tracking-widest uppercase shadow-2xl ${leakFx.burstPill}`}
                 >
-                  {leakRarity === 5
-                    ? '★★★★★ CROWN GOLD PULL'
-                    : leakRarity === 4
-                      ? '★★★★ HOLO RARE INSIDE'
-                      : '★★★ PACK OPENED'}
+                  {leakFx.burstText}
                 </span>
               </motion.div>
             </motion.div>
           )}
 
-          {/* STAGE 3: POKÉMON TCG POCKET STACKED DECK CARD REVEAL */}
           {phase === 'reveal' && activeCard && (
             <motion.div
               key="reveal-stage"
@@ -505,20 +508,13 @@ export function FoilPackStage({
               exit={{ opacity: 0, scale: 0.95 }}
               className="flex flex-col items-center justify-center gap-5 w-full max-w-md"
             >
-              {/* Stacked Deck Container: remaining cards visibly peek behind with glowing rarity edges! */}
               <div className="relative flex items-center justify-center pt-2 pb-2">
-                {/* Back deck cards (peek offset so user sees upcoming Gold/Purple foil edges!) */}
                 {remainingDeck
                   .slice()
                   .reverse()
                   .map((peekCard, revIdx) => {
                     const depth = remainingDeck.length - revIdx;
-                    const edgeColor =
-                      peekCard.rarity === 5
-                        ? 'border-amber-300 shadow-[0_0_24px_rgba(250,204,21,0.55)] bg-amber-950/80'
-                        : peekCard.rarity === 4
-                          ? 'border-violet-300 shadow-[0_0_16px_rgba(178,154,255,0.4)] bg-violet-950/80'
-                          : 'border-sky-400/50 bg-[#101628]/90';
+                    const edgeColor = (RARITY_FX[peekCard.rarity] || RARITY_FX[1]).deckEdge;
                     return (
                       <div
                         key={peekCard.id}
@@ -532,7 +528,6 @@ export function FoilPackStage({
                     );
                   })}
 
-                {/* Active Front 3D Holographic Trading Card (tap/flick to advance!) */}
                 <AnimatePresence mode="popLayout">
                   <motion.div
                     key={activeCard.id}
@@ -554,7 +549,6 @@ export function FoilPackStage({
                 </AnimatePresence>
               </div>
 
-              {/* Deck Progress & Next Card Bar */}
               <div className="flex items-center justify-between w-full max-w-[320px] gap-3">
                 <div className="flex flex-col">
                   <span className="font-mono-score text-xs font-bold text-white/85">
@@ -577,7 +571,6 @@ export function FoilPackStage({
             </motion.div>
           )}
 
-          {/* STAGE 4: POKÉMON TCG POCKET PACK RESULTS GRID */}
           {phase === 'summary' && (
             <motion.div
               key="summary"
@@ -590,7 +583,7 @@ export function FoilPackStage({
                   {batch.count === 1 ? 'Pack Pull Result' : '10-Pack Pull Summary'}
                 </h2>
                 <p className="text-xs sm:text-sm text-white/60">
-                  Sorted by rarity — tap any card to inspect its 3D holo foil up close.
+                  Sorted by rarity (5★ → 1★) — tap any card to inspect its 3D holo foil up close.
                 </p>
               </div>
 
@@ -623,7 +616,6 @@ export function FoilPackStage({
                 ))}
               </div>
 
-              {/* Pocket Bottom Dock Actions */}
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 <button
                   type="button"
@@ -647,7 +639,6 @@ export function FoilPackStage({
         </AnimatePresence>
       </div>
 
-      {/* 3D HOLO CARD INSPECTOR LIGHTBOX (Tap any card in 10-Pull Results!) */}
       <AnimatePresence>
         {inspectedCard && (
           <motion.div

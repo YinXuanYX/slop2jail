@@ -134,11 +134,27 @@ func (s *Server) handleGachaState(w http.ResponseWriter, r *http.Request) {
 		WHERE gc.member_id = ? AND p.deleted_at IS NULL
 	`, u.MemberID).Scan(&ownedCount)
 
+	nonNil := func(list []gacha.ProfileCandidate) []gacha.ProfileCandidate {
+		if list == nil {
+			return []gacha.ProfileCandidate{}
+		}
+		return list
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
-		"threshold5Star":    gacha.FiveStarThreshold,
+		"threshold5Star": gacha.FiveStarThreshold,
+		"thresholds": map[string]float64{
+			"fiveStar":  gacha.FiveStarThreshold,
+			"fourStar":  gacha.FourStarThreshold,
+			"threeStar": gacha.ThreeStarThreshold,
+			"twoStar":   gacha.TwoStarThreshold,
+		},
 		"rotationWeekLabel": pools.RotationWeekLabel,
 		"fallback5Star":     pools.Fallback5Star,
 		"fallback4Star":     pools.Fallback4Star,
+		"fallback3Star":     pools.Fallback3Star,
+		"fallback2Star":     pools.Fallback2Star,
+		"fallback1Star":     pools.Fallback1Star,
 		"totalRatedCount":   len(candidates),
 		"ownedCount":        ownedCount,
 		"banners": map[string]any{
@@ -147,22 +163,25 @@ func (s *Server) handleGachaState(w http.ResponseWriter, r *http.Request) {
 				"title":     "Prism Spotlight",
 				"subtitle":  "Weekly rate-up banner · 50/50 with Guarantee",
 				"featured5": pools.Featured5,
-				"featured4": pools.Featured4,
+				"featured4": nonNil(pools.Featured4),
 				"pity":      pityFeatured,
 			},
 			"standard": map[string]any{
 				"key":       "standard",
 				"title":     "Permanent Collection",
-				"subtitle":  "All rated 5★ (80+) & 4★ profiles at equal odds",
+				"subtitle":  "All 5★–1★ rated profiles at equal tier odds",
 				"featured5": pools.Featured5,
-				"featured4": pools.Featured4,
+				"featured4": nonNil(pools.Featured4),
 				"pity":      pityStandard,
 			},
 		},
 		"pools": map[string]any{
-			"fiveStars": pools.FiveStars,
-			"fourStars": pools.FourStars,
-			"keepsakes": gacha.Keepsakes,
+			"fiveStars":  nonNil(pools.FiveStars),
+			"fourStars":  nonNil(pools.FourStars),
+			"threeStars": nonNil(pools.ThreeStars),
+			"twoStars":   nonNil(pools.TwoStars),
+			"oneStars":   nonNil(pools.OneStars),
+			"keepsakes":  gacha.Keepsakes,
 		},
 		"rates": map[string]any{
 			"base5Star":     gacha.BaseFiveStarRate,
@@ -171,6 +190,9 @@ func (s *Server) handleGachaState(w http.ResponseWriter, r *http.Request) {
 			"hardPity5At":   gacha.HardPity5,
 			"base4Star":     gacha.BaseFourStarRate,
 			"hardPity4At":   gacha.HardPity4,
+			"base3Star":     gacha.BaseThreeStarRate,
+			"base2Star":     gacha.BaseTwoStarRate,
+			"base1Star":     gacha.BaseOneStarRate,
 		},
 	})
 }
@@ -220,16 +242,12 @@ func (s *Server) handleGachaPull(w http.ResponseWriter, r *http.Request) {
 	nowBase := time.Now().UTC()
 
 	results := make([]map[string]any, 0, req.Count)
-	highestRarity := 3
-	anyFakeOut := false
+	highestRarity := 1
 
 	for i := 0; i < req.Count; i++ {
 		out := gacha.RollOnce(&state, pools, rng)
 		if out.Rarity > highestRarity {
 			highestRarity = out.Rarity
-		}
-		if out.FakeOut {
-			anyFakeOut = true
 		}
 		ts := nowBase.Add(time.Duration(i) * time.Millisecond).Format(time.RFC3339Nano)
 		pullID := auth.NewID("gpl")
@@ -285,7 +303,7 @@ func (s *Server) handleGachaPull(w http.ResponseWriter, r *http.Request) {
 				"constellation": constellation,
 				"isFeatured":    out.IsFeatured,
 				"wasGuaranteed": out.WasGuaranteed,
-				"fakeOut":       out.FakeOut,
+				"fakeOut":       false,
 				"pity5AtPull":   out.Pity5AtPull,
 				"pity4AtPull":   out.Pity4AtPull,
 				"profile":       p,
@@ -295,15 +313,15 @@ func (s *Server) handleGachaPull(w http.ResponseWriter, r *http.Request) {
 			_, err := tx.ExecContext(ctx, `
 				INSERT INTO gacha_pulls
 					(id, member_id, banner_key, batch_id, rarity, item_kind, profile_id, keepsake_key, item_name, overall_score, is_featured, was_guaranteed, constellation, pity_5_at_pull, pity_4_at_pull, created_at)
-				VALUES (?, ?, ?, ?, 3, 'keepsake', NULL, ?, ?, NULL, 0, 0, 0, ?, ?, ?)
-			`, pullID, u.MemberID, string(banner), batchID, ks.Key, ks.Name, out.Pity5AtPull, out.Pity4AtPull, ts)
+				VALUES (?, ?, ?, ?, ?, 'keepsake', NULL, ?, ?, NULL, 0, 0, 0, ?, ?, ?)
+			`, pullID, u.MemberID, string(banner), batchID, out.Rarity, ks.Key, ks.Name, out.Pity5AtPull, out.Pity4AtPull, ts)
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, "failed to record keepsake pull")
 				return
 			}
 			results = append(results, map[string]any{
 				"id":          pullID,
-				"rarity":      3,
+				"rarity":      out.Rarity,
 				"itemKind":    "keepsake",
 				"isNew":       false,
 				"pity5AtPull": out.Pity5AtPull,
@@ -328,7 +346,7 @@ func (s *Server) handleGachaPull(w http.ResponseWriter, r *http.Request) {
 		"banner":        banner,
 		"count":         req.Count,
 		"highestRarity": highestRarity,
-		"packFakeOut":   highestRarity == 5 && anyFakeOut,
+		"packFakeOut":   false,
 		"pulls":         results,
 		"pity":          state,
 	})
@@ -443,10 +461,7 @@ func (s *Server) handleGachaCollection(w http.ResponseWriter, r *http.Request) {
 	entries := make([]map[string]any, 0, len(candidates))
 	ownedTotal := 0
 	for _, c := range candidates {
-		currentRarity := 4
-		if c.OverallScore >= gacha.FiveStarThreshold {
-			currentRarity = 5
-		}
+		currentRarity := gacha.RarityForScore(c.OverallScore)
 		ow, ok := owned[c.ID]
 		constellation := 0
 		copies := 0
