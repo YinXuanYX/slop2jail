@@ -246,6 +246,7 @@ export function RadarChart({
                   strokeWidth={compact ? 1.8 : 2.2}
                   strokeLinejoin="round"
                   strokeDasharray={s.dashed ? '6 4' : undefined}
+                  initial={false}
                   animate={{ points }}
                   transition={
                     effectiveMotion === 'reduced'
@@ -275,6 +276,7 @@ export function RadarChart({
                     fill={s.dashed ? 'var(--facet-surface)' : s.color}
                     stroke={s.color}
                     strokeWidth={s.dashed ? 2 : 1.5}
+                    initial={false}
                     animate={{ cx: v.x, cy: v.y }}
                     transition={
                       effectiveMotion === 'reduced'

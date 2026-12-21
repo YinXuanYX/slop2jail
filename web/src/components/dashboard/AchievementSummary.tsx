@@ -7,32 +7,32 @@ interface AchievementSummaryProps {
 
 export function AchievementSummary({ achievements }: AchievementSummaryProps) {
   const unlockedCount = achievements.filter((achievement) => achievement.unlocked).length;
+  const visible = achievements.slice(0, 3);
 
   return (
-    <section aria-labelledby="dashboard-achievements-heading" className="space-y-3.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="dashboard-achievements-heading" className="flex items-baseline gap-2">
-          <span className="font-mono-score text-xs font-semibold text-[var(--app-accent-fg)]">05</span>
-          <span aria-hidden="true" className="font-mono-score text-xs text-[var(--facet-text-muted)]">/</span>
-          <span className="font-display text-sm font-bold tracking-[0.06em] uppercase">
-            Achievements
-          </span>
+    <section aria-labelledby="dashboard-achievements-heading" className="app-panel overflow-hidden">
+      <div className="flex items-baseline justify-between gap-3 border-b border-[var(--app-edge)] px-5 py-3">
+        <h2
+          id="dashboard-achievements-heading"
+          className="font-display text-sm font-semibold text-[var(--facet-text)]"
+        >
+          Achievements
         </h2>
         <Link
           to="/achievements"
-          className="font-mono-score rounded text-xs font-semibold text-[var(--app-accent-fg)] underline-offset-4 hover:underline focus-visible:outline-[var(--app-accent-fg)]"
+          className="font-mono-score rounded text-xs font-medium text-[var(--app-accent-fg)] underline-offset-4 hover:underline focus-visible:outline-[var(--app-accent-fg)]"
         >
-          {unlockedCount} / {achievements.length}
+          View all ({unlockedCount}/{achievements.length})
         </Link>
       </div>
 
-      {achievements.length === 0 ? (
-        <p className="text-xs leading-relaxed text-[var(--facet-text-muted)]">
+      {visible.length === 0 ? (
+        <p className="px-5 py-5 text-xs leading-relaxed text-[var(--facet-text-muted)]">
           Achievements unlock as you rate profiles.
         </p>
       ) : (
-        <div className="space-y-3.5">
-          {achievements.slice(0, 5).map((achievement) => {
+        <div className="space-y-3.5 px-5 py-4">
+          {visible.map((achievement) => {
             const clamped = Math.min(achievement.progress, achievement.threshold);
             const pct =
               achievement.threshold > 0
@@ -40,13 +40,13 @@ export function AchievementSummary({ achievements }: AchievementSummaryProps) {
                 : 0;
             return (
               <div key={achievement.key}>
-                <div className="flex items-baseline justify-between gap-2 text-xs">
+                <div className="flex items-baseline justify-between gap-3 text-xs">
                   <span
-                    className={`truncate ${
+                    className={
                       achievement.unlocked
                         ? 'font-semibold text-[var(--app-accent-fg)]'
                         : 'font-medium text-[var(--facet-text)]'
-                    }`}
+                    }
                   >
                     {achievement.title}
                   </span>

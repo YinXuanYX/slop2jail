@@ -29,7 +29,7 @@ export function ComparisonTray({
     <div
       role="region"
       aria-label="Versus comparison tray"
-      className="pointer-events-none fixed inset-x-0 bottom-20 z-30 flex justify-center px-3 sm:px-6 lg:bottom-6 lg:left-[232px]"
+      className="pointer-events-none fixed inset-x-0 bottom-20 z-30 flex justify-center px-3 sm:px-6 lg:bottom-6 lg:left-[220px]"
     >
       <div className="app-overlay pointer-events-auto w-full max-w-3xl rounded-2xl px-3.5 py-3 sm:px-4">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">

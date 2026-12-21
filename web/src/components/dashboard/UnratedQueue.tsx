@@ -9,50 +9,53 @@ interface UnratedQueueProps {
 }
 
 export function UnratedQueue({ profiles, remainingCount }: UnratedQueueProps) {
+  const visibleProfiles = profiles.slice(0, 6);
+
   return (
     <section aria-labelledby="dashboard-unrated-heading" className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="dashboard-unrated-heading" className="flex items-baseline gap-2">
-          <span className="font-mono-score text-xs font-semibold text-[var(--app-accent-fg)]">01</span>
-          <span aria-hidden="true" className="font-mono-score text-xs text-[var(--facet-text-muted)]">/</span>
-          <span className="font-display text-sm font-bold tracking-[0.06em] uppercase">
-            Unrated by You
-          </span>
-          <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">({remainingCount})</span>
-        </h2>
+        <div className="flex items-baseline gap-2.5">
+          <h2
+            id="dashboard-unrated-heading"
+            className="font-display text-base font-semibold tracking-[-0.015em] text-[var(--facet-text)]"
+          >
+            Up next to rate
+          </h2>
+          <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">{remainingCount}</span>
+        </div>
         <Link
           to="/people?rated=unrated"
-          className="rounded text-xs font-semibold text-[var(--app-accent-fg)] underline-offset-4 hover:underline focus-visible:outline-[var(--app-accent-fg)]"
+          className="rounded text-xs font-medium text-[var(--app-accent-fg)] underline-offset-4 hover:underline focus-visible:outline-[var(--app-accent-fg)]"
         >
           See all
         </Link>
       </div>
 
       <div className="app-panel overflow-hidden">
-        {profiles.length === 0 ? (
-          <div className="flex flex-col gap-3 px-5 py-6 sm:flex-row sm:items-center sm:justify-between">
+        {visibleProfiles.length === 0 ? (
+          <div className="flex flex-col gap-3 px-5 py-7 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-display text-sm font-semibold text-[var(--facet-text)]">Queue cleared</p>
+              <p className="font-display text-sm font-semibold text-[var(--facet-text)]">All caught up</p>
               <p className="mt-0.5 text-xs text-[var(--facet-text-muted)]">
                 Every eligible profile in the roster has your rating.
               </p>
             </div>
             <Link
               to="/people"
-              className="app-btn-secondary inline-flex min-h-9 shrink-0 items-center justify-center px-3 text-xs"
+              className="app-btn-secondary inline-flex min-h-9 shrink-0 items-center justify-center px-3.5 text-xs"
             >
-              Browse roster
+              Browse people
             </Link>
           </div>
         ) : (
           <div className="divide-y divide-[var(--app-edge)]">
-            {profiles.map((profile) => {
+            {visibleProfiles.map((profile) => {
               const ratingCount = profile.ratingCount ?? profile.stats?.ratingCount ?? 0;
               return (
                 <Link
                   key={profile.id}
                   to={`/profiles/${profile.id}?rate=1`}
-                  className="group flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-[var(--facet-surface-elevated)]/70 focus-visible:bg-[var(--facet-surface-elevated)]/70 focus-visible:ring-2 focus-visible:ring-[var(--app-accent-fg)] focus-visible:outline-none focus-visible:ring-inset"
+                  className="group flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-[var(--facet-surface-elevated)]/65 focus-visible:bg-[var(--facet-surface-elevated)]/65 focus-visible:ring-2 focus-visible:ring-[var(--app-accent-fg)] focus-visible:outline-none focus-visible:ring-inset"
                 >
                   <Avatar
                     decorative
