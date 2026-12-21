@@ -1,6 +1,7 @@
-﻿import type { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { avatarStyleColor, type AvatarStyle, type FacetAvatarSpec } from '../lib/avatar';
 
+const ink = '#2C1932';
 const FACE_PATHS: Record<string, string> = {
   round: 'M22 38Q22 16 50 16Q78 16 78 38V51Q78 77 50 80Q22 77 22 51Z',
   oval: 'M24 37Q24 15 50 15Q76 15 76 37L74 57Q70 78 50 82Q30 78 26 57Z',
@@ -15,6 +16,9 @@ const HAIR_PATHS: Record<string, string> = {
   long: 'M18 49Q15 17 39 11Q54 6 67 14Q86 23 82 49L75 46V34Q61 28 51 18Q39 35 26 41L25 49Z',
   bun: 'M20 44Q16 19 37 13Q50 9 63 13Q81 19 80 44L73 40Q62 36 50 21Q37 36 27 40Z',
   buzz: 'M21 38Q21 14 50 14Q79 14 79 38L75 34Q67 23 50 23Q33 23 25 34Z',
+  curtains: 'M19 49Q12 19 35 12Q46 7 51 13Q63 7 76 20Q85 31 80 49L74 43L71 34Q57 36 51 19Q49 33 35 37L40 29Q28 36 26 45Z',
+  fade: 'M21 44L22 26Q26 12 45 13Q67 6 77 22L79 44L72 31Q47 25 28 32Z',
+  songkok: 'M19 35L21 13Q49 4 79 13L81 35Q50 28 19 35Z',
   bald: '',
   bob: 'M17 49Q14 22 31 14Q45 6 66 13Q85 20 83 52L77 69L70 63L74 41Q64 25 49 22Q38 35 26 42L29 64L21 70Z',
   bangs: 'M18 50Q13 16 39 10Q61 4 77 22Q86 32 82 51L75 45V34L66 39L65 28L54 39L54 28L43 39L43 28L32 39L26 35L25 49Z',
@@ -54,14 +58,23 @@ function Braids({ kind, color }: { kind: string; color: string }) {
 
 function Eyes({ kind }: { kind: string }) {
   return (
-    <g fill="#30282C" stroke="#30282C" strokeWidth="2.4" strokeLinecap="round">
-      {[38, 62].map((x) => (
-        <g key={x} transform={`translate(${x} 48)`}>
-          {kind === 'happy' ? <path d="M-4 1Q0 -5 4 1" fill="none" /> :
-            kind === 'sleepy' ? <path d="M-4 -1Q0 3 4 -1" fill="none" /> :
-            kind === 'almond' ? <ellipse rx="4" ry="2.4" stroke="none" /> :
-            kind === 'round' ? <><circle r="3.8" stroke="none" /><circle cx="1" cy="-1" r="1" fill="#fff" stroke="none" /></> :
-            <circle r="2.7" stroke="none" />}
+    <g stroke={ink} strokeWidth="1.9" strokeLinecap="round" fill="none">
+      {[false, true].map((right) => (
+        <g key={String(right)} transform={right ? 'translate(100 0) scale(-1 1)' : undefined}>
+          <path d="M32 40Q36 38 40 40" strokeWidth="1.55" />
+          {kind === 'happy' && <path d="M30 51Q35 41 40 51" />}
+          {kind === 'sleepy' && <path d="M30 48Q35 54 40 48" />}
+          {kind === 'dot' && <ellipse cx="35" cy="49" rx="2.6" ry="3.7" fill={ink} stroke="none" />}
+          {kind === 'almond' && <path d="M29 49Q35 43 41 49Q35 54 29 49Z" fill={ink} />}
+          {['round', 'sparkle', 'lash'].includes(kind) && (
+            <>
+              <ellipse cx="35" cy="49" rx="4.4" ry="5.9" fill="#534035" stroke="none" />
+              <path d="M28 49C28 39 41 39 42 48" />
+              <circle cx="33.5" cy="46" r={kind === 'sparkle' ? 2 : 1.1} fill="#fff7df" stroke="none" />
+              {kind === 'sparkle' && <circle cx="37" cy="52" r="1.2" fill="white" stroke="none" />}
+              {kind === 'lash' && <path d="M29 45L26 43M28 48L25 47" />}
+            </>
+          )}
         </g>
       ))}
     </g>
@@ -86,7 +99,7 @@ function Mouth({ kind }: { kind: string }) {
     lipstick: 'M41 68Q47 62 50 66Q53 62 59 68Q50 77 41 68Z',
   };
   if (kind === 'grin') {
-    return <path d="M42 65Q50 67 58 65Q56 74 50 74Q44 74 42 65Z" fill="#FFF9F2" stroke="#7B3E3F" strokeWidth="1.5" />;
+    return <path d="M42 65Q50 67 58 65Q56 74 50 74Q44 74 42 65Z" fill="#FFF9F2" stroke={ink} strokeWidth="1.5" />;
   }
   if (kind === 'laugh') {
     return (
@@ -100,7 +113,7 @@ function Mouth({ kind }: { kind: string }) {
   if (kind === 'tongue') {
     return (
       <g>
-        <path d="M43 66Q50 72 57 66" stroke="#7B3E3F" strokeWidth="2" strokeLinecap="round" fill="none" />
+        <path d="M43 66Q50 72 57 66" stroke={ink} strokeWidth="2" strokeLinecap="round" fill="none" />
         <path d="M49 69H56V74Q52 79 49 74Z" fill="#F18B98" stroke="#A64C59" strokeWidth="1" />
       </g>
     );
@@ -108,7 +121,7 @@ function Mouth({ kind }: { kind: string }) {
   if (kind === 'open') {
     return <ellipse cx="50" cy="68" rx="4.5" ry="4" fill="#773E42" />;
   }
-  return <path d={paths[kind]} fill={kind === 'lipstick' ? '#D64E67' : kind === 'pout' ? '#B96767' : 'none'} stroke="#7B3E3F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />;
+  return <path d={paths[kind]} fill={kind === 'lipstick' ? '#D64E67' : kind === 'pout' ? '#B96767' : 'none'} stroke={ink} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />;
 }
 
 function Glasses({ kind }: { kind: string }) {
@@ -128,6 +141,36 @@ function Glasses({ kind }: { kind: string }) {
   );
 }
 
+function Accessory({ kind }: { kind: string }) {
+  if (kind === 'none') return null;
+  if (kind === 'flower') {
+    return (
+      <g transform="translate(76 29)" fill="#EE6B72" strokeWidth="1.2">
+        {[0,72,144,216,288].map(angle => <ellipse key={angle} cy="-4" rx="3.7" ry="5" transform={`rotate(${angle})`} />)}
+        <circle r="3" fill="#FFE38F" />
+      </g>
+    );
+  }
+  if (kind === 'clip') {
+    return <path fill="#FFE287" strokeWidth="1.5" d="M23 22L26 27L32 28L28 32L29 38L23 35L18 38L19 32L15 28L21 27Z M78 25L80 29L85 30L81 33L82 38L78 35L73 38L74 33L71 30L76 29Z" />;
+  }
+  const cushion = kind === 'rose' ? '#D88791' : '#829DC8';
+  return (
+    <g fill={cushion}>
+      <path d="M10 51C8 -11 92 -11 90 51H85C85 -2 15 -2 15 51Z" fill="#FCE4BB" />
+      <path d="M36 8Q35 3 41 2Q50 1 59 2Q65 3 64 8Q50 6 36 8Z" />
+      {[false,true].map(right => (
+        <g key={String(right)} transform={right ? 'translate(100 0) scale(-1 1)' : undefined}>
+          <rect x="7" y="37" width="9" height="25" rx="4" />
+          <path d="M13 45C0 46 0 64 14 65Z" />
+          <rect x="12" y="42" width="9" height="25" rx="4" transform="rotate(-6 16 54)" />
+          <path d="M14 47V53" stroke="#FFEFE9" strokeWidth="1.4" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
 export function PlayerPortrait({ style, palette, name, decorative }: {
   style: AvatarStyle;
   palette: FacetAvatarSpec;
@@ -136,29 +179,46 @@ export function PlayerPortrait({ style, palette, name, decorative }: {
 }) {
   const skin = avatarStyleColor('skin', style.skin);
   const hair = avatarStyleColor('hairColor', style.hairColor);
-  const background = avatarStyleColor('background', style.background);
+  const background = avatarStyleColor('background', style.background) || '#FFD8A5';
+  const scarf = style.hair === 'shawl' || style.hair === 'tudung';
+  const jacket = palette.primary === '#D1FF65' ? '#B7C79D' : palette.primary;
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={decorative ? undefined : name}>
-      <rect width="100" height="100" fill={background || palette.deep} />
-      <circle cx="50" cy="49" r="42" fill={background ? "#FFFFFF" : palette.primary} opacity=".12" />
-      <path d="M0 75L100 36V100H0Z" fill={background ? "#FFFFFF" : palette.mid} opacity=".23" />
-      {BACK_HAIR_PATHS[style.hair] && <path d={BACK_HAIR_PATHS[style.hair]} fill={hair} />}
-      {style.hair === 'bun' && <circle cx="64" cy="13" r="12" fill={hair} />}
-      {style.hair === 'spacebuns' && <g fill={hair}><circle cx="25" cy="15" r="12" /><circle cx="75" cy="15" r="12" /></g>}
-      <path d="M11 100Q12 83 35 79H65Q88 83 89 100Z" fill={palette.primary} />
-      <path d="M39 70H61V82Q50 92 39 82Z" fill={skin} />
-      <path d="M39 74Q50 82 61 74V79Q50 87 39 79Z" fill="#40282A" opacity=".17" />
-      <ellipse cx="22" cy="50" rx="5.5" ry="8" fill={skin} />
-      <ellipse cx="78" cy="50" rx="5.5" ry="8" fill={skin} />
-      <path d={FACE_PATHS[style.face]} fill={skin} />
-      <path d={HAIR_PATHS[style.hair]} fill={hair} />
-      <Braids kind={style.hair} color={hair} />
-      <Eyes kind={style.eyes} />
-      <path d={NOSE_PATHS[style.nose]} stroke="#75453C" strokeOpacity=".7" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <circle cx="32" cy="59" r="4" fill="#E97274" opacity=".22" />
-      <circle cx="68" cy="59" r="4" fill="#E97274" opacity=".22" />
-      <Mouth kind={style.mouth} />
-      <Glasses kind={style.glasses} />
+      <rect width="100" height="100" fill={background} />
+      <g stroke={ink} strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round">
+        {BACK_HAIR_PATHS[style.hair] && <path d={BACK_HAIR_PATHS[style.hair]} fill={hair} />}
+        {style.hair === 'bun' && <circle cx="64" cy="15" r="12" fill={hair} />}
+        {style.hair === 'spacebuns' && <g fill={hair}><circle cx="25" cy="17" r="12" /><circle cx="75" cy="17" r="12" /></g>}
+        <path d="M12 104Q14 83 35 81L65 81Q86 83 88 104" fill={jacket} />
+        <path d="M37 80L63 80L66 102H34Z" fill="#F5CACE" />
+        <path d="M40 68H60L61 88Q50 97 39 88Z" fill={skin} />
+        <path d="M32 101L31 86Q23 85 24 75L41 78L37 102M68 101L69 86Q77 85 76 75L59 78L63 102" fill={jacket} />
+        <path d="M28 79L37 81M72 79L63 81" fill="none" strokeWidth="1.4" />
+        {scarf && <path d="M12 53C11 -7 89 -7 88 53L82 77L91 96Q51 112 9 96L18 77Z" fill={hair} />}
+        <g transform="translate(-7 3) scale(1.14 .92)">
+          {!scarf && <g fill={skin}><ellipse cx="22" cy="50" rx="6" ry="8" /><ellipse cx="78" cy="50" rx="6" ry="8" /></g>}
+          <path d={FACE_PATHS[style.face]} fill={skin} />
+          {scarf ? (
+            <path d="M20 47Q15 10 50 10Q85 10 80 47Q71 30 50 24Q29 30 20 47Z" fill={hair} />
+          ) : (
+            <path d={HAIR_PATHS[style.hair]} fill={style.hair === 'songkok' ? '#272331' : hair} />
+          )}
+        </g>
+        {scarf && <path d={style.hair === 'shawl' ? 'M20 62Q32 89 78 92M81 61Q70 78 48 84' : 'M19 62L50 94L81 62'} stroke="#FFF4DF" strokeOpacity=".5" fill="none" />}
+        <Braids kind={style.hair} color={hair} />
+        <Eyes kind={style.eyes} />
+        {[30,70].map(x => (
+          <g key={x} transform={`translate(${x} 58)`}>
+            <ellipse rx="6.5" ry="5.5" fill="#EA7778" opacity=".36" stroke="none" />
+            <path d="M-3 0L-1 -2M0 2L2 0" stroke="#CC545D" strokeWidth="1.45" />
+          </g>
+        ))}
+        <path d={NOSE_PATHS[style.nose]} fill="none" strokeOpacity=".55" strokeWidth="1.45" />
+        <g transform="translate(5 5) scale(.9 .88)"><Mouth kind={style.mouth} /></g>
+        <Glasses kind={style.glasses} />
+        <Accessory kind={style.accessory} />
+      </g>
+      <path fill="#FFF9E9" d="M13 20Q14 26 19 27Q14 28 13 34Q12 28 7 27Q12 26 13 20M85 67Q86 73 91 74Q86 75 85 81Q84 75 79 74Q84 73 85 67M27 81L29 85L33 87L29 88L27 93L26 88L22 87L26 85Z" />
     </svg>
   );
 }

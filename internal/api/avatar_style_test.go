@@ -41,7 +41,7 @@ func TestSharedAvatarStyles(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("shared avatar edit: %d", resp.StatusCode)
 	}
-	expectedSeed := originalSeed + "|player-v2|curly,brown,deep,oval,happy,button,smile,none,auto"
+	expectedSeed := originalSeed + "|player-v3|curly,brown,deep,oval,happy,button,smile,none,auto,none"
 	_, detail := creator.doJSON(http.MethodGet, path, nil)
 	if detail["profile"].(map[string]any)["avatarSeed"] != expectedSeed || detail["profile"].(map[string]any)["hasAvatar"] != true {
 		t.Fatalf("avatar edit not visible to creator: %v", detail)
@@ -62,7 +62,8 @@ func TestSharedAvatarStyles(t *testing.T) {
 		originalSeed+"|player-v1|curly,brown,deep,oval,happy,button,smile", profile["id"]); err != nil {
 		t.Fatalf("set legacy avatar: %v", err)
 	}
-	style["hair"] = "braids"
+	style["hair"] = "shawl"
+	style["accessory"] = "rose"
 	style["mouth"] = "lipstick"
 	style["glasses"] = "cat-eye"
 	style["background"] = "lavender"
@@ -71,11 +72,11 @@ func TestSharedAvatarStyles(t *testing.T) {
 		t.Fatalf("repeat edit: %d", resp.StatusCode)
 	}
 	_, detail = creator.doJSON(http.MethodGet, path, nil)
-	if detail["profile"].(map[string]any)["avatarSeed"] != originalSeed+"|player-v2|braids,brown,deep,oval,happy,button,lipstick,cat-eye,lavender" {
+	if detail["profile"].(map[string]any)["avatarSeed"] != originalSeed+"|player-v3|shawl,brown,deep,oval,happy,button,lipstick,cat-eye,lavender,rose" {
 		t.Fatalf("repeat edit did not replace previous style: %v", detail)
 	}
 
-	for _, feature := range []string{"glasses", "background"} {
+	for _, feature := range []string{"glasses", "background", "accessory"} {
 		original := style[feature]
 		style[feature] = "invalid"
 		resp, _ = editor.doJSON(http.MethodPut, path+"/avatar-style", style)

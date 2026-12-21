@@ -13,6 +13,7 @@ const InviteAcceptPage = lazy(() =>
 const PeoplePage = lazy(() =>
   import('./pages/PeoplePage').then((m) => ({ default: m.PeoplePage })),
 );
+const AvatarStudio = lazy(() => import('./pages/AvatarStudio'));
 const ProfilePage = lazy(() =>
   import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
@@ -91,6 +92,7 @@ function AppRoutes() {
                     <Route path="/" element={<TabletopPage />} />
                     <Route path="/dashboard" element={<HomePage />} />
                     <Route path="/people" element={<PeoplePage />} />
+                    <Route path="/profiles/:id/avatar" element={<AvatarStudio />} />
                     <Route path="/profiles/:id" element={<ProfilePage />} />
                     <Route path="/leaderboard" element={<LeaderboardPage />} />
                     <Route path="/versus" element={<VersusPage />} />
