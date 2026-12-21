@@ -1,24 +1,61 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  ChevronLeft,
-  ChevronRight,
-  LayoutGrid,
-  List,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  Swords,
-  X,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { ATTRIBUTES } from '../lib/attributes';
-import { GENDERS } from '../lib/genders';
+import { genderLabel, type Gender } from '../lib/genders';
 import { useApp } from '../context/AppContext';
 import { ProfileCard } from '../components/ProfileCard';
+import { ComparisonTray, type SelectedPerson } from '../components/people/ComparisonTray';
+import { FilterPanel } from '../components/people/FilterPanel';
+import { ProfileRow } from '../components/people/ProfileRow';
+import { RosterToolbar, type ActiveFilterChip } from '../components/people/RosterToolbar';
+import { PageHeader } from '../components/ui/PageHeader';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { StatusBanner } from '../components/ui/StatusBanner';
 import type { ProfileSummary } from '../types/facet';
 
 const STORAGE_KEY = 'facet_people_state';
+const PAGE_SIZE = 24;
+const MAX_COMPARISON = 4;
+
+const URL_FILTER_KEYS = [
+  'q',
+  'categoryId',
+  'gender',
+  'rated',
+  'scoreAttr',
+  'scoreMin',
+  'scoreMax',
+  'minScore',
+  'maxScore',
+  'sort',
+  'dir',
+  'page',
+] as const;
+
+const LIVE_EVENT_TYPES = new Set([
+  'profile_created',
+  'profile_updated',
+  'profile_deleted',
+  'profile_merged',
+  'rating_updated',
+  'rating_deleted',
+]);
+
+const RATED_LABELS: Record<string, string> = {
+  unrated: 'Unrated by me',
+  rated: 'Rated by me',
+  group_rated: 'Has group ratings',
+  group_unrated: 'No ratings yet',
+};
+
+const VIEW_OPTIONS = [
+  { value: 'grid', label: 'Grid' },
+  { value: 'list', label: 'List' },
+] as const;
+
+type ViewMode = (typeof VIEW_OPTIONS)[number]['value'];
 
 interface StoredPeopleState {
   q: string;
@@ -26,52 +63,144 @@ interface StoredPeopleState {
   gender: string;
   rated: string;
   scoreAttr: string;
-  minScore: string;
-  maxScore: string;
+  scoreMin: string;
+  scoreMax: string;
+  minScore?: string;
+  maxScore?: string;
   sort: string;
-  dir: string;
-  view: 'grid' | 'list';
+  dir: 'asc' | 'desc';
+  view: ViewMode;
   page: number;
   scrollY: number;
 }
 
+function readStoredState(): Partial<StoredPeopleState> {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as Partial<StoredPeopleState>;
+  } catch {
+    return {};
+  }
+  return {};
+}
+
+function hasUrlOverride(params: URLSearchParams): boolean {
+  return URL_FILTER_KEYS.some((key) => params.has(key));
+}
+
+function parsePageParam(raw: string | null): number {
+  const parsed = Number.parseInt(raw ?? '', 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+}
+
+function parseDir(raw: string | null | undefined): 'asc' | 'desc' {
+  return raw === 'asc' ? 'asc' : 'desc';
+}
+
+function resolveInitialState(params: URLSearchParams, saved: Partial<StoredPeopleState>) {
+  const view: ViewMode = saved.view === 'list' ? 'list' : 'grid';
+
+  if (hasUrlOverride(params)) {
+    return {
+      q: params.get('q') ?? '',
+      categoryId: params.get('categoryId') ?? '',
+      gender: params.get('gender') ?? '',
+      rated: params.get('rated') ?? 'all',
+      scoreAttr: params.get('scoreAttr') ?? '',
+      scoreMin: params.get('scoreMin') ?? params.get('minScore') ?? '',
+      scoreMax: params.get('scoreMax') ?? params.get('maxScore') ?? '',
+      sort: params.get('sort') ?? saved.sort ?? 'newest',
+      dir: parseDir(params.get('dir') ?? saved.dir),
+      view,
+      page: parsePageParam(params.get('page')),
+      initialScrollY: 0,
+    };
+  }
+
+  return {
+    q: saved.q ?? '',
+    categoryId: saved.categoryId ?? '',
+    gender: saved.gender ?? '',
+    rated: saved.rated ?? 'all',
+    scoreAttr: saved.scoreAttr ?? '',
+    scoreMin: saved.scoreMin ?? saved.minScore ?? '',
+    scoreMax: saved.scoreMax ?? saved.maxScore ?? '',
+    sort: saved.sort ?? 'newest',
+    dir: parseDir(saved.dir),
+    view,
+    page: typeof saved.page === 'number' && saved.page >= 1 ? saved.page : 1,
+    initialScrollY: typeof saved.scrollY === 'number' && saved.scrollY > 0 ? saved.scrollY : 0,
+  };
+}
+
 export function PeoplePage() {
-  const { categories, setQuickAddOpen, subscribeLive } = useApp();
+  const { categories, setQuickAddOpen, subscribeLive, toast } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
 
-  const restoreState = (): Partial<StoredPeopleState> => {
-    try {
-      const raw = sessionStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch {
-      // ignore
-    }
-    return {};
-  };
+  const initialRef = useRef<ReturnType<typeof resolveInitialState> | null>(null);
+  if (initialRef.current === null) {
+    initialRef.current = resolveInitialState(searchParams, readStoredState());
+  }
+  const initial = initialRef.current;
 
-  const saved = useRef<Partial<StoredPeopleState>>(restoreState());
-
-  const [q, setQ] = useState(() => searchParams.get('q') ?? saved.current.q ?? '');
-  const [categoryId, setCategoryId] = useState(() => searchParams.get('categoryId') ?? saved.current.categoryId ?? '');
-  const [gender, setGender] = useState(() => searchParams.get('gender') ?? saved.current.gender ?? '');
-  const [rated, setRated] = useState(() => searchParams.get('rated') ?? saved.current.rated ?? 'all');
-  const [scoreAttr, setScoreAttr] = useState(() => saved.current.scoreAttr ?? '');
-  const [minScore, setMinScore] = useState(() => saved.current.minScore ?? '');
-  const [maxScore, setMaxScore] = useState(() => saved.current.maxScore ?? '');
-  const [sort, setSort] = useState(() => saved.current.sort ?? 'newest');
-  const [dir, setDir] = useState(() => saved.current.dir ?? 'desc');
-  const [view, setView] = useState<'grid' | 'list'>(() => saved.current.view ?? 'grid');
-  const [page, setPage] = useState(() => saved.current.page ?? 1);
+  const [q, setQ] = useState(initial.q);
+  const [categoryId, setCategoryId] = useState(initial.categoryId);
+  const [gender, setGender] = useState(initial.gender);
+  const [rated, setRated] = useState(initial.rated);
+  const [scoreAttr, setScoreAttr] = useState(initial.scoreAttr);
+  const [scoreMin, setScoreMin] = useState(initial.scoreMin);
+  const [scoreMax, setScoreMax] = useState(initial.scoreMax);
+  const [sort, setSort] = useState(initial.sort);
+  const [dir, setDir] = useState<'asc' | 'desc'>(initial.dir);
+  const [view, setView] = useState<ViewMode>(initial.view);
+  const [page, setPage] = useState(initial.page);
   const [showFilters, setShowFilters] = useState(false);
 
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [isFetching, setIsFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const restoredScrollRef = useRef(false);
+  const [selectedPeople, setSelectedPeople] = useState<SelectedPerson[]>([]);
+  const [limitNotice, setLimitNotice] = useState(false);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const restoredScrollRef = useRef(initial.initialScrollY === 0);
+  const pendingScrollYRef = useRef(initial.initialScrollY);
+  const prevTextRef = useRef({ q, scoreMin, scoreMax });
+  const lastSearchRef = useRef(location.search);
+  const limitTimerRef = useRef<number | null>(null);
+
+  const clearUrlParamsIfPresent = useCallback(() => {
+    if (lastSearchRef.current !== '') {
+      lastSearchRef.current = '';
+      setSearchParams({}, { replace: true });
+    }
+  }, [setSearchParams]);
+
+  useEffect(() => {
+    if (location.search === lastSearchRef.current) return;
+    lastSearchRef.current = location.search;
+    if (!hasUrlOverride(searchParams)) return;
+
+    const next = resolveInitialState(searchParams, { view, sort, dir });
+    setQ(next.q);
+    setCategoryId(next.categoryId);
+    setGender(next.gender);
+    setRated(next.rated);
+    setScoreAttr(next.scoreAttr);
+    setScoreMin(next.scoreMin);
+    setScoreMax(next.scoreMax);
+    setSort(next.sort);
+    setDir(next.dir);
+    setPage(next.page);
+    pendingScrollYRef.current = 0;
+    restoredScrollRef.current = true;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [location.search, searchParams, view, sort, dir]);
 
   const persistState = useCallback(
     (scrollY?: number) => {
@@ -82,8 +211,8 @@ export function PeoplePage() {
           gender,
           rated,
           scoreAttr,
-          minScore,
-          maxScore,
+          scoreMin,
+          scoreMax,
           sort,
           dir,
           view,
@@ -92,26 +221,30 @@ export function PeoplePage() {
         };
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {
-        // ignore
+        return;
       }
     },
-    [q, categoryId, gender, rated, scoreAttr, minScore, maxScore, sort, dir, view, page],
+    [q, categoryId, gender, rated, scoreAttr, scoreMin, scoreMax, sort, dir, view, page],
   );
 
   const loadProfiles = useCallback(async () => {
-    setLoading(true);
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setIsFetching(true);
+
     try {
       const params = new URLSearchParams();
       params.set('page', String(page));
-      params.set('pageSize', '24');
+      params.set('pageSize', String(PAGE_SIZE));
       if (q.trim()) params.set('q', q.trim());
       if (categoryId) params.set('categoryId', categoryId);
       if (gender) params.set('gender', gender);
       if (rated && rated !== 'all') params.set('rated', rated);
       if (scoreAttr) {
         params.set('scoreAttr', scoreAttr);
-        if (minScore !== '') params.set('minScore', minScore);
-        if (maxScore !== '') params.set('maxScore', maxScore);
+        if (scoreMin.trim() !== '') params.set('minScore', scoreMin.trim());
+        if (scoreMax.trim() !== '') params.set('maxScore', scoreMax.trim());
       }
       params.set('sort', sort);
       params.set('dir', dir);
@@ -120,405 +253,528 @@ export function PeoplePage() {
         profiles: ProfileSummary[];
         total: number;
         totalPages: number;
-      }>(`/api/profiles?${params.toString()}`);
+      }>(`/api/profiles?${params.toString()}`, { signal: controller.signal });
 
-      setProfiles(res.profiles || []);
+      if (controller.signal.aborted) return;
+
+      const nextProfiles = res.profiles || [];
+      const nextTotalPages = Math.max(1, res.totalPages || 1);
+      setProfiles(nextProfiles);
       setTotal(res.total || 0);
-      setTotalPages(res.totalPages || 1);
+      setTotalPages(nextTotalPages);
       setError(null);
-    } catch (e: any) {
-      setError(e?.message || 'Could not load people.');
+      setHasLoaded(true);
+
+      if (page > nextTotalPages) {
+        setPage(nextTotalPages);
+      }
+
+      if (nextProfiles.length > 0) {
+        const byId = new Map(nextProfiles.map((p) => [p.id, p]));
+        setSelectedPeople((prev) =>
+          prev.map((item) => {
+            const fresh = byId.get(item.id);
+            if (!fresh) return item;
+            return {
+              id: fresh.id,
+              displayName: fresh.displayName,
+              avatarSeed: fresh.avatarSeed,
+              avatarUrl: fresh.avatarUrl,
+              hasAvatar: fresh.hasAvatar,
+            };
+          }),
+        );
+      }
+    } catch (e: unknown) {
+      if (controller.signal.aborted) return;
+      setError(e instanceof Error ? e.message : 'Could not load people.');
+      setHasLoaded(true);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setIsFetching(false);
+      }
     }
-  }, [page, q, categoryId, gender, rated, scoreAttr, minScore, maxScore, sort, dir]);
+  }, [page, q, categoryId, gender, rated, scoreAttr, scoreMin, scoreMax, sort, dir]);
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      void loadProfiles();
-      persistState();
-    }, 150);
-    return () => window.clearTimeout(t);
-  }, [loadProfiles, persistState]);
+    persistState();
+  }, [persistState]);
+
+  useEffect(() => {
+    const textChanged =
+      prevTextRef.current.q !== q ||
+      prevTextRef.current.scoreMin !== scoreMin ||
+      prevTextRef.current.scoreMax !== scoreMax;
+    prevTextRef.current = { q, scoreMin, scoreMax };
+
+    if (textChanged) {
+      const timer = window.setTimeout(() => {
+        void loadProfiles();
+      }, 150);
+      return () => window.clearTimeout(timer);
+    }
+
+    void loadProfiles();
+  }, [loadProfiles, q, scoreMin, scoreMax]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      if (limitTimerRef.current !== null) {
+        window.clearTimeout(limitTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     return subscribeLive((ev) => {
-      if (['profile_created', 'profile_updated', 'profile_deleted', 'profile_merged', 'rating_updated', 'rating_deleted'].includes(ev.type)) {
+      if (ev.type === 'profile_deleted' && ev.profileId) {
+        setSelectedPeople((prev) => prev.filter((item) => item.id !== ev.profileId));
+      }
+      if (LIVE_EVENT_TYPES.has(ev.type)) {
         void loadProfiles();
       }
     });
   }, [subscribeLive, loadProfiles]);
 
-  // Restore scroll position once data loads when returning from a profile!
   useEffect(() => {
-    if (!loading && !restoredScrollRef.current && saved.current.scrollY) {
+    if (hasLoaded && !isFetching && !restoredScrollRef.current && pendingScrollYRef.current > 0) {
       restoredScrollRef.current = true;
+      const target = pendingScrollYRef.current;
       window.requestAnimationFrame(() => {
-        window.scrollTo({ top: saved.current.scrollY || 0, behavior: 'auto' });
+        window.scrollTo({ top: target, behavior: 'auto' });
       });
     }
-  }, [loading]);
+  }, [hasLoaded, isFetching]);
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 4 ? [...prev, id] : prev,
-    );
-  };
+  const selectedIdSet = useMemo(
+    () => new Set(selectedPeople.map((person) => person.id)),
+    [selectedPeople],
+  );
 
-  const resetFilters = () => {
+  const triggerLimitFeedback = useCallback(() => {
+    toast('You can compare up to 4 people at once. Remove one to swap.', 'info');
+    setLimitNotice(true);
+    if (limitTimerRef.current !== null) {
+      window.clearTimeout(limitTimerRef.current);
+    }
+    limitTimerRef.current = window.setTimeout(() => {
+      setLimitNotice(false);
+    }, 3600);
+  }, [toast]);
+
+  const toggleSelect = useCallback(
+    (id: string) => {
+      if (selectedIdSet.has(id)) {
+        setSelectedPeople((prev) => prev.filter((item) => item.id !== id));
+        setLimitNotice(false);
+        return;
+      }
+      if (selectedPeople.length >= MAX_COMPARISON) {
+        triggerLimitFeedback();
+        return;
+      }
+      const match = profiles.find((p) => p.id === id);
+      if (!match) return;
+      setSelectedPeople((prev) => {
+        if (prev.length >= MAX_COMPARISON || prev.some((item) => item.id === id)) return prev;
+        return [
+          ...prev,
+          {
+            id: match.id,
+            displayName: match.displayName,
+            avatarSeed: match.avatarSeed,
+            avatarUrl: match.avatarUrl,
+            hasAvatar: match.hasAvatar,
+          },
+        ];
+      });
+    },
+    [profiles, selectedIdSet, selectedPeople.length, triggerLimitFeedback],
+  );
+
+  const removeSelected = useCallback((id: string) => {
+    setSelectedPeople((prev) => prev.filter((item) => item.id !== id));
+    setLimitNotice(false);
+  }, []);
+
+  const clearFilters = useCallback(() => {
+    setCategoryId('');
+    setGender('');
+    setRated('all');
+    setScoreAttr('');
+    setScoreMin('');
+    setScoreMax('');
+    setPage(1);
+    clearUrlParamsIfPresent();
+  }, [clearUrlParamsIfPresent]);
+
+  const resetAll = useCallback(() => {
     setQ('');
     setCategoryId('');
     setGender('');
     setRated('all');
     setScoreAttr('');
-    setMinScore('');
-    setMaxScore('');
+    setScoreMin('');
+    setScoreMax('');
     setSort('newest');
     setDir('desc');
     setPage(1);
-    setSearchParams({});
-  };
+    clearUrlParamsIfPresent();
+  }, [clearUrlParamsIfPresent]);
+
+  const activeChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+
+    if (categoryId) {
+      const catName = categories.find((c) => c.id === categoryId)?.name ?? 'Category';
+      chips.push({
+        key: 'category',
+        label: `Category: ${catName}`,
+        onRemove: () => {
+          setCategoryId('');
+          setPage(1);
+          clearUrlParamsIfPresent();
+        },
+      });
+    }
+
+    if (gender) {
+      chips.push({
+        key: 'gender',
+        label: `Gender: ${genderLabel(gender as Gender)}`,
+        onRemove: () => {
+          setGender('');
+          setPage(1);
+          clearUrlParamsIfPresent();
+        },
+      });
+    }
+
+    if (rated && rated !== 'all') {
+      chips.push({
+        key: 'rated',
+        label: `Status: ${RATED_LABELS[rated] ?? rated}`,
+        onRemove: () => {
+          setRated('all');
+          setPage(1);
+          clearUrlParamsIfPresent();
+        },
+      });
+    }
+
+    if (scoreAttr) {
+      const attrLabel = ATTRIBUTES.find((a) => a.key === scoreAttr)?.label ?? scoreAttr;
+      const min = scoreMin.trim();
+      const max = scoreMax.trim();
+      let rangeLabel = `${attrLabel} score`;
+      if (min !== '' && max !== '') rangeLabel = `${attrLabel}: ${min}–${max}`;
+      else if (min !== '') rangeLabel = `${attrLabel} >= ${min}`;
+      else if (max !== '') rangeLabel = `${attrLabel} <= ${max}`;
+
+      chips.push({
+        key: 'score',
+        label: rangeLabel,
+        onRemove: () => {
+          setScoreAttr('');
+          setScoreMin('');
+          setScoreMax('');
+          setPage(1);
+          clearUrlParamsIfPresent();
+        },
+      });
+    }
+
+    return chips;
+  }, [categories, categoryId, gender, rated, scoreAttr, scoreMin, scoreMax, clearUrlParamsIfPresent]);
+
+  const activeFilterCount = activeChips.length;
+  const hasAnyFilterOrSearch = activeFilterCount > 0 || q.trim() !== '';
+  const initialColdLoad = isFetching && !hasLoaded;
+  const isRefreshing = isFetching && hasLoaded;
+
+  const rangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(total, page * PAGE_SIZE);
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">People</h1>
-          <p className="text-xs sm:text-sm text-[var(--facet-text-muted)]">
-            <span className="font-mono-score text-[var(--facet-text)] font-semibold">{total}</span> matching{' '}
-            {total === 1 ? 'profile' : 'profiles'} · Select 2–4 cards to compare in Versus.
-          </p>
-        </div>
+    <div className={`space-y-5 ${selectedPeople.length > 0 ? 'pb-28 sm:pb-24' : ''}`}>
+      <PageHeader
+        eyebrow="FACET // ROSTER"
+        title="People"
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>
+              <span className="font-mono-score font-semibold text-[var(--facet-text)]">
+                {total}
+              </span>{' '}
+              {total === 1 ? 'profile' : 'profiles'}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Select 2–4 to compare in Versus</span>
+            {isRefreshing && (
+              <span role="status" className="font-mono-score text-xs text-[var(--app-accent-fg)]">
+                Updating…
+              </span>
+            )}
+          </span>
+        }
+        actions={
+          <SegmentedControl
+            mode="radio"
+            size="sm"
+            ariaLabel="Roster view"
+            value={view}
+            onChange={setView}
+            options={VIEW_OPTIONS}
+          />
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] p-1">
-            <button
-              type="button"
-              onClick={() => setView('grid')}
-              aria-label="Grid view"
-              aria-pressed={view === 'grid'}
-              className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                view === 'grid' ? 'bg-[var(--facet-accent)] text-[var(--facet-accent-ink)]' : 'text-[var(--facet-text-muted)]'
-              }`}
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('list')}
-              aria-label="List view"
-              aria-pressed={view === 'list'}
-              className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                view === 'list' ? 'bg-[var(--facet-accent)] text-[var(--facet-accent-ink)]' : 'text-[var(--facet-text-muted)]'
-              }`}
-            >
-              <List className="h-4 w-4" />
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => setQuickAddOpen(true)}
-            className="facet-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm min-h-[44px]"
-          >
-            <Plus className="h-4 w-4" />
-            Add Person
-          </button>
-        </div>
-      </div>
-
-      {/* Search & Controls Bar */}
-      <div className="facet-glass rounded-2xl p-3.5 space-y-3">
-        <div className="flex flex-col md:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--facet-text-muted)]" />
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Filter by name, nickname, tag, or description..."
-              aria-label="Search people"
-              className="h-11 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-bg)]/80 pl-10 pr-4 text-sm"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Sort profiles"
-              value={sort}
-              onChange={(e) => {
-                setSort(e.target.value);
-                setPage(1);
-              }}
-              className="h-11 rounded-xl border border-[var(--facet-border)] bg-[var(--facet-bg)]/80 px-3 text-xs sm:text-sm"
-            >
-              <option value="newest">Sort: Newest</option>
-              <option value="name">Sort: Name</option>
-              <option value="rating_count">Sort: Most Rated</option>
-              {ATTRIBUTES.map((a) => (
-                <option key={a.key} value={a.key}>
-                  Sort: {a.label} Mean
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={() => setDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
-              className="facet-btn-secondary h-11 rounded-xl px-3 text-xs font-mono-score"
-              title="Toggle sort direction"
-            >
-              {dir.toUpperCase()}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowFilters((v) => !v)}
-              aria-expanded={showFilters}
-              className={`inline-flex items-center gap-1.5 h-11 rounded-xl px-3.5 text-xs font-semibold border ${
-                showFilters || categoryId || gender || rated !== 'all' || scoreAttr
-                  ? 'border-[var(--facet-accent)] bg-[var(--facet-accent)]/12 text-[var(--facet-accent)]'
-                  : 'facet-btn-secondary'
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              Filters
-            </button>
-          </div>
-        </div>
+      <div className="space-y-3">
+        <RosterToolbar
+          q={q}
+          onSearchChange={(next) => {
+            setQ(next);
+            setPage(1);
+            clearUrlParamsIfPresent();
+          }}
+          sort={sort}
+          onSortChange={(next) => {
+            setSort(next);
+            setPage(1);
+            clearUrlParamsIfPresent();
+          }}
+          dir={dir}
+          onToggleDir={() => {
+            setDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+            clearUrlParamsIfPresent();
+          }}
+          showFilters={showFilters}
+          onToggleFilters={() => setShowFilters((prev) => !prev)}
+          activeFilterCount={activeFilterCount}
+          activeChips={activeChips}
+          onResetAll={resetAll}
+        />
 
         {showFilters && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 pt-3 border-t border-[var(--facet-border)]">
-            <div className="space-y-1">
-              <label className="block text-[11px] text-[var(--facet-text-muted)]">Category</label>
-              <select
-                value={categoryId}
-                onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  setPage(1);
-                }}
-                className="h-10 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] px-3 text-xs"
-              >
-                <option value="">All Categories</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="people-gender" className="block text-[11px] text-[var(--facet-text-muted)]">Gender</label>
-              <select
-                id="people-gender"
-                value={gender}
-                onChange={(e) => {
-                  setGender(e.target.value);
-                  setPage(1);
-                }}
-                className="h-10 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] px-3 text-xs"
-              >
-                <option value="">All Genders</option>
-                {GENDERS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-[11px] text-[var(--facet-text-muted)]">Rating Status</label>
-              <select
-                value={rated}
-                onChange={(e) => {
-                  setRated(e.target.value);
-                  setPage(1);
-                }}
-                className="h-10 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] px-3 text-xs"
-              >
-                <option value="all">All Profiles</option>
-                <option value="unrated">Unrated by Me</option>
-                <option value="rated">Rated by Me</option>
-                <option value="group_rated">Has Group Ratings</option>
-                <option value="group_unrated">No Ratings Yet</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-[11px] text-[var(--facet-text-muted)]">Score Filter Attribute</label>
-              <select
-                value={scoreAttr}
-                onChange={(e) => {
-                  setScoreAttr(e.target.value);
-                  setPage(1);
-                }}
-                className="h-10 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] px-3 text-xs"
-              >
-                <option value="">None</option>
-                {ATTRIBUTES.map((a) => (
-                  <option key={a.key} value={a.key}>
-                    {a.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1 sm:col-span-2">
-              <label className="block text-[11px] text-[var(--facet-text-muted)]">Score Range (0–100)</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  disabled={!scoreAttr}
-                  placeholder="Min"
-                  value={minScore}
-                  onChange={(e) => {
-                    setMinScore(e.target.value);
-                    setPage(1);
-                  }}
-                  className="h-10 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] px-2.5 text-xs font-mono-score disabled:opacity-40"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  disabled={!scoreAttr}
-                  placeholder="Max"
-                  value={maxScore}
-                  onChange={(e) => {
-                    setMaxScore(e.target.value);
-                    setPage(1);
-                  }}
-                  className="h-10 w-full rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] px-2.5 text-xs font-mono-score disabled:opacity-40"
-                />
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  title="Reset all filters"
-                  className="h-10 px-2.5 rounded-xl border border-[var(--facet-border)] text-xs text-[var(--facet-text-muted)] hover:text-[var(--facet-text)]"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
-          </div>
+          <FilterPanel
+            categories={categories}
+            categoryId={categoryId}
+            onCategoryChange={(next) => {
+              setCategoryId(next);
+              setPage(1);
+              clearUrlParamsIfPresent();
+            }}
+            gender={gender}
+            onGenderChange={(next) => {
+              setGender(next);
+              setPage(1);
+              clearUrlParamsIfPresent();
+            }}
+            rated={rated}
+            onRatedChange={(next) => {
+              setRated(next);
+              setPage(1);
+              clearUrlParamsIfPresent();
+            }}
+            scoreAttr={scoreAttr}
+            onScoreAttrChange={(next) => {
+              setScoreAttr(next);
+              if (!next) {
+                setScoreMin('');
+                setScoreMax('');
+              }
+              setPage(1);
+              clearUrlParamsIfPresent();
+            }}
+            scoreMin={scoreMin}
+            onScoreMinChange={(next) => {
+              setScoreMin(next);
+              setPage(1);
+              clearUrlParamsIfPresent();
+            }}
+            scoreMax={scoreMax}
+            onScoreMaxChange={(next) => {
+              setScoreMax(next);
+              setPage(1);
+              clearUrlParamsIfPresent();
+            }}
+            hasActiveFilters={activeFilterCount > 0}
+            onClearFilters={clearFilters}
+          />
         )}
       </div>
 
-      {/* Multi-select Comparison Floating Bar */}
-      {selectedIds.length > 0 && (
-        <div className="sticky top-16 lg:top-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--facet-surface-elevated)] border border-[var(--facet-accent)]/50 px-4 py-3 shadow-xl">
-          <span className="text-xs sm:text-sm font-medium">
-            <span className="font-mono-score font-bold text-[var(--facet-accent)]">{selectedIds.length}</span> selected
-            for Versus comparison (2–4 profiles)
-          </span>
-          <div className="flex items-center gap-2">
+      {error && (
+        <StatusBanner
+          tone="danger"
+          title="Could not load people"
+          action={
             <button
               type="button"
-              onClick={() => setSelectedIds([])}
-              className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs text-[var(--facet-text-muted)] hover:text-[var(--facet-text)]"
+              disabled={isFetching}
+              onClick={() => void loadProfiles()}
+              className="app-btn-secondary h-9 shrink-0 px-3 text-xs"
             >
-              <X className="h-3.5 w-3.5" /> Clear
+              {isFetching ? 'Retrying…' : 'Retry'}
             </button>
-            <button
-              type="button"
-              disabled={selectedIds.length < 2}
-              onClick={() => navigate(`/versus?ids=${encodeURIComponent(selectedIds.join(','))}`)}
-              className="facet-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs disabled:opacity-40"
-            >
-              <Swords className="h-4 w-4" />
-              Compare in Versus
-            </button>
-          </div>
-        </div>
+          }
+        >
+          {error}
+        </StatusBanner>
       )}
 
-      {/* Results Grid / List */}
-      {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 animate-pulse">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-60 rounded-2xl bg-[var(--facet-surface)]" />
-          ))}
-        </div>
-      ) : error ? (
-        <div className="facet-glass rounded-2xl p-8 text-center space-y-3">
-          <p className="text-sm text-red-300">{error}</p>
-          <button type="button" onClick={() => void loadProfiles()} className="facet-btn-primary rounded-xl px-4 py-2 text-sm">
-            Retry
-          </button>
-        </div>
-      ) : profiles.length === 0 ? (
-        <div className="facet-glass rounded-3xl p-10 text-center space-y-3">
-          <h2 className="font-display text-lg font-bold">No matching profiles</h2>
-          <p className="text-sm text-[var(--facet-text-muted)]">
-            Try adjusting your search or filters, or quick-add a new person right now.
+      {initialColdLoad ? (
+        view === 'grid' ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="app-panel h-[252px] animate-pulse bg-[var(--facet-surface)]"
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="app-panel divide-y divide-[var(--app-edge)] overflow-hidden">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div key={idx} className="h-16 animate-pulse bg-[var(--facet-surface)]" />
+            ))}
+          </div>
+        )
+      ) : profiles.length === 0 && !error ? (
+        <div className="app-panel space-y-3 p-8 text-center sm:p-10">
+          <h2 className="font-display text-lg font-bold">
+            {hasAnyFilterOrSearch ? 'No matching profiles' : 'No profiles in the roster yet'}
+          </h2>
+          <p className="mx-auto max-w-md text-sm text-[var(--facet-text-muted)]">
+            {hasAnyFilterOrSearch
+              ? 'No profiles match your active search or filters. Reset filters or add a new profile.'
+              : 'Add the first person to start building group profiles and scores.'}
           </p>
-          <div className="flex items-center justify-center gap-2.5 pt-2">
-            <button type="button" onClick={resetFilters} className="facet-btn-secondary rounded-xl px-4 py-2.5 text-sm">
-              Clear Filters
-            </button>
-            <button type="button" onClick={() => setQuickAddOpen(true)} className="facet-btn-primary rounded-xl px-4 py-2.5 text-sm">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {hasAnyFilterOrSearch && (
+              <button
+                type="button"
+                onClick={resetAll}
+                className="app-btn-secondary h-10 px-4 text-sm"
+              >
+                Reset filters
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setQuickAddOpen(true)}
+              className="app-btn-primary h-10 px-4 text-sm"
+            >
               Quick Add Profile
             </button>
           </div>
         </div>
-      ) : (
+      ) : profiles.length > 0 ? (
         <div
-          className={
-            view === 'grid'
-              ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4'
-              : 'space-y-2.5'
-          }
+          aria-busy={isRefreshing || undefined}
+          className={`transition-opacity duration-150 ${isRefreshing ? 'opacity-60' : 'opacity-100'}`}
         >
-          {profiles.map((p, idx) => (
-            <ProfileCard
-              key={p.id}
-              profile={p}
-              view={view}
-              selectable
-              selected={selectedIds.includes(p.id)}
-              onToggleSelect={toggleSelect}
-              onBeforeNavigate={() => persistState(window.scrollY)}
-              index={idx}
-            />
-          ))}
+          {view === 'grid' ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {profiles.map((profile, idx) => (
+                <ProfileCard
+                  key={profile.id}
+                  profile={profile}
+                  view="grid"
+                  selectable
+                  selected={selectedIdSet.has(profile.id)}
+                  onToggleSelect={toggleSelect}
+                  onBeforeNavigate={() => persistState(window.scrollY)}
+                  index={idx}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="app-panel overflow-hidden">
+              <div className="hidden items-center gap-3 border-b border-[var(--app-edge)] bg-[var(--facet-surface-elevated)]/45 px-4 py-2 font-mono-score text-[11px] tracking-[0.06em] text-[var(--facet-text-muted)] uppercase md:flex">
+                <span className="w-9 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">Profile</span>
+                <div className="grid shrink-0 grid-cols-5 gap-2 text-right">
+                  {ATTRIBUTES.map((attr) => (
+                    <span key={attr.key} className="w-11" title={attr.label}>
+                      {attr.shortLabel}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="divide-y divide-[var(--app-edge)]">
+                {profiles.map((profile) => (
+                  <ProfileRow
+                    key={profile.id}
+                    profile={profile}
+                    selectable
+                    selected={selectedIdSet.has(profile.id)}
+                    onToggleSelect={toggleSelect}
+                    onBeforeNavigate={() => persistState(window.scrollY)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
+      ) : null}
+
+      {totalPages > 1 && (
+        <nav
+          aria-label="Roster pagination"
+          className="flex flex-wrap items-center justify-between gap-3 pt-1"
+        >
+          <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
+            Showing {rangeStart}–{rangeEnd} of {total}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => {
+                setPage((p) => Math.max(1, p - 1));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs"
+            >
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+              Prev
+            </button>
+            <span className="font-mono-score px-1 text-xs text-[var(--facet-text-muted)]">
+              Page {page} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => {
+                setPage((p) => Math.min(totalPages, p + 1));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs"
+            >
+              Next
+              <ChevronRight aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
+        </nav>
       )}
 
-      {/* Server-side Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => {
-              setPage((p) => Math.max(1, p - 1));
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="facet-btn-secondary inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold disabled:opacity-40 min-h-[42px]"
-          >
-            <ChevronLeft className="h-4 w-4" /> Prev
-          </button>
-          <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => {
-              setPage((p) => Math.min(totalPages, p + 1));
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="facet-btn-secondary inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold disabled:opacity-40 min-h-[42px]"
-          >
-            Next <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      <ComparisonTray
+        selected={selectedPeople}
+        limitNotice={limitNotice}
+        onRemove={removeSelected}
+        onClear={() => {
+          setSelectedPeople([]);
+          setLimitNotice(false);
+        }}
+        onCompare={() =>
+          navigate(
+            `/versus?ids=${selectedPeople.map((person) => encodeURIComponent(person.id)).join(',')}`,
+          )
+        }
+      />
     </div>
   );
 }
