@@ -14,7 +14,7 @@ import (
 
 func (s *Server) loadGachaCandidates(ctx context.Context) ([]gacha.ProfileCandidate, error) {
 	rows, err := s.Store.DB.QueryContext(ctx, `
-		SELECT p.id, p.display_name, p.nickname, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
+		SELECT p.id, p.display_name, p.nickname, p.gender, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
 		       p.avatar_seed, p.avatar_path, ps.rating_count,
 		       ps.looks_avg, ps.competence_avg, ps.real_avg, ps.humble_avg, ps.normality_avg
 		FROM profiles p
@@ -38,7 +38,7 @@ func (s *Server) loadGachaCandidates(ctx context.Context) ([]gacha.ProfileCandid
 		var c gacha.ProfileCandidate
 		var avPath string
 		if err := rows.Scan(
-			&c.ID, &c.DisplayName, &c.Nickname, &c.CategoryName, &c.CategoryColor,
+			&c.ID, &c.DisplayName, &c.Nickname, &c.Gender, &c.CategoryName, &c.CategoryColor,
 			&c.AvatarSeed, &avPath, &c.RatingCount,
 			&c.Looks, &c.Competence, &c.Real, &c.Humble, &c.Normality,
 		); err != nil {

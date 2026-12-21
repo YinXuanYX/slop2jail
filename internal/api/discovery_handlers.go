@@ -123,23 +123,24 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	attributeLeaders := make([]map[string]any, 0, 5)
 	for _, a := range attrs {
-		var id, dn, seed, av string
+		var id, dn, gender, seed, av string
 		var score float64
 		var cnt int64
 		err := s.Store.DB.QueryRowContext(ctx, fmt.Sprintf(`
-			SELECT p.id, p.display_name, p.avatar_seed, p.avatar_path, ps.%s, ps.rating_count
+			SELECT p.id, p.display_name, p.gender, p.avatar_seed, p.avatar_path, ps.%s, ps.rating_count
 			FROM profiles p
 			JOIN profile_stats ps ON ps.profile_id = p.id
 			WHERE p.deleted_at IS NULL AND ps.rating_count > 0 AND ps.%s IS NOT NULL
 			ORDER BY ps.%s DESC, ps.rating_count DESC, p.display_name COLLATE NOCASE ASC
 			LIMIT 1
-		`, a.col, a.col, a.col)).Scan(&id, &dn, &seed, &av, &score, &cnt)
+		`, a.col, a.col, a.col)).Scan(&id, &dn, &gender, &seed, &av, &score, &cnt)
 		if err == nil {
 			attributeLeaders = append(attributeLeaders, map[string]any{
 				"attribute":   a.key,
 				"label":       a.label,
 				"profileId":   id,
 				"displayName": dn,
+				"gender":      gender,
 				"avatarSeed":  seed,
 				"hasAvatar":   av != "",
 				"avatarUrl":   avatarURL(id, av),
@@ -263,9 +264,9 @@ func (s *Server) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 	pageSize := parseIntDefault(qp.Get("pageSize"), 25, 1, 100)
 
 	type rowEntry struct {
-		id, displayName, nickname, catName, catColor, seed, av string
-		score                                                  float64
-		count                                                  int64
+		id, displayName, nickname, gender, catName, catColor, seed, av string
+		score                                                          float64
+		count                                                          int64
 	}
 
 	var all []rowEntry
@@ -288,7 +289,7 @@ func (s *Server) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 		where = append(where, "r.member_id = ?")
 		args = append(args, u.MemberID)
 		query = fmt.Sprintf(`
-			SELECT p.id, p.display_name, p.nickname, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
+			SELECT p.id, p.display_name, p.nickname, p.gender, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
 			       p.avatar_seed, p.avatar_path, CAST(r.%s AS REAL), COALESCE(ps.rating_count, 1)
 			FROM ratings r
 			JOIN profiles p ON p.id = r.profile_id
@@ -301,7 +302,7 @@ func (s *Server) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 		where = append(where, fmt.Sprintf("ps.rating_count >= ? AND ps.%s IS NOT NULL", statsCol))
 		args = append(args, minCount)
 		query = fmt.Sprintf(`
-			SELECT p.id, p.display_name, p.nickname, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
+			SELECT p.id, p.display_name, p.nickname, p.gender, COALESCE(c.name, ''), COALESCE(c.color, '#B29AFF'),
 			       p.avatar_seed, p.avatar_path, ps.%s, ps.rating_count
 			FROM profiles p
 			JOIN profile_stats ps ON ps.profile_id = p.id
@@ -319,7 +320,7 @@ func (s *Server) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	for rows.Next() {
 		var e rowEntry
-		if err := rows.Scan(&e.id, &e.displayName, &e.nickname, &e.catName, &e.catColor, &e.seed, &e.av, &e.score, &e.count); err == nil {
+		if err := rows.Scan(&e.id, &e.displayName, &e.nickname, &e.gender, &e.catName, &e.catColor, &e.seed, &e.av, &e.score, &e.count); err == nil {
 			all = append(all, e)
 		}
 	}
@@ -379,6 +380,7 @@ func (s *Server) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 			"profileId":     e.id,
 			"displayName":   e.displayName,
 			"nickname":      e.nickname,
+			"gender":        e.gender,
 			"categoryName":  e.catName,
 			"categoryColor": e.catColor,
 			"avatarSeed":    e.seed,
@@ -563,6 +565,7 @@ func (s *Server) handleGetTiers(w http.ResponseWriter, r *http.Request) {
 			"profileId":    row.ProfileID,
 			"displayName":  row.DisplayName,
 			"nickname":     row.Nickname,
+			"gender":       row.Gender,
 			"avatarSeed":   row.AvatarSeed,
 			"hasAvatar":    row.AvatarPath != "",
 			"avatarUrl":    avatarURL(row.ProfileID, row.AvatarPath),
@@ -579,7 +582,7 @@ func (s *Server) handleGetTiers(w http.ResponseWriter, r *http.Request) {
 	if q != "" {
 		pat := "%" + q + "%"
 		unplacedRows, err = s.Store.DB.QueryContext(r.Context(), `
-			SELECT p.id, p.display_name, p.nickname, p.avatar_seed, p.avatar_path, COALESCE(c.name, ''), COALESCE(ps.rating_count, 0)
+			SELECT p.id, p.display_name, p.nickname, p.gender, p.avatar_seed, p.avatar_path, COALESCE(c.name, ''), COALESCE(ps.rating_count, 0)
 			FROM profiles p
 			LEFT JOIN categories c ON c.id = p.category_id
 			LEFT JOIN profile_stats ps ON ps.profile_id = p.id
@@ -591,7 +594,7 @@ func (s *Server) handleGetTiers(w http.ResponseWriter, r *http.Request) {
 		`, u.MemberID, pat, pat)
 	} else {
 		unplacedRows, err = s.Store.DB.QueryContext(r.Context(), `
-			SELECT p.id, p.display_name, p.nickname, p.avatar_seed, p.avatar_path, COALESCE(c.name, ''), COALESCE(ps.rating_count, 0)
+			SELECT p.id, p.display_name, p.nickname, p.gender, p.avatar_seed, p.avatar_path, COALESCE(c.name, ''), COALESCE(ps.rating_count, 0)
 			FROM profiles p
 			LEFT JOIN categories c ON c.id = p.category_id
 			LEFT JOIN profile_stats ps ON ps.profile_id = p.id
@@ -604,13 +607,14 @@ func (s *Server) handleGetTiers(w http.ResponseWriter, r *http.Request) {
 	unplaced := make([]map[string]any, 0)
 	if err == nil && unplacedRows != nil {
 		for unplacedRows.Next() {
-			var id, dn, nn, seed, av, cn string
+			var id, dn, nn, gender, seed, av, cn string
 			var cnt int64
-			if err := unplacedRows.Scan(&id, &dn, &nn, &seed, &av, &cn, &cnt); err == nil {
+			if err := unplacedRows.Scan(&id, &dn, &nn, &gender, &seed, &av, &cn, &cnt); err == nil {
 				unplaced = append(unplaced, map[string]any{
 					"profileId":    id,
 					"displayName":  dn,
 					"nickname":     nn,
+					"gender":       gender,
 					"avatarSeed":   seed,
 					"hasAvatar":    av != "",
 					"avatarUrl":    avatarURL(id, av),

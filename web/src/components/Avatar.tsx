@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { buildAvatarSpec } from '../lib/avatar';
+import { baseAvatarSeed, buildAvatarSpec, defaultAvatarStyle, readAvatarStyle, type AvatarStyle } from '../lib/avatar';
+import { PlayerPortrait } from './PlayerPortrait';
 
 interface AvatarProps {
   seed: string;
@@ -9,6 +10,8 @@ interface AvatarProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
   decorative?: boolean;
+  appearance?: AvatarStyle;
+  emblem?: boolean;
 }
 
 const SIZE_CLASSES: Record<NonNullable<AvatarProps['size']>, string> = {
@@ -19,10 +22,12 @@ const SIZE_CLASSES: Record<NonNullable<AvatarProps['size']>, string> = {
   xl: 'w-28 h-28 text-2xl rounded-2xl',
 };
 
-export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', className = '', decorative = false }: AvatarProps) {
+export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', className = '', decorative = false, appearance, emblem = false }: AvatarProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const spec = useMemo(() => buildAvatarSpec(seed, name), [seed, name]);
-  const showImage = hasAvatar && avatarUrl && avatarUrl !== failedUrl;
+  const spec = useMemo(() => buildAvatarSpec(baseAvatarSeed(seed), name), [seed, name]);
+  const savedAppearance = useMemo(() => readAvatarStyle(seed), [seed]);
+  const style = appearance ?? savedAppearance ?? defaultAvatarStyle(seed || name);
+  const showImage = !appearance && !savedAppearance && hasAvatar && avatarUrl && avatarUrl !== failedUrl;
 
   return (
     <div
@@ -39,6 +44,8 @@ export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', classNam
           onError={() => setFailedUrl(avatarUrl)}
           className="h-full w-full object-cover"
         />
+      ) : !emblem ? (
+        <PlayerPortrait style={style} palette={spec} name={name} decorative={decorative} />
       ) : (
         <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={decorative ? undefined : name}>
           <rect width="100" height="100" fill={spec.deep} />

@@ -1,3 +1,4 @@
+import { GenderIcon } from '../GenderIcon';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { Avatar } from '../Avatar';
@@ -68,7 +69,7 @@ export function UnratedQueue({ profiles, remainingCount }: UnratedQueueProps) {
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-baseline gap-2">
                       <span className="font-display truncate text-sm font-semibold text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
-                        {profile.displayName}
+                        {profile.displayName}{' '}<GenderIcon gender={profile.gender} />
                       </span>
                       {profile.nickname && (
                         <span className="hidden truncate text-xs text-[var(--facet-text-muted)] sm:inline">

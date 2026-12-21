@@ -62,3 +62,89 @@ export function buildAvatarSpec(seed: string, displayName: string): FacetAvatarS
 
   return { primary, deep, mid, initials, polygons, rotation };
 }
+
+export const AVATAR_OPTIONS = {
+  hair: [
+    { value: 'short', label: 'Short' },
+    { value: 'parted', label: 'Side part' },
+    { value: 'curly', label: 'Curly' },
+    { value: 'long', label: 'Long' },
+    { value: 'bun', label: 'Bun' },
+    { value: 'buzz', label: 'Buzz cut' },
+    { value: 'bald', label: 'Bald' },
+  ],
+  hairColor: [
+    { value: 'black', label: 'Black', color: '#25232B' },
+    { value: 'brown', label: 'Brown', color: '#5A392F' },
+    { value: 'blond', label: 'Blond', color: '#D9B365' },
+    { value: 'auburn', label: 'Auburn', color: '#A44935' },
+    { value: 'silver', label: 'Silver', color: '#BCC5D1' },
+    { value: 'pink', label: 'Pink', color: '#DE78A3' },
+  ],
+  skin: [
+    { value: 'fair', label: 'Fair', color: '#F9D8C2' },
+    { value: 'light', label: 'Light', color: '#EDB992' },
+    { value: 'warm', label: 'Warm', color: '#DFA575' },
+    { value: 'tan', label: 'Tan', color: '#BB8055' },
+    { value: 'brown', label: 'Brown', color: '#925D40' },
+    { value: 'deep', label: 'Deep', color: '#603B37' },
+  ],
+  face: [
+    { value: 'round', label: 'Round' },
+    { value: 'oval', label: 'Oval' },
+    { value: 'square', label: 'Square' },
+    { value: 'heart', label: 'Heart' },
+  ],
+  eyes: [
+    { value: 'dot', label: 'Dot' },
+    { value: 'round', label: 'Round' },
+    { value: 'almond', label: 'Almond' },
+    { value: 'happy', label: 'Happy' },
+    { value: 'sleepy', label: 'Sleepy' },
+  ],
+  nose: [
+    { value: 'button', label: 'Button' },
+    { value: 'straight', label: 'Straight' },
+    { value: 'wide', label: 'Wide' },
+    { value: 'pointed', label: 'Pointed' },
+  ],
+  mouth: [
+    { value: 'smile', label: 'Smile' },
+    { value: 'neutral', label: 'Neutral' },
+    { value: 'grin', label: 'Grin' },
+    { value: 'pout', label: 'Pout' },
+    { value: 'open', label: 'Open' },
+  ],
+} as const;
+
+export type AvatarFeature = keyof typeof AVATAR_OPTIONS;
+export type AvatarStyle = { [K in AvatarFeature]: string };
+
+// Keep the version and feature order in sync with avatar_style_handlers.go.
+const STYLE_SEPARATOR = '|player-v1|';
+const FEATURES: AvatarFeature[] = ['hair', 'hairColor', 'skin', 'face', 'eyes', 'nose', 'mouth'];
+
+export function baseAvatarSeed(seed: string) {
+  return seed.split(STYLE_SEPARATOR)[0];
+}
+
+export function readAvatarStyle(seed: string): AvatarStyle | null {
+  const [, suffix] = seed.split(STYLE_SEPARATOR);
+  if (!suffix) return null;
+  const values = suffix.split(',');
+  if (values.length !== FEATURES.length || !FEATURES.every((feature, index) =>
+    AVATAR_OPTIONS[feature].some((option) => option.value === values[index]),
+  )) return null;
+  return Object.fromEntries(FEATURES.map((feature, index) => [feature, values[index]])) as AvatarStyle;
+}
+
+export function defaultAvatarStyle(seed: string): AvatarStyle {
+  return Object.fromEntries(FEATURES.map((feature) => {
+    const options = AVATAR_OPTIONS[feature];
+    return [feature, options[hashString(baseAvatarSeed(seed) + ':' + feature) % options.length].value];
+  })) as AvatarStyle;
+}
+
+export function avatarStyleColor(feature: 'skin' | 'hairColor', value: string): string {
+  return AVATAR_OPTIONS[feature].find((option) => option.value === value)?.color ?? AVATAR_OPTIONS[feature][0].color;
+}

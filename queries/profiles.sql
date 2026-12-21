@@ -84,7 +84,7 @@ UPDATE profiles SET linked_member_id = NULL, updated_at = ? WHERE linked_member_
 UPDATE profiles SET deleted_at = ?, linked_member_id = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NULL;
 
 -- name: SearchSimilarProfiles :many
-SELECT p.id, p.display_name, p.nickname, COALESCE(c.name, '') AS category_name,
+SELECT p.id, p.display_name, p.nickname, p.gender, COALESCE(c.name, '') AS category_name,
        p.avatar_seed, p.avatar_path, COALESCE(ps.rating_count, 0) AS rating_count
 FROM profiles p
 LEFT JOIN categories c ON c.id = p.category_id

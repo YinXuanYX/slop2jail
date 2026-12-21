@@ -140,6 +140,7 @@ export function ProfilePage() {
         }}
         onOpenEdit={() => setDialog({ kind: 'edit' })}
         onOpenPhoto={() => setDialog({ kind: 'photo' })}
+        onOpenAvatar={() => setDialog({ kind: 'avatar' })}
         onOpenLinkMember={() => setDialog({ kind: 'link' })}
         actionsTriggerRef={actionsTriggerRef}
         onOpenReport={() =>

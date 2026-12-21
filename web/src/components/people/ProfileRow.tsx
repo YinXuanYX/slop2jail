@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Check, Plus } from 'lucide-react';
 import { Avatar } from '../Avatar';
+import { GenderIcon } from '../GenderIcon';
 import { ATTRIBUTES, formatScore } from '../../lib/attributes';
 import { genderLabel } from '../../lib/genders';
 import type { ProfileSummary } from '../../types/facet';
@@ -64,7 +65,7 @@ export function ProfileRow({
   const count = profile.stats?.ratingCount ?? profile.ratingCount ?? 0;
   const peakScore = getPeakScore(profile.stats);
   const status = getProfileStatus(profile);
-  const showGender = Boolean(profile.gender && profile.gender !== 'unspecified');
+  const showGender = Boolean(profile.gender && !['male', 'female', 'unspecified'].includes(profile.gender));
   const statusTextClass =
     selected && profile.myRating
       ? 'font-medium text-[var(--app-accent-tint-fg)]'
@@ -113,10 +114,11 @@ export function ProfileRow({
         />
 
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-baseline gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate font-display text-sm font-bold tracking-[-0.01em] text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)] sm:text-[15px]">
               {profile.displayName}
             </span>
+            <GenderIcon gender={profile.gender} />
             {profile.nickname && (
               <span className="hidden truncate text-xs text-[var(--facet-text-muted)] sm:inline">
                 "{profile.nickname}"

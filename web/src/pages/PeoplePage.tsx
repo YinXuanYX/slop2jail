@@ -278,6 +278,7 @@ export function PeoplePage() {
             return {
               id: fresh.id,
               displayName: fresh.displayName,
+              gender: fresh.gender,
               avatarSeed: fresh.avatarSeed,
               avatarUrl: fresh.avatarUrl,
               hasAvatar: fresh.hasAvatar,
@@ -383,6 +384,7 @@ export function PeoplePage() {
           {
             id: match.id,
             displayName: match.displayName,
+            gender: match.gender,
             avatarSeed: match.avatarSeed,
             avatarUrl: match.avatarUrl,
             hasAvatar: match.hasAvatar,

@@ -178,6 +178,7 @@ export interface Category {
 }
 
 export interface LeaderboardEntry {
+  gender?: string;
   rank: number;
   tied: boolean;
   movement: number | null;
@@ -194,6 +195,7 @@ export interface LeaderboardEntry {
 }
 
 export interface TierCardItem {
+  gender?: string;
   profileId: string;
   displayName: string;
   nickname: string;

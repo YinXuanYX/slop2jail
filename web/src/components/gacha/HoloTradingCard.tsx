@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Sparkles, Star } from 'lucide-react';
 import { Avatar } from '../Avatar';
+import { GenderIcon } from '../GenderIcon';
 
 export interface HoloCardData {
   id: string;
@@ -9,6 +10,7 @@ export interface HoloCardData {
   itemType: 'profile' | 'keepsake';
   profileId?: string;
   name: string;
+  gender?: string;
   subtitle?: string;
   avatarSeed?: string;
   avatarUrl?: string;
@@ -208,6 +210,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
             <Avatar
               name={card.name}
               seed={card.avatarSeed || card.name}
+              emblem={card.itemType === 'keepsake'}
               avatarUrl={card.avatarUrl}
               hasAvatar={Boolean(card.avatarUrl)}
               size="md"
@@ -217,7 +220,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
           {/* Bottom Name & Overall Points */}
           <div className="relative z-10 text-center space-y-0.5">
             <div className="truncate font-display text-xs font-bold text-white leading-tight">
-              {card.name}
+              {card.name}{' '}<GenderIcon gender={card.gender} />
             </div>
             <div
               className={`font-mono-score text-[10px] font-bold leading-tight ${
@@ -283,7 +286,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
               )}
             </div>
             <h3 className="truncate font-display text-lg sm:text-xl font-extrabold tracking-tight text-white leading-tight">
-              {card.name}
+              {card.name}{' '}<GenderIcon gender={card.gender} />
             </h3>
           </div>
 
@@ -359,6 +362,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
             <Avatar
               name={card.name}
               seed={card.avatarSeed || card.name}
+              emblem={card.itemType === 'keepsake'}
               avatarUrl={card.avatarUrl}
               hasAvatar={Boolean(card.avatarUrl)}
               size="xl"

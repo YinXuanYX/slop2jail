@@ -18,6 +18,7 @@ import {
 import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { Avatar } from '../components/Avatar';
+import { GenderIcon } from '../components/GenderIcon';
 import { BoosterPack3D } from '../components/gacha/BoosterPack3D';
 import { HoloTradingCard, type HoloCardData } from '../components/gacha/HoloTradingCard';
 import type { PackArtworkInfo } from '../components/gacha/packTextures';
@@ -126,6 +127,7 @@ function collectionEntryToCard(entry: CollectionEntry, idx: number): HoloCardDat
     itemType: 'profile',
     profileId: p.id,
     name: p.displayName,
+    gender: p.gender,
     subtitle: `${p.categoryName} · n=${p.ratingCount}`,
     avatarSeed: p.avatarSeed || p.displayName,
     avatarUrl: p.hasAvatar ? p.avatarUrl : undefined,
@@ -457,7 +459,7 @@ export function GachaPage() {
                         ))}
                       </div>
                       <h2 className="truncate font-display text-xl sm:text-2xl font-extrabold text-white group-hover:text-amber-200 transition">
-                        {featured5.displayName}
+                        {featured5.displayName}{' '}<GenderIcon gender={featured5.gender} />
                       </h2>
                       <div className="text-xs text-white/55">
                         {featured5.categoryName} · {featured5.ratingCount} ratings
@@ -495,7 +497,7 @@ export function GachaPage() {
                             hasAvatar={p.hasAvatar}
                             size="sm"
                           />
-                          <span className="font-semibold text-white">{p.displayName}</span>
+                          <span className="font-semibold text-white">{p.displayName}{' '}<GenderIcon gender={p.gender} /></span>
                           <span className="font-mono-score text-[11px] font-bold text-violet-300">
                             {p.overallScore.toFixed(1)}
                           </span>
@@ -666,7 +668,7 @@ export function GachaPage() {
                   />
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold text-[var(--facet-text)]">
-                      {p.displayName}
+                      {p.displayName}{' '}<GenderIcon gender={p.gender} />
                     </div>
                     <div className="font-mono-score text-xs font-bold text-amber-300">
                       {p.overallScore.toFixed(1)} PTS
@@ -702,7 +704,7 @@ export function GachaPage() {
                   />
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold text-[var(--facet-text)]">
-                      {p.displayName}
+                      {p.displayName}{' '}<GenderIcon gender={p.gender} />
                     </div>
                     <div className="font-mono-score text-xs font-bold text-violet-300">
                       {p.overallScore.toFixed(1)} PTS
@@ -756,7 +758,7 @@ export function GachaPage() {
                   </div>
                   <div className="text-center space-y-0.5">
                     <div className="truncate font-display text-xs font-bold text-white/65">
-                      {entry.profile.displayName}
+                      {entry.profile.displayName}{' '}<GenderIcon gender={entry.profile.gender} />
                     </div>
                     <div className="font-mono-score text-[10px] text-white/40">
                       {entry.profile.overallScore.toFixed(1)} PTS

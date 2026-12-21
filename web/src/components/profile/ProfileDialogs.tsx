@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { apiFetch, ApiError } from '../../lib/api';
 import { GENDERS } from '../../lib/genders';
 import { Dialog } from '../ui/Dialog';
+import { AvatarEditor } from './AvatarEditor';
 import { StatusBanner } from '../ui/StatusBanner';
 import type { Category, CommentItem, ProfileDetailResponse } from '../../types/facet';
 import type { AdminMemberOption } from './useProfileDetail';
@@ -11,6 +12,7 @@ export type ProfileDialogState =
   | null
   | { kind: 'edit' }
   | { kind: 'photo' }
+  | { kind: 'avatar' }
   | { kind: 'link' }
   | {
       kind: 'report';
@@ -50,6 +52,16 @@ export function ProfileDialogs({
         <EditProfileDialog
           profile={profile}
           categories={categories}
+          onClose={onClose}
+          onRefresh={onRefresh}
+          onToast={onToast}
+          returnFocusRef={returnFocusRef}
+        />
+      );
+    case 'avatar':
+      return (
+        <AvatarEditor
+          profile={profile}
           onClose={onClose}
           onRefresh={onRefresh}
           onToast={onToast}

@@ -5,10 +5,12 @@ import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { GENDERS } from '../lib/genders';
 import { Avatar } from './Avatar';
+import { GenderIcon } from './GenderIcon';
 import { Dialog } from './ui/Dialog';
 import { StatusBanner } from './ui/StatusBanner';
 
 interface SimilarMatch {
+  gender?: string;
   id: string;
   displayName: string;
   nickname: string;
@@ -197,7 +199,7 @@ export function QuickAddModal() {
                   <Avatar decorative seed={match.avatarSeed} name={match.displayName} size="xs" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
-                      {match.displayName}
+                      {match.displayName}{' '}<GenderIcon gender={match.gender} />
                     </div>
                     <div className="truncate text-xs text-[var(--facet-text-muted)]">
                       {match.categoryName || 'Uncategorized'} ·{' '}

@@ -1,3 +1,4 @@
+import { GenderIcon } from '../components/GenderIcon';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -287,7 +288,7 @@ function UnplacedPoolContent({
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-[var(--facet-text)]">
-                  {item.displayName}
+                  {item.displayName}{' '}<GenderIcon gender={item.gender} />
                 </p>
                 <p className="truncate text-xs text-[var(--facet-text-muted)]">
                   {item.categoryName || 'Uncategorized'}
@@ -891,7 +892,7 @@ export function TierListPage() {
                                   hasAvatar={item.hasAvatar}
                                 />
                                 <span className="max-w-[132px] truncate text-xs font-semibold text-[var(--facet-text)]">
-                                  {item.displayName}
+                                  {item.displayName}{' '}<GenderIcon gender={item.gender} />
                                 </span>
                               </button>
 
@@ -1023,7 +1024,7 @@ export function TierListPage() {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="font-display truncate text-sm font-bold text-[var(--facet-text)]">
-                    {activeMoveLocation.item.displayName}
+                    {activeMoveLocation.item.displayName}{' '}<GenderIcon gender={activeMoveLocation.item.gender} />
                   </p>
                   <p className="truncate text-xs text-[var(--facet-text-muted)]">
                     {currentTier === null

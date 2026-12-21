@@ -1,3 +1,4 @@
+import { GenderIcon } from '../components/GenderIcon';
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Search, Users, X } from 'lucide-react';
@@ -14,6 +15,7 @@ import type { ProfileStats, ProfileSummary } from '../types/facet';
 type VersusScope = 'group' | 'personal';
 
 interface VersusProfile {
+  gender?: string;
   id: string;
   displayName: string;
   nickname: string;
@@ -440,7 +442,7 @@ export function VersusPage() {
                       to={`/profiles/${profile.id}`}
                       className="font-display block truncate text-sm font-semibold text-[var(--facet-text)] transition-colors hover:text-[var(--app-accent-fg)] focus-visible:outline-[var(--app-accent-fg)]"
                     >
-                      {profile.displayName}
+                      {profile.displayName}{' '}<GenderIcon gender={profile.gender} />
                     </Link>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-[var(--facet-text-muted)]">
                       <span className="truncate">{profile.categoryName || 'Uncategorized'}</span>
@@ -509,7 +511,7 @@ export function VersusPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium text-[var(--facet-text)]">
-                          {candidate.displayName}
+                          {candidate.displayName}{' '}<GenderIcon gender={candidate.gender} />
                         </div>
                         <div className="truncate text-[11px] text-[var(--facet-text-muted)]">
                           {candidate.categoryName || 'Uncategorized'}
@@ -723,7 +725,7 @@ export function VersusPage() {
                                         : 'text-[var(--facet-text-muted)]'
                                     }`}
                                   >
-                                    {profile.displayName}
+                                    {profile.displayName}{' '}<GenderIcon gender={profile.gender} />
                                   </span>
                                   {isLeader && (
                                     <span className="font-mono-score shrink-0 rounded bg-[var(--facet-surface-elevated)] px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.04em] text-[var(--facet-text)] uppercase">

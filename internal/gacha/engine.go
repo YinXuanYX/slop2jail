@@ -31,6 +31,7 @@ type ProfileCandidate struct {
 	ID            string  `json:"id"`
 	DisplayName   string  `json:"displayName"`
 	Nickname      string  `json:"nickname"`
+	Gender        string  `json:"gender"`
 	CategoryName  string  `json:"categoryName"`
 	CategoryColor string  `json:"categoryColor"`
 	AvatarSeed    string  `json:"avatarSeed"`

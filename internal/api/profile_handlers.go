@@ -88,6 +88,7 @@ func (s *Server) handleSimilarProfiles(w http.ResponseWriter, r *http.Request) {
 			"id":           row.ID,
 			"displayName":  row.DisplayName,
 			"nickname":     row.Nickname,
+			"gender":       row.Gender,
 			"categoryName": row.CategoryName,
 			"avatarSeed":   row.AvatarSeed,
 			"hasAvatar":    row.AvatarPath != "",

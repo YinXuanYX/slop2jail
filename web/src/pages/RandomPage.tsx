@@ -1,3 +1,4 @@
+import { GenderIcon } from '../components/GenderIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -713,7 +714,7 @@ export function RandomPage() {
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <h2 className="font-display truncate text-xl font-bold tracking-[-0.02em]">
-                  {stage.profile.displayName}
+                  {stage.profile.displayName}{' '}<GenderIcon gender={stage.profile.gender} />
                 </h2>
                 {stage.profile.nickname && (
                   <span className="truncate text-sm text-[var(--facet-text-muted)]">

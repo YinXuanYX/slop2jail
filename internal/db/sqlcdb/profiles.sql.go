@@ -225,7 +225,7 @@ type GetProfileByIDRow struct {
 	HumbleAvg                 sql.NullFloat64 `json:"humble_avg"`
 	NormalityAvg              sql.NullFloat64 `json:"normality_avg"`
 	LastRatedAt               sql.NullString  `json:"last_rated_at"`
-	Gender                    string         `json:"gender"`
+	Gender                    string          `json:"gender"`
 }
 
 func (q *Queries) GetProfileByID(ctx context.Context, id string) (GetProfileByIDRow, error) {
@@ -386,7 +386,7 @@ func (q *Queries) ListTags(ctx context.Context) ([]Tag, error) {
 }
 
 const searchSimilarProfiles = `-- name: SearchSimilarProfiles :many
-SELECT p.id, p.display_name, p.nickname, COALESCE(c.name, '') AS category_name,
+SELECT p.id, p.display_name, p.nickname, p.gender, COALESCE(c.name, '') AS category_name,
        p.avatar_seed, p.avatar_path, COALESCE(ps.rating_count, 0) AS rating_count
 FROM profiles p
 LEFT JOIN categories c ON c.id = p.category_id
@@ -407,6 +407,7 @@ type SearchSimilarProfilesRow struct {
 	ID           string `json:"id"`
 	DisplayName  string `json:"display_name"`
 	Nickname     string `json:"nickname"`
+	Gender       string `json:"gender"`
 	CategoryName string `json:"category_name"`
 	AvatarSeed   string `json:"avatar_seed"`
 	AvatarPath   string `json:"avatar_path"`
@@ -426,6 +427,7 @@ func (q *Queries) SearchSimilarProfiles(ctx context.Context, pattern string) ([]
 			&i.ID,
 			&i.DisplayName,
 			&i.Nickname,
+			&i.Gender,
 			&i.CategoryName,
 			&i.AvatarSeed,
 			&i.AvatarPath,

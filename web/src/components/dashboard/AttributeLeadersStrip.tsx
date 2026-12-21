@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
 import { formatScore } from '../../lib/attributes';
 import { Avatar } from '../Avatar';
+import { GenderIcon } from '../GenderIcon';
 
 export interface AttributeLeader {
   attribute: string;
   label: string;
   profileId?: string;
   displayName?: string;
+  gender?: string;
   avatarSeed?: string;
   hasAvatar?: boolean;
   avatarUrl?: string;
@@ -79,7 +81,7 @@ export function AttributeLeadersStrip({ leaders }: AttributeLeadersStripProps) {
                       hasAvatar={leader.hasAvatar}
                     />
                     <span className="font-display min-w-0 flex-1 text-[13px] leading-snug font-semibold text-[var(--facet-text)] transition-colors [overflow-wrap:anywhere] group-hover:text-[var(--app-accent-fg)]">
-                      {leader.displayName}
+                      {leader.displayName}{' '}<GenderIcon gender={leader.gender} />
                     </span>
                   </Link>
                 ) : (

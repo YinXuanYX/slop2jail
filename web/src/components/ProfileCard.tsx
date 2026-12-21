@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Check, Plus } from 'lucide-react';
 import { Avatar } from './Avatar';
+import { GenderIcon } from './GenderIcon';
 import { ProfileRow, getPeakScore, getProfileStatus, hasNumericScore } from './people/ProfileRow';
 import { ATTRIBUTES, formatScore } from '../lib/attributes';
 import { genderLabel } from '../lib/genders';
@@ -44,7 +45,7 @@ export function ProfileCard({
   const status = getProfileStatus(profile);
   const metadataParts = [
     profile.categoryName || '',
-    profile.gender && profile.gender !== 'unspecified' ? genderLabel(profile.gender) : '',
+    profile.gender && !['male', 'female', 'unspecified'].includes(profile.gender) ? genderLabel(profile.gender) : '',
   ].filter(Boolean);
   const visibleTags = profile.tags?.slice(0, 2) ?? [];
 
@@ -72,8 +73,9 @@ export function ProfileCard({
           />
 
           <div className="min-w-0 flex-1">
-            <h3 className="truncate font-display text-[15px] leading-snug font-bold tracking-[-0.01em] text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
-              {profile.displayName}
+            <h3 className="flex min-w-0 items-center gap-1.5 font-display text-[15px] leading-snug font-bold tracking-[-0.01em] text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
+              <span className="truncate">{profile.displayName}</span>
+              <GenderIcon gender={profile.gender} />
             </h3>
             {profile.nickname && (
               <p className="mt-0.5 truncate text-xs text-[var(--facet-text-muted)]">

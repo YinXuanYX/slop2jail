@@ -1,3 +1,4 @@
+import { GenderIcon } from '../GenderIcon';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar } from '../Avatar';
@@ -181,7 +182,7 @@ export function RosterPulse({
                         />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-semibold text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
-                            {profile.displayName}
+                            {profile.displayName}{' '}<GenderIcon gender={profile.gender} />
                           </div>
                           <div className="truncate text-xs text-[var(--facet-text-muted)]">
                             {profile.categoryName || 'Uncategorized'}
@@ -235,7 +236,7 @@ export function RosterPulse({
                         />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-semibold text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
-                            {profile.displayName}
+                            {profile.displayName}{' '}<GenderIcon gender={profile.gender} />
                           </div>
                           <div className="truncate text-xs text-[var(--facet-text-muted)]">
                             {profile.categoryName || 'Uncategorized'}

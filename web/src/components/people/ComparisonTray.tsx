@@ -1,8 +1,10 @@
 import { Swords, X } from 'lucide-react';
+import { GenderIcon } from '../GenderIcon';
 
 export interface SelectedPerson {
   id: string;
   displayName: string;
+  gender?: string;
   avatarSeed: string;
   avatarUrl: string;
   hasAvatar: boolean;
@@ -54,7 +56,7 @@ export function ComparisonTray({
                   key={person.id}
                   className="inline-flex max-w-[200px] min-h-9 items-center gap-1 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] py-0.5 pr-0.5 pl-3 text-xs font-medium text-[var(--facet-text)]"
                 >
-                  <span className="truncate">{person.displayName}</span>
+                  <span className="truncate">{person.displayName}{' '}<GenderIcon gender={person.gender} /></span>
                   <button
                     type="button"
                     onClick={() => onRemove(person.id)}

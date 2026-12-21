@@ -52,7 +52,7 @@ RETURNING id, reporter_id, target_type, target_id, profile_id, reason, details, 
 
 -- name: ListTierPlacementsForMember :many
 SELECT tp.member_id, tp.profile_id, tp.tier, tp.position, tp.updated_at,
-       p.display_name, p.nickname, p.avatar_seed, p.avatar_path,
+       p.display_name, p.nickname, p.gender, p.avatar_seed, p.avatar_path,
        COALESCE(c.name, '') AS category_name,
        COALESCE(ps.rating_count, 0) AS rating_count
 FROM tier_placements tp

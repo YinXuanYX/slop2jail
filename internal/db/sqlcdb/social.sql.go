@@ -358,7 +358,7 @@ func (q *Queries) ListReports(ctx context.Context) ([]ListReportsRow, error) {
 
 const listTierPlacementsForMember = `-- name: ListTierPlacementsForMember :many
 SELECT tp.member_id, tp.profile_id, tp.tier, tp.position, tp.updated_at,
-       p.display_name, p.nickname, p.avatar_seed, p.avatar_path,
+       p.display_name, p.nickname, p.gender, p.avatar_seed, p.avatar_path,
        COALESCE(c.name, '') AS category_name,
        COALESCE(ps.rating_count, 0) AS rating_count
 FROM tier_placements tp
@@ -377,6 +377,7 @@ type ListTierPlacementsForMemberRow struct {
 	UpdatedAt    string `json:"updated_at"`
 	DisplayName  string `json:"display_name"`
 	Nickname     string `json:"nickname"`
+	Gender       string `json:"gender"`
 	AvatarSeed   string `json:"avatar_seed"`
 	AvatarPath   string `json:"avatar_path"`
 	CategoryName string `json:"category_name"`
@@ -400,6 +401,7 @@ func (q *Queries) ListTierPlacementsForMember(ctx context.Context, memberID stri
 			&i.UpdatedAt,
 			&i.DisplayName,
 			&i.Nickname,
+			&i.Gender,
 			&i.AvatarSeed,
 			&i.AvatarPath,
 			&i.CategoryName,

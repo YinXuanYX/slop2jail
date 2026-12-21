@@ -16,6 +16,7 @@ import { HoloTradingCard, type HoloCardData } from './HoloTradingCard';
 import type { PackArtworkInfo } from './packTextures';
 
 export interface GachaProfileData {
+  gender?: string;
   id: string;
   displayName: string;
   nickname: string;
@@ -84,6 +85,7 @@ function pullToCard(pull: GachaPullResult, index: number): HoloCardData {
       itemType: 'profile',
       profileId: p.id,
       name: p.displayName,
+      gender: p.gender,
       subtitle: `${p.categoryName} · n=${p.ratingCount}`,
       avatarSeed: p.avatarSeed || p.displayName,
       avatarUrl: p.hasAvatar ? p.avatarUrl : undefined,

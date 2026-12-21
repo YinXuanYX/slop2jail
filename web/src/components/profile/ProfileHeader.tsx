@@ -12,6 +12,7 @@ import {
   Swords,
 } from 'lucide-react';
 import { Avatar } from '../Avatar';
+import { GenderIcon } from '../GenderIcon';
 import { genderLabel } from '../../lib/genders';
 import type { MyRating, ProfileBadge, ProfileDetailResponse, ProfileStats } from '../../types/facet';
 
@@ -26,6 +27,7 @@ interface ProfileHeaderProps {
   onToggleEditor: () => void;
   onOpenEdit: () => void;
   onOpenPhoto: () => void;
+  onOpenAvatar: () => void;
   onOpenReport: () => void;
   onOpenLinkMember: () => void;
   actionsTriggerRef?: RefObject<HTMLElement | null>;
@@ -42,6 +44,7 @@ export function ProfileHeader({
   onToggleEditor,
   onOpenEdit,
   onOpenPhoto,
+  onOpenAvatar,
   onOpenReport,
   onOpenLinkMember,
   actionsTriggerRef,
@@ -120,7 +123,7 @@ export function ProfileHeader({
   const earnedBadges = blindMode ? [] : badges.filter((b) => b.earned);
   const metaLabels = [
     profile.categoryName || '',
-    profile.gender && profile.gender !== 'unspecified' ? genderLabel(profile.gender) : '',
+    profile.gender && !['male', 'female', 'unspecified'].includes(profile.gender) ? genderLabel(profile.gender) : '',
   ].filter(Boolean);
 
   const runMenuAction = (action: () => void) => {
@@ -178,6 +181,15 @@ export function ProfileHeader({
                 onKeyDown={focusMenuItem}
                 className="app-overlay absolute right-0 z-30 mt-1.5 w-52 rounded-xl p-1.5"
               >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => runMenuAction(onOpenAvatar)}
+                  className="app-btn-ghost flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-medium text-[var(--facet-text)]"
+                >
+                  <Edit3 aria-hidden="true" className="size-3.5 text-[var(--facet-text-muted)]" />
+                  Customize Avatar
+                </button>
                 {profile.canEdit && (
                   <>
                     <button
@@ -235,14 +247,24 @@ export function ProfileHeader({
       <section className="app-panel">
         <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
           <div className="flex min-w-0 flex-1 items-start gap-4">
-            <Avatar
-              decorative
-              seed={profile.avatarSeed}
-              name={profile.displayName}
-              avatarUrl={profile.avatarUrl}
-              hasAvatar={profile.hasAvatar}
-              size="lg"
-            />
+            <button
+              type="button"
+              onClick={onOpenAvatar}
+              aria-label={`Customize avatar for ${profile.displayName}`}
+              className="group flex shrink-0 flex-col items-center gap-1.5 rounded-xl focus-visible:outline-[var(--app-accent-fg)]"
+            >
+              <Avatar
+                decorative
+                seed={profile.avatarSeed}
+                name={profile.displayName}
+                avatarUrl={profile.avatarUrl}
+                hasAvatar={profile.hasAvatar}
+                size="lg"
+              />
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--app-accent-fg)]">
+                <Edit3 aria-hidden="true" className="size-3" /> Edit avatar
+              </span>
+            </button>
 
             <div className="min-w-0 flex-1">
               {metaLabels.length > 0 && (
@@ -253,7 +275,7 @@ export function ProfileHeader({
 
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                 <h1 className="font-display text-2xl leading-tight font-bold tracking-[-0.025em] [overflow-wrap:anywhere] sm:text-3xl">
-                  {profile.displayName}
+                  {profile.displayName}{' '}<GenderIcon gender={profile.gender} />
                 </h1>
                 {profile.nickname && (
                   <span className="text-sm text-[var(--facet-text-muted)] sm:text-base">
