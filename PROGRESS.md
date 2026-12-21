@@ -63,3 +63,8 @@ Tested against **5,000 synthetic profiles** and **9 concurrent active member ses
   - `web/src/lib/gachaAudio.ts`: Synthesized Web Audio SFX with persistent Mute toggle.
   - Navigation wired in `App.tsx`, `Layout.tsx`, `TabletopPage.tsx`, and `HomePage.tsx`.
 - **Verification:** `npm run typecheck`, `npm run lint`, `npm run build`, `go vet ./...`, `go test -v -count=1 ./...` (all 7 suites PASS), and Playwright E2E + visual QA across desktop (1440px) and mobile (390px) with zero console errors or overflow.
+### Pokémon TCG Pocket–Style 3D Booster Pack & Holo Card Upgrade (2026-12-21)
+- `web/src/components/gacha/packTextures.ts`: Procedural high-res Canvas2D PBR textures (albedo front/back, crimp bump map, satin/gloss roughness map) with serrated metallic seals, foil crinkles, sunburst medallion, and metallic rear seam + barcode.
+- `web/src/components/gacha/BoosterPack3D.tsx`: Real Three.js WebGL curved pillowed booster pouch with physical peeling top foil tear-strip, pointer tilt, click-to-flip back inspection, and automatic CSS 3D fallback.
+- `web/src/components/gacha/HoloTradingCard.tsx`: Reusable 2.5:3.5 collectible trading card with 3D pointer tilt, prismatic rainbow holo foil glare, HP-style `PTS` badge, top-2 attribute bars + mini 5-axis radar, and `NEW` / `C0–C6` badges.
+- `web/src/components/gacha/FoilPackStage.tsx` & `web/src/pages/GachaPage.tsx`: Upgraded to Pokémon TCG Pocket Booster Carousel hero, horizontal slice-to-open 3D pack ritual, stacked card deck reveal with glowing peeking edges behind the active card, 10-card results grid with 3D Holo Inspector lightbox, and Card Binder collection view.

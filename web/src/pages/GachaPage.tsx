@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   ChevronLeft,
@@ -18,7 +18,9 @@ import {
 import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { Avatar } from '../components/Avatar';
-import { RadarChart } from '../components/RadarChart';
+import { BoosterPack3D } from '../components/gacha/BoosterPack3D';
+import { HoloTradingCard, type HoloCardData } from '../components/gacha/HoloTradingCard';
+import type { PackArtworkInfo } from '../components/gacha/packTextures';
 import {
   FoilPackStage,
   type GachaBatchResponse,
@@ -88,6 +90,14 @@ interface HistoryItem {
   createdAt: string;
 }
 
+interface HistoryResp {
+  items: HistoryItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 interface CollectionEntry {
   profile: GachaProfileData;
   currentRarity: 4 | 5;
@@ -96,8 +106,46 @@ interface CollectionEntry {
   constellation: number;
 }
 
+interface CollectionResp {
+  entries: CollectionEntry[];
+  ownedCount: number;
+  totalCount: number;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.slice(0, 2).toUpperCase() || 'FC';
+}
+
+function collectionEntryToCard(entry: CollectionEntry, idx: number): HoloCardData {
+  const p = entry.profile;
+  return {
+    id: p.id,
+    rarity: entry.currentRarity,
+    itemType: 'profile',
+    profileId: p.id,
+    name: p.displayName,
+    subtitle: `${p.categoryName} · n=${p.ratingCount}`,
+    avatarSeed: p.avatarSeed || p.displayName,
+    avatarUrl: p.hasAvatar ? p.avatarUrl : undefined,
+    overallMarks: p.overallScore,
+    attributeAverages: {
+      looks: p.looks,
+      competence: p.competence,
+      real: p.real,
+      humble: p.humble,
+      normality: p.normality,
+    },
+    constellation: entry.constellation,
+    copies: entry.copies,
+    serialCode: `BINDER · #${String(idx + 1).padStart(3, '0')}`,
+  };
+}
+
 export function GachaPage() {
   const { toast, effectiveMotion } = useApp();
+  const isReduced = effectiveMotion === 'reduced';
 
   const [bannerKey, setBannerKey] = useState<'featured' | 'standard'>('featured');
   const [subTab, setSubTab] = useState<'pool' | 'collection' | 'history'>('pool');
@@ -105,6 +153,7 @@ export function GachaPage() {
   const [loading, setLoading] = useState(true);
   const [pulling, setPulling] = useState(false);
   const [activeBatch, setActiveBatch] = useState<GachaBatchResponse | null>(null);
+  const [inspectedBinderCard, setInspectedBinderCard] = useState<HoloCardData | null>(null);
   const [muted, setMuted] = useState(() => {
     try {
       return localStorage.getItem('facet_gacha_muted') === '1';
@@ -113,9 +162,8 @@ export function GachaPage() {
     }
   });
 
-  // Collection & History state
-  const [collection, setCollection] = useState<{ ownedCount: number; totalCount: number; entries: CollectionEntry[] } | null>(null);
-  const [history, setHistory] = useState<{ items: HistoryItem[]; page: number; totalPages: number; total: number } | null>(null);
+  const [collection, setCollection] = useState<CollectionResp | null>(null);
+  const [history, setHistory] = useState<HistoryResp | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
 
   const toggleMute = () => {
@@ -124,7 +172,7 @@ export function GachaPage() {
       try {
         localStorage.setItem('facet_gacha_muted', next ? '1' : '0');
       } catch {
-        // ignore
+        // Ignore storage error
       }
       return next;
     });
@@ -135,7 +183,8 @@ export function GachaPage() {
       const res = await apiFetch<GachaStateResp>('/api/gacha/state');
       setState(res);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Failed to load gacha banner.', 'error');
+      const msg = err instanceof ApiError ? err.message : 'Failed to load Gacha state.';
+      toast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -143,23 +192,19 @@ export function GachaPage() {
 
   const loadCollection = useCallback(async () => {
     try {
-      const res = await apiFetch<{ ownedCount: number; totalCount: number; entries: CollectionEntry[] }>(
-        '/api/gacha/collection',
-      );
+      const res = await apiFetch<CollectionResp>('/api/gacha/collection');
       setCollection(res);
     } catch {
-      // ignore
+      // Non-fatal
     }
   }, []);
 
-  const loadHistory = useCallback(async (page = 1) => {
+  const loadHistory = useCallback(async (page: number) => {
     try {
-      const res = await apiFetch<{ items: HistoryItem[]; page: number; totalPages: number; total: number }>(
-        `/api/gacha/history?page=${page}&pageSize=15`,
-      );
+      const res = await apiFetch<HistoryResp>(`/api/gacha/history?page=${page}&pageSize=12`);
       setHistory(res);
     } catch {
-      // ignore
+      // Non-fatal
     }
   }, []);
 
@@ -172,11 +217,11 @@ export function GachaPage() {
     if (subTab === 'history') void loadHistory(historyPage);
   }, [subTab, historyPage, loadCollection, loadHistory]);
 
-  const executePull = async (count: 1 | 10) => {
-    if (pulling) return;
+  const handlePull = async (count: 1 | 10) => {
+    if (pulling || !state) return;
     setPulling(true);
     try {
-      const res = await apiFetch<GachaBatchResponse & { pity: PityInfo }>('/api/gacha/pull', {
+      const res = await apiFetch<GachaBatchResponse>('/api/gacha/pull', {
         method: 'POST',
         body: JSON.stringify({ banner: bannerKey, count }),
       });
@@ -185,64 +230,99 @@ export function GachaPage() {
       if (subTab === 'collection') void loadCollection();
       if (subTab === 'history') void loadHistory(1);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Unable to open pack.', 'error');
+      const msg = err instanceof ApiError ? err.message : 'Could not open booster pack.';
+      toast(msg, 'error');
     } finally {
       setPulling(false);
     }
   };
 
-  if (loading) {
-    return <div className="h-96 rounded-3xl bg-[var(--facet-surface)] animate-pulse" />;
-  }
+  const currentBanner = state?.banners[bannerKey] ?? null;
+  const featured5 = currentBanner?.featured5 ?? state?.pools.fiveStars[0] ?? null;
 
-  if (!state) {
+  const packArtwork: PackArtworkInfo = useMemo(() => {
+    const title = currentBanner?.title || (bannerKey === 'featured' ? 'Prism Spotlight' : 'Permanent Collection');
+    const heroName = featured5?.displayName || 'FACET Collection';
+    return {
+      bannerId: bannerKey,
+      bannerTitle: title,
+      featuredName: heroName,
+      featuredInitials: getInitials(heroName),
+      featuredOverall: featured5?.overallScore,
+      cardCountLabel: activeBatch ? `${activeBatch.count} Cards` : '10 Cards · 4★+ Guar.',
+      weekLabel: bannerKey === 'featured' ? state?.rotationWeekLabel : 'Permanent Series',
+    };
+  }, [activeBatch, bannerKey, currentBanner?.title, featured5?.displayName, featured5?.overallScore, state?.rotationWeekLabel]);
+
+  if (loading) {
     return (
-      <div className="facet-glass rounded-3xl p-8 text-center">
-        <p className="text-sm text-red-300">Could not load FACET Gacha.</p>
+      <div className="space-y-6 animate-pulse">
+        <div className="h-14 rounded-2xl bg-[var(--facet-surface)]" />
+        <div className="h-[460px] rounded-3xl bg-[var(--facet-surface)]" />
       </div>
     );
   }
 
-  const activeBanner = state.banners[bannerKey];
-  const pity = activeBanner.pity;
+  if (!state || !currentBanner) {
+    return (
+      <div className="facet-glass rounded-3xl p-8 text-center space-y-3">
+        <p className="text-sm text-red-300">Unable to load FACET Booster Packs right now.</p>
+        <button
+          type="button"
+          onClick={() => void loadState()}
+          className="facet-btn-primary rounded-full px-5 py-2 text-sm font-semibold"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const pity = currentBanner.pity;
+  const pity5Pct = Math.min(100, (pity.pity5 / pity.hardPity5At) * 100);
+  const pity4Pct = Math.min(100, (pity.pity4 / pity.hardPity4At) * 100);
   const inSoftPity = pity.pity5 + 1 >= pity.softPity5At;
-  const featured5 = activeBanner.featured5;
+  const isGoldBanner = bannerKey === 'featured';
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-6 pb-8">
+      {/* Compact Pocket-style Top Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2.5">
-            <PackageOpen className="h-7 w-7 text-[#FACC15]" />
+        <div className="space-y-0.5">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
+            <PackageOpen className="h-6 w-6 text-amber-300" />
             FACET Gacha Packs
           </h1>
           <p className="text-xs sm:text-sm text-[var(--facet-text-muted)]">
-            miHoYo pity &amp; 50/50 rules · Free unlimited pulls · Profiles scoring{' '}
-            <span className="font-mono-score text-[#FACC15] font-semibold">≥ {state.threshold5Star.toFixed(0)}</span>{' '}
-            overall enter the 5★ Gold pool.
+            Pokémon TCG Pocket–inspired 3D foil packs · miHoYo pity & 50/50 ·{' '}
+            <span className="text-amber-300 font-semibold">≥ {state.threshold5Star} PTS</span> enters the 5★ Gold pool.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="rounded-xl border border-[var(--facet-border)] bg-[var(--facet-surface)] px-3.5 py-2 text-xs font-mono-score">
-            Collected:{' '}
-            <span className="text-[var(--facet-accent)] font-bold">{state.ownedCount}</span> /{' '}
-            {state.totalRatedCount}
-          </div>
+          <button
+            type="button"
+            onClick={() => setSubTab('collection')}
+            className="rounded-full border border-[var(--facet-border)] bg-[var(--facet-surface)]/80 px-3.5 py-1.5 text-xs font-mono-score text-[var(--facet-text)] hover:border-[var(--facet-accent)]/60 transition"
+          >
+            Binder:{' '}
+            <span className="font-bold text-[var(--facet-accent)]">
+              {state.ownedCount} / {state.totalRatedCount}
+            </span>
+          </button>
           <button
             type="button"
             onClick={toggleMute}
-            aria-label={muted ? 'Unmute gacha audio' : 'Mute gacha audio'}
-            className="facet-btn-secondary flex h-10 w-10 items-center justify-center rounded-xl"
+            aria-label={muted ? 'Unmute pack SFX' : 'Mute pack SFX'}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--facet-border)] bg-[var(--facet-surface)] text-[var(--facet-text-muted)] hover:text-[var(--facet-text)] transition"
           >
-            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4 text-[var(--facet-accent)]" />}
+            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
-      {/* Banner Switcher */}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Gacha banner">
+      {/* Pokémon TCG Pocket Booster Pack Carousel Switcher */}
+      <div className="flex flex-wrap items-center gap-2.5">
         {(['featured', 'standard'] as const).map((key) => {
           const b = state.banners[key];
           const active = bannerKey === key;
@@ -250,252 +330,324 @@ export function GachaPage() {
             <button
               key={key}
               type="button"
-              role="tab"
-              aria-selected={active}
               onClick={() => setBannerKey(key)}
-              className={`rounded-2xl px-4 py-2.5 text-left border transition-colors min-h-[46px] ${
+              className={`group flex items-center gap-3 rounded-2xl border px-4 py-2.5 text-left transition ${
                 active
-                  ? 'border-[#FACC15]/70 bg-[#FACC15]/12 text-[var(--facet-text)]'
-                  : 'border-[var(--facet-border)] bg-[var(--facet-surface)] text-[var(--facet-text-muted)] hover:text-[var(--facet-text)]'
+                  ? key === 'featured'
+                    ? 'border-amber-400/75 bg-amber-400/12 shadow-[0_0_24px_rgba(250,204,21,0.16)]'
+                    : 'border-violet-400/75 bg-violet-400/12 shadow-[0_0_24px_rgba(178,154,255,0.16)]'
+                  : 'border-[var(--facet-border)] bg-[var(--facet-surface)]/65 hover:border-white/25'
               }`}
             >
-              <div className="font-display text-sm font-bold flex items-center gap-1.5">
-                <Star className={`h-3.5 w-3.5 ${active ? 'text-[#FACC15] fill-[#FACC15]' : ''}`} />
-                {b.title}
+              <div
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                  key === 'featured'
+                    ? 'border-amber-300/50 bg-amber-400/15 text-amber-300'
+                    : 'border-violet-300/50 bg-violet-400/15 text-violet-300'
+                }`}
+              >
+                <Star className={`h-4 w-4 ${active ? 'fill-current' : ''}`} />
               </div>
-              <div className="text-[11px] opacity-80">{b.subtitle}</div>
+              <div>
+                <div className="font-display text-sm font-bold text-[var(--facet-text)] leading-tight">
+                  {b.title}
+                </div>
+                <div className="text-[11px] text-[var(--facet-text-muted)] leading-snug">
+                  {b.subtitle}
+                </div>
+              </div>
             </button>
           );
         })}
       </div>
 
-      {/* Main Banner Showcase + Pity HUD */}
-      {state.totalRatedCount === 0 ? (
-        <div className="facet-glass rounded-3xl p-10 text-center space-y-3">
-          <h2 className="font-display text-xl font-bold">No Rated Profiles Yet</h2>
-          <p className="text-sm text-[var(--facet-text-muted)] max-w-md mx-auto">
-            Rate at least one profile in People so FACET can calculate Overall Marks and populate the 5★ and 4★ pools.
-          </p>
-          <Link to="/people" className="facet-btn-primary inline-flex rounded-xl px-5 py-2.5 text-sm">
-            Go Rate Profiles
-          </Link>
-        </div>
-      ) : (
-        <section className="facet-glass facet-grid-bg relative overflow-hidden rounded-3xl p-5 sm:p-7 border-[#FACC15]/30">
-          <div
-            className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-20 blur-3xl"
-            style={{ background: 'radial-gradient(circle, #FACC15, transparent 65%)' }}
-          />
+      {/* HERO BOOSTER PACK SHOWCASE STAGE (Pokémon TCG Pocket Layout!) */}
+      <section
+        className={`relative overflow-hidden rounded-[28px] border p-5 sm:p-7 transition-colors duration-300 ${
+          isGoldBanner
+            ? 'border-amber-400/35 bg-gradient-to-br from-[#231b0a]/90 via-[#12121c]/95 to-[#161424]/95'
+            : 'border-violet-400/35 bg-gradient-to-br from-[#1b1533]/90 via-[#111322]/95 to-[#15182c]/95'
+        }`}
+      >
+        <div className="pointer-events-none absolute inset-0 facet-grid-bg opacity-25" />
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            {/* Featured 5★ Spotlight Card */}
-            <div className="lg:col-span-7 space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-mono-score">
-                <span className="rounded-full bg-[#FACC15]/18 border border-[#FACC15]/45 px-3 py-1 font-bold text-[#FACC15]">
-                  {bannerKey === 'featured' ? `WEEKLY RATE-UP · ${state.rotationWeekLabel}` : 'PERMANENT POOL'}
-                </span>
-                {state.fallback5Star && (
-                  <span className="rounded-full bg-[var(--facet-secondary)]/18 px-2.5 py-1 text-[11px] text-[var(--facet-secondary)]">
-                    No 80+ yet — featuring top rated
-                  </span>
-                )}
+        {/* Ambient Pocket Studio Spotlight Glow */}
+        <div
+          className="pointer-events-none absolute -top-24 left-1/2 lg:left-[24%] -translate-x-1/2 h-80 w-80 rounded-full blur-3xl opacity-35"
+          style={{
+            background: isGoldBanner
+              ? 'radial-gradient(circle, rgba(250,204,21,0.75), transparent 70%)'
+              : 'radial-gradient(circle, rgba(178,154,255,0.75), transparent 70%)',
+          }}
+        />
+
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          {/* LEFT / CENTER: LIVE 3D METALLIC BOOSTER PACK CAROUSEL */}
+          <div className="lg:col-span-5 flex flex-col items-center justify-center relative">
+            <div className="relative flex items-center justify-center w-full">
+              <button
+                type="button"
+                onClick={() => setBannerKey(bannerKey === 'featured' ? 'standard' : 'featured')}
+                aria-label="Previous booster pack"
+                className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white/75 hover:text-white hover:bg-black/75 transition shrink-0"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+
+              <div className="w-[250px] sm:w-[270px] h-[375px] sm:h-[395px] mx-auto">
+                <BoosterPack3D
+                  artwork={packArtwork}
+                  mode="showcase"
+                  reducedMotion={isReduced}
+                  allowFlip
+                  className="w-full h-full"
+                />
               </div>
 
-              {featured5 && (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-5 rounded-3xl border border-[#FACC15]/40 bg-black/35 p-4 sm:p-5">
-                  <Avatar
-                    seed={featured5.avatarSeed}
-                    name={featured5.displayName}
-                    avatarUrl={featured5.avatarUrl}
-                    hasAvatar={featured5.hasAvatar}
-                    size="xl"
-                    className="ring-2 ring-[#FACC15]/60"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex items-center gap-1 text-[#FACC15]">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star key={i} className="h-4 w-4 fill-current" />
-                      ))}
+              <button
+                type="button"
+                onClick={() => setBannerKey(bannerKey === 'featured' ? 'standard' : 'featured')}
+                aria-label="Next booster pack"
+                className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white/75 hover:text-white hover:bg-black/75 transition shrink-0"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* RIGHT: FEATURED SPOTLIGHT + LIVE PITY CAPSULE + POCKET OPEN PACK DOCK */}
+          <div className="lg:col-span-7 flex flex-col gap-4">
+            {/* Series & Fallback Badges */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full border px-3 py-1 text-[10px] font-mono-score font-bold tracking-wider uppercase ${
+                  isGoldBanner
+                    ? 'border-amber-300/50 bg-amber-400/15 text-amber-200'
+                    : 'border-violet-300/50 bg-violet-400/15 text-violet-200'
+                }`}
+              >
+                {isGoldBanner ? `WEEKLY RATE-UP · ${state.rotationWeekLabel}` : 'PERMANENT BOOSTER SERIES'}
+              </span>
+              {state.fallback5Star && (
+                <span className="rounded-full border border-violet-300/40 bg-violet-500/15 px-3 py-1 text-[10px] font-mono-score text-violet-200">
+                  No 80+ yet — featuring top rated
+                </span>
+              )}
+            </div>
+
+            {/* Featured 5★ Highlight Row */}
+            {featured5 && (
+              <div className="rounded-2xl border border-white/12 bg-black/35 p-4 backdrop-blur-md space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <Link
+                    to={`/profiles/${featured5.id}`}
+                    className="flex items-center gap-3.5 min-w-0 group"
+                  >
+                    <Avatar
+                      name={featured5.displayName}
+                      seed={featured5.avatarSeed || featured5.displayName}
+                      avatarUrl={featured5.avatarUrl}
+                      hasAvatar={featured5.hasAvatar}
+                      size="lg"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-0.5 mb-0.5">
+                        {[0, 1, 2, 3, 4].map((i) => (
+                          <Star key={i} className="h-3.5 w-3.5 text-amber-300 fill-amber-300" />
+                        ))}
+                      </div>
+                      <h2 className="truncate font-display text-xl sm:text-2xl font-extrabold text-white group-hover:text-amber-200 transition">
+                        {featured5.displayName}
+                      </h2>
+                      <div className="text-xs text-white/55">
+                        {featured5.categoryName} · {featured5.ratingCount} ratings
+                      </div>
                     </div>
-                    <h2 className="font-display text-2xl sm:text-3xl font-bold truncate">
-                      {featured5.displayName}
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="inline-flex items-baseline gap-1.5 rounded-xl bg-[#FACC15]/15 border border-[#FACC15]/40 px-3 py-1 font-mono-score">
-                        <span className="text-[10px] uppercase text-[#FACC15]/80">Overall</span>
-                        <span className="text-lg font-bold text-[#FACC15]">
-                          {featured5.overallScore.toFixed(1)}
-                        </span>
-                      </span>
-                      <span className="text-xs text-[var(--facet-text-muted)] font-mono-score">
-                        {featured5.categoryName || 'Roster'} · n={featured5.ratingCount}
-                      </span>
+                  </Link>
+
+                  <div className="shrink-0 rounded-xl border border-amber-300/55 bg-amber-400/15 px-3.5 py-2 text-right">
+                    <div className="text-[9px] font-mono-score uppercase tracking-widest text-amber-200/80">
+                      OVERALL
+                    </div>
+                    <div className="font-mono-score text-xl font-extrabold text-amber-300 leading-tight">
+                      {featured5.overallScore.toFixed(1)}
                     </div>
                   </div>
-                  <div className="hidden sm:block shrink-0">
-                    <RadarChart
-                      compact
-                      size={96}
-                      groupScores={{
-                        looks: featured5.looks,
-                        competence: featured5.competence,
-                        real: featured5.real,
-                        humble: featured5.humble,
-                        normality: featured5.normality,
+                </div>
+
+                {/* Featured 4★ Rate-Up Strip */}
+                {currentBanner.featured4.length > 0 && (
+                  <div className="pt-2 border-t border-white/10">
+                    <div className="text-[10px] font-mono-score uppercase tracking-widest text-white/45 mb-2">
+                      Rate-Up 4★ Holo Cards
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {currentBanner.featured4.map((p) => (
+                        <Link
+                          key={p.id}
+                          to={`/profiles/${p.id}`}
+                          className="inline-flex items-center gap-2 rounded-full border border-violet-300/30 bg-violet-400/10 pl-1.5 pr-3 py-1 text-xs hover:border-violet-300/65 transition"
+                        >
+                          <Avatar
+                            name={p.displayName}
+                            seed={p.avatarSeed || p.displayName}
+                            avatarUrl={p.avatarUrl}
+                            hasAvatar={p.hasAvatar}
+                            size="sm"
+                          />
+                          <span className="font-semibold text-white">{p.displayName}</span>
+                          <span className="font-mono-score text-[11px] font-bold text-violet-300">
+                            {p.overallScore.toFixed(1)}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Compact Live Pity Capsule */}
+            <div className="rounded-2xl border border-white/12 bg-black/40 p-4 backdrop-blur-md space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-display font-bold text-white/90">
+                  Live Pity Tracker
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-mono-score font-bold ${
+                    bannerKey === 'featured'
+                      ? pity.guaranteed5
+                        ? 'border-emerald-300/60 bg-emerald-400/15 text-emerald-200'
+                        : 'border-violet-300/45 bg-violet-400/10 text-violet-200'
+                      : 'border-white/15 bg-white/5 text-white/70'
+                  }`}
+                >
+                  <ShieldCheck className="h-3 w-3" />
+                  {bannerKey === 'featured'
+                    ? pity.guaranteed5
+                      ? '5★ 100% Guaranteed'
+                      : '5★ 50/50 Active'
+                    : 'Equal Odds Pool'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* 5-Star Pity Bar */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-mono-score">
+                    <span className="text-white/65">
+                      5★ Pity {inSoftPity ? '(SOFT ACTIVE!)' : `(Soft @ ${pity.softPity5At})`}
+                    </span>
+                    <span className="font-bold text-amber-300">
+                      {pity.pity5} / {pity.hardPity5At}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${pity5Pct}%`,
+                        background: inSoftPity
+                          ? 'linear-gradient(90deg, #facc15, #f97316)'
+                          : 'linear-gradient(90deg, var(--facet-accent), #facc15)',
                       }}
                     />
                   </div>
+                  <div className="flex justify-between text-[10px] font-mono-score text-white/45">
+                    <span>Next 5★ rate: {(pity.currentRate5 * 100).toFixed(1)}%</span>
+                    <span>Total pulls: {pity.totalPulls}</span>
+                  </div>
                 </div>
-              )}
 
-              {/* Featured 4★ Strip */}
-              {activeBanner.featured4.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-mono-score uppercase tracking-wider text-[var(--facet-secondary)]">
-                    {bannerKey === 'featured' ? 'Rate-Up 4★ Profiles' : '4★ Showcase Profiles'}
+                {/* 4-Star Pity Bar */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-mono-score">
+                    <span className="text-white/65">4★ Pity (Guar. @ {pity.hardPity4At})</span>
+                    <span className="font-bold text-violet-300">
+                      {pity.pity4} / {pity.hardPity4At}
+                    </span>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {activeBanner.featured4.map((p) => (
-                      <Link
-                        key={p.id}
-                        to={`/profiles/${p.id}`}
-                        className="inline-flex items-center gap-2 rounded-xl border border-[var(--facet-secondary)]/35 bg-[var(--facet-bg)]/70 px-3 py-1.5 text-xs hover:border-[var(--facet-secondary)]"
-                      >
-                        <Avatar seed={p.avatarSeed} name={p.displayName} avatarUrl={p.avatarUrl} hasAvatar={p.hasAvatar} size="xs" />
-                        <span className="font-semibold">{p.displayName}</span>
-                        <span className="font-mono-score text-[var(--facet-secondary)] font-bold">
-                          {p.overallScore.toFixed(1)}
-                        </span>
-                      </Link>
-                    ))}
+                  <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-violet-400 to-sky-300 transition-all duration-300"
+                      style={{ width: `${pity4Pct}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px] font-mono-score text-white/45">
+                    <span>5★ pulled: {pity.total5Stars}</span>
+                    <span>4★ pulled: {pity.total4Stars}</span>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
 
-            {/* Live Pity HUD + Pack Pull Buttons */}
-            <div className="lg:col-span-5 rounded-3xl border border-[var(--facet-border)] bg-[var(--facet-bg)]/75 p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-sm font-bold">Live Pity Tracker</h3>
-                {bannerKey === 'featured' && (
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-mono-score font-bold ${
-                      pity.guaranteed5
-                        ? 'bg-[#FACC15]/20 text-[#FACC15] border border-[#FACC15]/50'
-                        : 'bg-[var(--facet-surface-elevated)] text-[var(--facet-text-muted)]'
-                    }`}
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    {pity.guaranteed5 ? '5★ 100% GUARANTEED' : '5★ 50/50'}
-                  </span>
-                )}
-              </div>
+            {/* Pokémon TCG Pocket Open Pack Buttons */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                disabled={pulling || state.totalRatedCount === 0}
+                onClick={() => void handlePull(1)}
+                className="group relative overflow-hidden rounded-full border border-white/20 bg-white/8 hover:bg-white/14 px-5 py-3.5 text-center transition disabled:opacity-50 min-h-[54px]"
+              >
+                <div className="font-display text-sm font-bold text-white">Open 1× Pack</div>
+                <div className="text-[11px] font-mono-score text-white/60">Single Sealed Foil</div>
+              </button>
 
-              {/* 5★ Pity Bar */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-mono-score">
-                  <span className={inSoftPity ? 'text-[#FACC15] font-bold' : 'text-[var(--facet-text-muted)]'}>
-                    5★ Pity {inSoftPity ? '(SOFT PITY ACTIVE!)' : '(Soft @ 74)'}
-                  </span>
-                  <span className="font-bold">
-                    {pity.pity5} / {pity.hardPity5At}
-                  </span>
+              <button
+                type="button"
+                disabled={pulling || state.totalRatedCount === 0}
+                onClick={() => void handlePull(10)}
+                className="facet-btn-primary relative overflow-hidden rounded-full px-5 py-3.5 text-center shadow-[0_0_32px_rgba(205,255,77,0.34)] hover:scale-[1.015] active:scale-[0.985] transition disabled:opacity-50 min-h-[54px]"
+              >
+                <div className="inline-flex items-center justify-center gap-1.5 font-display text-sm font-extrabold">
+                  <Sparkles className="h-4 w-4" />
+                  Open 10× Pack
                 </div>
-                <div className="h-2.5 rounded-full bg-[var(--facet-surface-elevated)] overflow-hidden">
-                  <motion.div
-                    className="h-full rounded-full"
-                    initial={false}
-                    animate={{ width: `${Math.min(100, (pity.pity5 / pity.hardPity5At) * 100)}%` }}
-                    transition={effectiveMotion === 'reduced' ? { duration: 0 } : { type: 'spring', stiffness: 200, damping: 24 }}
-                    style={{ backgroundColor: inSoftPity ? '#FACC15' : 'var(--facet-accent)' }}
-                  />
-                </div>
-                <div className="text-[11px] font-mono-score text-[var(--facet-text-muted)] flex justify-between">
-                  <span>Next pull 5★ rate: {(pity.currentRate5 * 100).toFixed(1)}%</span>
-                  <span>Total pulls: {pity.totalPulls}</span>
-                </div>
-              </div>
-
-              {/* 4★ Pity Bar */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-mono-score">
-                  <span className="text-[var(--facet-text-muted)]">4★ Pity (Guaranteed @ 10)</span>
-                  <span className="font-bold text-[var(--facet-secondary)]">
-                    {pity.pity4} / {pity.hardPity4At}
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-[var(--facet-surface-elevated)] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#B29AFF] transition-all duration-300"
-                    style={{ width: `${Math.min(100, (pity.pity4 / pity.hardPity4At) * 100)}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Pull Buttons */}
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <button
-                  type="button"
-                  disabled={pulling}
-                  onClick={() => void executePull(1)}
-                  className="facet-btn-secondary flex flex-col items-center justify-center rounded-2xl px-4 py-3.5 min-h-[60px] disabled:opacity-45"
-                >
-                  <span className="font-display text-sm font-bold">Open 1× Pack</span>
-                  <span className="text-[10px] font-mono-score text-[var(--facet-text-muted)]">Single Foil</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={pulling}
-                  onClick={() => void executePull(10)}
-                  className="facet-btn-primary flex flex-col items-center justify-center rounded-2xl px-4 py-3.5 min-h-[60px] disabled:opacity-45 shadow-lg"
-                >
-                  <span className="font-display text-sm font-bold flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4" />
-                    Open 10× Pack
-                  </span>
-                  <span className="text-[10px] font-mono-score opacity-80">4★+ Guaranteed</span>
-                </button>
-              </div>
+                <div className="text-[11px] font-mono-score opacity-80">4★+ Card Guaranteed</div>
+              </button>
             </div>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
-      {/* Lower Tabs: Pool & Rates | My Collection (C0-C6) | Wish History */}
-      <div className="flex flex-wrap gap-2">
+      {/* Lower Navigation Pills: Offering Rates | Card Binder | Wish History */}
+      <div className="flex flex-wrap items-center gap-2">
         {(
           [
             ['pool', 'Drop Pool & Rates', Info],
-            ['collection', `My Collection (${state.ownedCount}/${state.totalRatedCount})`, BookOpen],
+            ['collection', `Card Binder (${state.ownedCount}/${state.totalRatedCount})`, BookOpen],
             ['history', 'Wish History', History],
           ] as const
-        ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setSubTab(key)}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold min-h-[42px] border ${
-              subTab === key
-                ? 'border-[var(--facet-accent)] bg-[var(--facet-accent)] text-[var(--facet-accent-ink)]'
-                : 'border-[var(--facet-border)] bg-[var(--facet-surface)] text-[var(--facet-text-muted)]'
-            }`}
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </button>
-        ))}
+        ).map(([key, label, Icon]) => {
+          const active = subTab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSubTab(key)}
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs sm:text-sm font-semibold transition ${
+                active
+                  ? 'border-[var(--facet-accent)] bg-[var(--facet-accent)] text-[#0b0b10]'
+                  : 'border-[var(--facet-border)] bg-[var(--facet-surface)]/80 text-[var(--facet-text-muted)] hover:text-[var(--facet-text)]'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Sub-Tab 1: Pool & Rates */}
+      {/* TAB 1: DROP POOL & RATES */}
       {subTab === 'pool' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-6 facet-glass rounded-3xl p-5 space-y-3 border-[#FACC15]/25">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="facet-glass rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold text-[#FACC15]">
-                ★★★★★ 5-Star Pool ({state.pools.fiveStars.length})
-              </h2>
-              <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-                Base 0.6% · Soft 74 · Hard 90
+              <h3 className="font-display text-sm font-bold text-amber-300 flex items-center gap-1.5">
+                ★★★★★ 5-Star Gold Pool ({state.pools.fiveStars.length})
+              </h3>
+              <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
+                Base {(state.rates.base5Star * 100).toFixed(1)}% · Soft {state.rates.softPity5At} · Hard {state.rates.hardPity5At}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -503,38 +655,56 @@ export function GachaPage() {
                 <Link
                   key={p.id}
                   to={`/profiles/${p.id}`}
-                  className="flex items-center gap-3 rounded-xl border border-[#FACC15]/25 bg-[var(--facet-bg)]/60 p-2.5 hover:border-[#FACC15]"
+                  className="flex items-center gap-3 rounded-xl border border-amber-300/25 bg-amber-400/5 p-2.5 hover:border-amber-300/60 transition"
                 >
-                  <Avatar seed={p.avatarSeed} name={p.displayName} avatarUrl={p.avatarUrl} hasAvatar={p.hasAvatar} size="xs" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold">{p.displayName}</div>
-                    <div className="text-[11px] font-mono-score text-[#FACC15]">{p.overallScore.toFixed(1)} PTS</div>
+                  <Avatar
+                    name={p.displayName}
+                    seed={p.avatarSeed || p.displayName}
+                    avatarUrl={p.avatarUrl}
+                            hasAvatar={p.hasAvatar}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-[var(--facet-text)]">
+                      {p.displayName}
+                    </div>
+                    <div className="font-mono-score text-xs font-bold text-amber-300">
+                      {p.overallScore.toFixed(1)} PTS
+                    </div>
                   </div>
                 </Link>
               ))}
             </div>
           </div>
 
-          <div className="lg:col-span-6 facet-glass rounded-3xl p-5 space-y-3 border-[var(--facet-secondary)]/25">
+          <div className="facet-glass rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold text-[var(--facet-secondary)]">
-                ★★★★ 4-Star Pool ({state.pools.fourStars.length})
-              </h2>
-              <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-                Base 5.1% · Hard 10
+              <h3 className="font-display text-sm font-bold text-violet-300 flex items-center gap-1.5">
+                ★★★★ 4-Star Holo Pool ({state.pools.fourStars.length})
+              </h3>
+              <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
+                Base {(state.rates.base4Star * 100).toFixed(1)}% · Hard {state.rates.hardPity4At}
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[320px] overflow-y-auto pr-1">
               {state.pools.fourStars.map((p) => (
                 <Link
                   key={p.id}
                   to={`/profiles/${p.id}`}
-                  className="flex items-center gap-3 rounded-xl border border-[var(--facet-border)] bg-[var(--facet-bg)]/60 p-2.5 hover:border-[var(--facet-secondary)]"
+                  className="flex items-center gap-3 rounded-xl border border-violet-300/20 bg-violet-400/5 p-2.5 hover:border-violet-300/55 transition"
                 >
-                  <Avatar seed={p.avatarSeed} name={p.displayName} avatarUrl={p.avatarUrl} hasAvatar={p.hasAvatar} size="xs" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold">{p.displayName}</div>
-                    <div className="text-[11px] font-mono-score text-[var(--facet-secondary)]">
+                  <Avatar
+                    name={p.displayName}
+                    seed={p.avatarSeed || p.displayName}
+                    avatarUrl={p.avatarUrl}
+                            hasAvatar={p.hasAvatar}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-[var(--facet-text)]">
+                      {p.displayName}
+                    </div>
+                    <div className="font-mono-score text-xs font-bold text-violet-300">
                       {p.overallScore.toFixed(1)} PTS
                     </div>
                   </div>
@@ -545,75 +715,84 @@ export function GachaPage() {
         </div>
       )}
 
-      {/* Sub-Tab 2: Personal Collection & Constellations */}
+      {/* TAB 2: POKÉMON TCG POCKET CARD BINDER (COLLECTION + 3D INSPECT) */}
       {subTab === 'collection' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-          {(collection?.entries || []).map((entry) => {
-            const isFive = entry.currentRarity === 5;
-            return (
-              <Link
-                key={entry.profile.id}
-                to={`/profiles/${entry.profile.id}`}
-                className={`rounded-2xl border p-3.5 flex flex-col items-center text-center gap-2 transition-all ${
-                  entry.owned
-                    ? isFive
-                      ? 'border-[#FACC15]/55 bg-[#FACC15]/8 hover:border-[#FACC15]'
-                      : 'border-[var(--facet-secondary)]/45 bg-[var(--facet-secondary)]/8 hover:border-[var(--facet-secondary)]'
-                    : 'border-[var(--facet-border)] bg-[var(--facet-surface)]/50 opacity-50 grayscale'
-                }`}
-              >
-                <div className="flex items-center justify-between w-full text-[10px] font-mono-score">
-                  <span style={{ color: isFive ? '#FACC15' : '#B29AFF' }}>
-                    {'★'.repeat(entry.currentRarity)}
-                  </span>
-                  {entry.owned ? (
-                    <span className="rounded-md bg-[var(--facet-accent)]/20 px-1.5 py-0.5 font-bold text-[var(--facet-accent)]">
-                      C{entry.constellation}
-                    </span>
-                  ) : (
-                    <Lock className="h-3 w-3 text-[var(--facet-text-muted)]" />
-                  )}
-                </div>
-                <Avatar
-                  seed={entry.profile.avatarSeed}
-                  name={entry.profile.displayName}
-                  avatarUrl={entry.profile.avatarUrl}
-                  hasAvatar={entry.profile.hasAvatar}
-                  size="md"
-                />
-                <div className="w-full min-w-0">
-                  <div className="truncate font-display text-xs sm:text-sm font-bold">
-                    {entry.profile.displayName}
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--facet-text-muted)]">
+            Owned cards shimmer in full holographic foil with Constellation level (C0–C6). Tap any owned card to inspect it in 3D.
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
+            {(collection?.entries || []).map((entry, idx) => {
+              if (entry.owned) {
+                const card = collectionEntryToCard(entry, idx);
+                return (
+                  <HoloTradingCard
+                    key={entry.profile.id}
+                    card={card}
+                    size="compact"
+                    interactiveTilt
+                    reducedMotion={isReduced}
+                    onClick={() => setInspectedBinderCard(card)}
+                  />
+                );
+              }
+              return (
+                <div
+                  key={entry.profile.id}
+                  className="aspect-[2.5/3.5] rounded-[16px] border border-dashed border-white/15 bg-[var(--facet-surface)]/45 p-3 flex flex-col justify-between opacity-65"
+                >
+                  <div className="flex items-center justify-between text-[10px] font-mono-score text-white/40">
+                    <span>#{String(idx + 1).padStart(3, '0')}</span>
+                    <Lock className="h-3.5 w-3.5" />
                   </div>
-                  <div className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
-                    {entry.profile.overallScore.toFixed(1)} PTS
-                    {entry.owned && ` · ×${entry.copies}`}
+                  <div className="flex flex-col items-center justify-center gap-2 grayscale opacity-55">
+                    <Avatar
+                      name={entry.profile.displayName}
+                      seed={entry.profile.avatarSeed || entry.profile.displayName}
+                      avatarUrl={entry.profile.avatarUrl}
+                      hasAvatar={entry.profile.hasAvatar}
+                      size="md"
+                    />
+                  </div>
+                  <div className="text-center space-y-0.5">
+                    <div className="truncate font-display text-xs font-bold text-white/65">
+                      {entry.profile.displayName}
+                    </div>
+                    <div className="font-mono-score text-[10px] text-white/40">
+                      {entry.profile.overallScore.toFixed(1)} PTS
+                    </div>
                   </div>
                 </div>
-              </Link>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
 
-      {/* Sub-Tab 3: Wish History */}
+      {/* TAB 3: WISH HISTORY */}
       {subTab === 'history' && (
-        <div className="facet-glass rounded-3xl overflow-hidden">
+        <div className="facet-glass rounded-2xl p-4 sm:p-5 space-y-4">
           {!history || history.items.length === 0 ? (
-            <p className="p-8 text-center text-sm text-[var(--facet-text-muted)]">
-              No pulls recorded yet. Open a pack above to start your Wish History!
+            <p className="py-10 text-center text-sm text-[var(--facet-text-muted)]">
+              No packs opened yet. Slice open a booster pack above to start your Wish History!
             </p>
           ) : (
             <>
-              <div className="divide-y divide-[var(--facet-border)]">
+              <div className="divide-y divide-white/8">
                 {history.items.map((row) => (
-                  <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
+                  <div
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                  >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className="font-mono-score font-bold w-14 shrink-0"
-                        style={{
-                          color: row.rarity === 5 ? '#FACC15' : row.rarity === 4 ? '#B29AFF' : '#60A5FA',
-                        }}
+                        className={`font-mono-score font-bold w-14 shrink-0 ${
+                          row.rarity === 5
+                            ? 'text-amber-300'
+                            : row.rarity === 4
+                              ? 'text-violet-300'
+                              : 'text-sky-300'
+                        }`}
                       >
                         {'★'.repeat(row.rarity)}
                       </span>
@@ -621,36 +800,55 @@ export function GachaPage() {
                         {row.profileId ? (
                           <Link
                             to={`/profiles/${row.profileId}`}
-                            className="font-semibold hover:text-[var(--facet-accent)]"
+                            className="font-semibold text-[var(--facet-text)] hover:text-[var(--facet-accent)] transition"
                           >
                             {row.itemName}
                           </Link>
                         ) : (
-                          <span className="font-medium text-[var(--facet-text-muted)]">{row.itemName}</span>
+                          <span className="font-semibold text-[var(--facet-text)]">{row.itemName}</span>
                         )}
-                        <div className="text-[11px] text-[var(--facet-text-muted)] font-mono-score">
-                          {row.banner} · pity #{row.pity5AtPull}
-                          {row.overallScore !== null && ` · ${row.overallScore.toFixed(1)} PTS`}
-                          {row.itemKind === 'profile' && ` · C${row.constellation}`}
-                          {row.wasGuaranteed && ' · GUARANTEED'}
+                        <div className="font-mono-score text-[10px] text-[var(--facet-text-muted)] flex flex-wrap items-center gap-1.5">
+                          <span>{row.banner}</span>
+                          <span>·</span>
+                          <span>pity #{row.pity5AtPull}</span>
+                          {row.overallScore !== null && (
+                            <>
+                              <span>·</span>
+                              <span>{row.overallScore.toFixed(1)} PTS</span>
+                            </>
+                          )}
+                          {row.itemKind === 'profile' && (
+                            <>
+                              <span>·</span>
+                              <span>C{row.constellation}</span>
+                            </>
+                          )}
+                          {row.wasGuaranteed && (
+                            <>
+                              <span>·</span>
+                              <span className="text-emerald-300 font-bold">GUARANTEED</span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
-                    <span className="text-[11px] text-[var(--facet-text-muted)] font-mono-score">
+                    <span className="font-mono-score text-[10px] text-[var(--facet-text-muted)]">
                       {new Date(row.createdAt).toLocaleString()}
                     </span>
                   </div>
                 ))}
               </div>
+
               {history.totalPages > 1 && (
-                <div className="flex items-center justify-center gap-3 p-3 border-t border-[var(--facet-border)]">
+                <div className="flex items-center justify-between pt-2 border-t border-white/10">
                   <button
                     type="button"
                     disabled={historyPage <= 1}
                     onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
-                    className="facet-btn-secondary inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs disabled:opacity-40"
+                    className="facet-btn-secondary inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs disabled:opacity-40"
                   >
-                    <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Prev
                   </button>
                   <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
                     Page {history.page} / {history.totalPages}
@@ -659,9 +857,10 @@ export function GachaPage() {
                     type="button"
                     disabled={historyPage >= history.totalPages}
                     onClick={() => setHistoryPage((p) => Math.min(history.totalPages, p + 1))}
-                    className="facet-btn-secondary inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs disabled:opacity-40"
+                    className="facet-btn-secondary inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs disabled:opacity-40"
                   >
-                    Next <ChevronRight className="h-3.5 w-3.5" />
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
               )}
@@ -670,16 +869,52 @@ export function GachaPage() {
         </div>
       )}
 
-      {/* Sealed Foil Pack Opening Overlay */}
+      {/* FULLSCREEN 3D BOOSTER PACK OPENING MODAL */}
       {activeBatch && (
         <FoilPackStage
           batch={activeBatch}
+          packArtwork={packArtwork}
           muted={muted}
           onToggleMute={toggleMute}
           onClose={() => setActiveBatch(null)}
-          onPullAgain={(count) => void executePull(count)}
+          onPullAgain={(count) => void handlePull(count)}
         />
       )}
+
+      {/* 3D HOLO CARD INSPECTOR FROM BINDER */}
+      <AnimatePresence>
+        {inspectedBinderCard && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setInspectedBinderCard(null)}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/80 backdrop-blur-lg p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 16 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <HoloTradingCard
+                card={inspectedBinderCard}
+                size="hero"
+                interactiveTilt
+                reducedMotion={isReduced}
+                showProfileLink
+              />
+            </motion.div>
+            <button
+              type="button"
+              onClick={() => setInspectedBinderCard(null)}
+              className="rounded-full border border-white/20 bg-white/10 px-5 py-2 text-xs font-semibold text-white hover:bg-white/20 transition"
+            >
+              Close Inspector
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
