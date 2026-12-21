@@ -53,6 +53,16 @@ async function checkNoHorizontalOverflow(page, label) {
   );
 }
 
+async function checkVisibleRender(page, label) {
+  const { theme, textLength, bodyHeight } = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme || '',
+    textLength: (document.body.innerText || '').trim().length,
+    bodyHeight: document.body.getBoundingClientRect().height,
+  }));
+  assert(textLength > 20 && bodyHeight > 100, `${label}: page did not render visible content`);
+  return theme;
+}
+
 async function loginUI(page, username, password) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.fill('#login-user', username);
@@ -73,7 +83,6 @@ async function main() {
     await waitForHealth();
     browser = await chromium.launch({ headless: true });
 
-    // --- Context A: Desktop 1440x900 (Aria - Admin) ---
     const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const pageA = await ctxA.newPage();
     const consoleErrors = [];
@@ -82,16 +91,20 @@ async function main() {
     console.log('3. Logging in two simultaneous member sessions (Aria & Marcus)...');
     await loginUI(pageA, 'aria', 'FacetDemo123!');
     await pageA.waitForTimeout(400);
-    await checkNoHorizontalOverflow(pageA, 'Home 1440px');
+    await checkNoHorizontalOverflow(pageA, 'Desk 1440px');
+
+    await pageA.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+    await pageA.waitForSelector('text=Welcome back', { timeout: 10000 });
+    await checkNoHorizontalOverflow(pageA, 'Dashboard 1440px');
     await pageA.screenshot({ path: path.join(SHOT_DIR, '01-home-desktop-1440.png'), fullPage: false });
 
     const ctxB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const pageB = await ctxB.newPage();
     await loginUI(pageB, 'marcus', 'FacetDemo123!');
 
-    // --- Quick Add -> Similar check -> Create -> Unset-first Rating Editor -> Blind + Anonymous ---
     console.log('4. Testing Quick Add, similar match, unset rating editor, Blind Mode, and Anonymous save...');
-    await pageA.click('aside button:has-text("Quick Add")');
+    await pageA.goto(BASE, { waitUntil: 'networkidle' });
+    await pageA.click('button[aria-label="Quick Add"]');
     await pageA.fill('#quick-add-name', 'Julian');
     await pageA.waitForSelector('text=Similar profiles already exist', { timeout: 5000 });
 
@@ -101,17 +114,14 @@ async function main() {
     await pageA.waitForSelector('text=Rate Sienna Mercer', { timeout: 8000 });
     const newProfileUrl = pageA.url().split('?')[0];
 
-    // Confirm all 5 numeric inputs start completely empty (unset, NEVER 0 or 50!)
     for (const k of ['looks', 'competence', 'real', 'humble', 'normality']) {
       const val = await pageA.inputValue(`#score-num-${k}`);
       assert(val === '', `Expected ${k} to start unset, got "${val}"`);
     }
 
-    // Open same profile on Marcus's session BEFORE Aria saves
     await pageB.goto(newProfileUrl, { waitUntil: 'networkidle' });
     await pageB.waitForSelector('text=0 active ratings', { timeout: 8000 });
 
-    // Aria enables Blind Mode, enters 0 and 100 and anonymous review, and saves
     await pageA.click('button:has-text("Blind Mode")');
     await pageA.waitForSelector('text=Group Results Hidden in Blind Mode', { timeout: 5000 });
     await pageA.fill('#score-num-looks', '0');
@@ -125,22 +135,18 @@ async function main() {
     await pageA.click('button:has-text("Save Rating")');
     await pageA.waitForSelector('text=1 active rating', { timeout: 8000 });
 
-    // Verify Marcus's simultaneous session updates live via SSE and NEVER sees "Aria Chen" on the anonymous review!
     await pageB.waitForSelector('text=1 active rating', { timeout: 10000 });
     await pageB.waitForSelector('text=Anonymous E2E test review for Sienna.', { timeout: 8000 });
     const pageBText = await pageB.textContent('main');
     assert(!pageBText.includes('Aria Chen') || pageBText.includes('Added by Aria Chen'), 'Check profile creator vs review');
-    // Specifically check inside the Reviews section
     const reviewCardText = await pageB.locator('article:has-text("Anonymous E2E test review for Sienna.")').textContent();
     assert(reviewCardText.includes('Anonymous') && !reviewCardText.includes('Aria'), `Anonymous review leaked author: ${reviewCardText}`);
     console.log('   Live SSE sync & anonymous privacy verified across 2 simultaneous sessions!');
 
-    // Reload persistence check (navigate to clean profile URL without ?rate=1)
     await pageA.goto(newProfileUrl, { waitUntil: 'networkidle' });
     await pageA.waitForSelector('text=1 active rating', { timeout: 8000 });
     await pageA.screenshot({ path: path.join(SHOT_DIR, '03-profile-sheet-desktop-1440.png'), fullPage: false });
 
-    // --- Test Offline Draft Preservation ---
     console.log('5. Testing offline draft preservation...');
     await pageA.click('button:has-text("Edit Your Rating")');
     await pageA.fill('#score-num-looks', '42');
@@ -150,20 +156,17 @@ async function main() {
     assert((await pageA.inputValue('#score-num-looks')) === '42', 'Draft lost after offline error!');
     await ctxA.setOffline(false);
 
-    // --- Test All 8 Product Areas + Screenshots ---
     console.log('6. Auditing People, Leaderboard (including gated Overall), Versus, Tiers, Random, Achievements, Admin, Settings...');
     await pageA.goto(`${BASE}/people`, { waitUntil: 'networkidle' });
     await checkNoHorizontalOverflow(pageA, 'People 1440px');
     await pageA.screenshot({ path: path.join(SHOT_DIR, '04-people-desktop-1440.png'), fullPage: false });
 
-    // Leaderboard + gated Overall check
     await pageA.goto(`${BASE}/leaderboard`, { waitUntil: 'networkidle' });
     await checkNoHorizontalOverflow(pageA, 'Leaderboard 1440px');
     await pageA.screenshot({ path: path.join(SHOT_DIR, '05-leaderboard-desktop-1440.png'), fullPage: false });
     await pageA.click('button[role="tab"]:has-text("Overall (Gated)")');
     await pageA.waitForSelector('text=Overall Ranking Is Disabled', { timeout: 5000 });
 
-    // Versus
     await pageA.goto(`${BASE}/people`, { waitUntil: 'networkidle' });
     const selectBtns = pageA.locator('button[aria-label^="Select "]');
     await selectBtns.nth(0).click();
@@ -174,7 +177,6 @@ async function main() {
     await checkNoHorizontalOverflow(pageA, 'Versus 1440px');
     await pageA.screenshot({ path: path.join(SHOT_DIR, '06-versus-desktop-1440.png'), fullPage: false });
 
-    // Tier List (keyboard-accessible Place/Move modal + persistence)
     await pageA.goto(`${BASE}/tiers`, { waitUntil: 'networkidle' });
     await checkNoHorizontalOverflow(pageA, 'Tiers 1440px');
     const placeBtn = pageA.locator('button:has-text("Place")').first();
@@ -185,21 +187,28 @@ async function main() {
     }
     await pageA.screenshot({ path: path.join(SHOT_DIR, '07-tiers-desktop-1440.png'), fullPage: false });
 
-    // Random Pack Draw
     await pageA.goto(`${BASE}/random`, { waitUntil: 'networkidle' });
     await pageA.click('button:has-text("Draw a Card")');
     await pageA.waitForSelector('a:has-text("Open Profile")', { timeout: 8000 });
     await checkNoHorizontalOverflow(pageA, 'Random 1440px');
     await pageA.screenshot({ path: path.join(SHOT_DIR, '08-random-desktop-1440.png'), fullPage: false });
 
-    // Achievements, Admin, Settings
     for (const route of ['/achievements', '/admin', '/settings']) {
       await pageA.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
       await checkNoHorizontalOverflow(pageA, `${route} 1440px`);
     }
 
-    // --- Responsive Audit across 360px, 390px, 768px + Mobile Screenshots ---
     console.log('7. Running responsive layout checks at 360px, 390px, and 768px...');
+    const responsiveRoutes = [
+      '/',
+      '/dashboard',
+      '/people',
+      newProfileUrl.replace(BASE, ''),
+      '/leaderboard',
+      '/tiers',
+      '/random',
+      '/admin',
+    ];
     for (const width of [360, 390, 768]) {
       const mCtx = await browser.newContext({
         viewport: { width, height: 844 },
@@ -208,14 +217,14 @@ async function main() {
       const mPage = await mCtx.newPage();
       await loginUI(mPage, 'aria', 'FacetDemo123!');
 
-      for (const route of ['/', '/people', newProfileUrl.replace(BASE, ''), '/leaderboard', '/tiers', '/random']) {
+      for (const route of responsiveRoutes) {
         await mPage.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
         await mPage.waitForTimeout(250);
         await checkNoHorizontalOverflow(mPage, `${route} ${width}px`);
       }
 
       if (width === 390) {
-        await mPage.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+        await mPage.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
         await mPage.screenshot({ path: path.join(SHOT_DIR, '09-home-mobile-390.png'), fullPage: false });
         await mPage.goto(`${newProfileUrl}?rate=1`, { waitUntil: 'networkidle' });
         await mPage.waitForTimeout(300);
@@ -223,6 +232,39 @@ async function main() {
       }
       await mCtx.close();
     }
+
+    console.log('8. Verifying Crisp Daylight theme render and overflow on desktop (1440px) and mobile (390px)...');
+    await pageA.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    await pageA.click('button:has-text("Crisp Daylight")');
+    await pageA.waitForFunction(() => document.documentElement.dataset.theme === 'daylight', null, { timeout: 5000 });
+    await pageA.waitForTimeout(350);
+
+    const daylightRoutes = ['/dashboard', '/people', '/leaderboard', '/admin', '/settings'];
+    for (const route of daylightRoutes) {
+      await pageA.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
+      await pageA.waitForTimeout(200);
+      const theme = await checkVisibleRender(pageA, `Daylight ${route} 1440px`);
+      assert(theme === 'daylight', `Expected daylight theme on ${route}, got "${theme}"`);
+      await checkNoHorizontalOverflow(pageA, `Daylight ${route} 1440px`);
+    }
+
+    const daylightMobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const daylightMobilePage = await daylightMobileCtx.newPage();
+    await loginUI(daylightMobilePage, 'aria', 'FacetDemo123!');
+    for (const route of daylightRoutes) {
+      await daylightMobilePage.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
+      await daylightMobilePage.waitForTimeout(200);
+      const theme = await checkVisibleRender(daylightMobilePage, `Daylight ${route} 390px`);
+      assert(theme === 'daylight', `Expected daylight theme on mobile ${route}, got "${theme}"`);
+      await checkNoHorizontalOverflow(daylightMobilePage, `Daylight ${route} 390px`);
+    }
+    await daylightMobilePage.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+    await daylightMobilePage.screenshot({ path: path.join(SHOT_DIR, '11-dashboard-daylight-390.png'), fullPage: false });
+    await daylightMobileCtx.close();
+
+    await pageA.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    await pageA.click('button:has-text("Obsidian Charcoal")');
+    await pageA.waitForFunction(() => document.documentElement.dataset.theme === 'charcoal', null, { timeout: 5000 });
 
     assert(consoleErrors.length === 0, `Uncaught browser page errors: ${consoleErrors.join('; ')}`);
     await ctxA.close();
