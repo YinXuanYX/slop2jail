@@ -70,7 +70,7 @@ export function ProfileAnalytics({
           <h2 className="font-display text-base font-bold">Attribute Radar</h2>
           <SegmentedControl
             size="sm"
-            mode="tabs"
+            mode="radio"
             ariaLabel="Radar comparison series"
             value={compareView}
             onChange={setCompareView}

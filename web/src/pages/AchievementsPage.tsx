@@ -41,7 +41,11 @@ function remainingLabel(achievement: MemberAchievement): string {
 function AchievementsSkeleton({ reducedMotion }: { reducedMotion: boolean }) {
   const pulse = reducedMotion ? '' : 'animate-pulse';
   return (
-    <div aria-busy="true" aria-label="Loading achievements" className={`space-y-8 ${pulse}`}>
+    <div
+      aria-busy="true"
+      aria-label="Loading achievements"
+      className={`mx-auto w-full max-w-[1120px] space-y-8 ${pulse}`}
+    >
       <div className="flex flex-col gap-3 border-b border-[var(--app-edge)] pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2.5">
           <div className="h-3 w-36 rounded bg-[var(--facet-surface-elevated)]" />
@@ -179,9 +183,8 @@ export function AchievementsPage() {
 
   if (!loadedOnce && error) {
     return (
-      <div className="space-y-6">
+      <div className="mx-auto w-full max-w-[1120px] space-y-6">
         <PageHeader
-          eyebrow="FACET // PROGRESSION"
           title="Achievements & Badges"
           description="Positive milestones with transparent rules and sample-size minimums."
         />
@@ -210,7 +213,7 @@ export function AchievementsPage() {
       initial={reducedMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.16, ease: 'easeOut' }}
-      className="space-y-8"
+      className="mx-auto w-full max-w-[1120px] space-y-8"
     >
       {error && (
         <StatusBanner
@@ -231,7 +234,6 @@ export function AchievementsPage() {
       )}
 
       <PageHeader
-        eyebrow="FACET // PROGRESSION"
         title="Achievements & Badges"
         description="Positive milestones with transparent rules and sample-size minimums. Editing a rating never double-counts distinct profiles."
         actions={(

@@ -9,6 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 import { ATTRIBUTES } from '../../lib/attributes';
+import { useApp } from '../../context/AppContext';
 import type { AttributeKey, HistoryPoint } from '../../types/facet';
 
 interface ScoreHistoryChartProps {
@@ -24,6 +25,9 @@ const SERIES_COLORS: Record<AttributeKey, string> = {
 };
 
 export function ScoreHistoryChart({ history }: ScoreHistoryChartProps) {
+  const { effectiveMotion } = useApp();
+  const animate = effectiveMotion !== 'reduced';
+
   if (history.length < 2) {
     return (
       <section className="app-panel p-5">
@@ -96,6 +100,7 @@ export function ScoreHistoryChart({ history }: ScoreHistoryChartProps) {
                 dot={{ r: 3 }}
                 activeDot={{ r: 5 }}
                 connectNulls
+                isAnimationActive={animate}
               />
             ))}
           </LineChart>

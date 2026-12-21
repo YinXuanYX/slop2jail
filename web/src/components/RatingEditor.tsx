@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -42,6 +42,7 @@ export interface RatingEditorProps {
   onDeleted?: () => void;
   onSaveAndDrawNext?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  onBusyChange?: (busy: boolean) => void;
 }
 
 type FailedOp = 'save' | 'saveAndDraw' | 'delete' | null;
@@ -102,6 +103,7 @@ export function RatingEditor({
   onDeleted,
   onSaveAndDrawNext,
   onDirtyChange,
+  onBusyChange,
 }: RatingEditorProps) {
   const { settings, isOnline, toast } = useApp();
   const fieldPrefix = useId();
@@ -120,7 +122,15 @@ export function RatingEditor({
   const [dirty, setDirty] = useState(false);
   const [mobileRadarOpen, setMobileRadarOpen] = useState(false);
 
+  // Monotonic draft revision: bumped on every score, review, or attribution edit.
+  const draftRevRef = useRef(0);
+  // Always mirrors the profile currently mounted in this editor.
+  const mountedProfileIdRef = useRef(profileId);
+  const onBusyChangeRef = useRef(onBusyChange);
+  onBusyChangeRef.current = onBusyChange;
+
   if (trackedProfileId !== profileId) {
+    mountedProfileIdRef.current = profileId;
     setTrackedProfileId(profileId);
     setDraft(makeInitialDraft(initialRating));
     setVersion(initialRating?.version);
@@ -132,15 +142,32 @@ export function RatingEditor({
     setDeleteDialogOpen(false);
   }
 
+  const busy = saving || deleting;
+
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
-  const setAxisScore = (key: AttributeKey, val: number | null, rawOverride?: string) => {
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+
+  useEffect(() => {
+    return () => {
+      onBusyChangeRef.current?.(false);
+    };
+  }, []);
+
+  const touchDraft = () => {
+    draftRevRef.current += 1;
     setDirty(true);
     setJustSaved(false);
     setErrorMsg(null);
     setLastFailedOp(null);
+  };
+
+  const setAxisScore = (key: AttributeKey, val: number | null, rawOverride?: string) => {
+    touchDraft();
     setDraft((prev) => ({
       ...prev,
       scores: { ...prev.scores, [key]: val },
@@ -152,10 +179,6 @@ export function RatingEditor({
   };
 
   const handleNumericInput = (key: AttributeKey, text: string) => {
-    setDirty(true);
-    setJustSaved(false);
-    setErrorMsg(null);
-    setLastFailedOp(null);
     const trimmed = text.trim();
     if (trimmed === '') {
       setAxisScore(key, null, '');
@@ -168,6 +191,7 @@ export function RatingEditor({
         return;
       }
     }
+    touchDraft();
     setDraft((prev) => ({
       ...prev,
       rawInputs: { ...prev.rawInputs, [key]: text },
@@ -195,6 +219,11 @@ export function RatingEditor({
   const setCount = ATTRIBUTES.length - missingAxes.length;
   const canSubmit = !isSelfLinked && !saving && !deleting && missingAxes.length === 0 && invalidAxes.length === 0;
 
+  const attributionOptions = useMemo(
+    () => ATTRIBUTION_OPTIONS.map((option) => ({ ...option, disabled: busy })),
+    [busy],
+  );
+
   const submitSave = async (drawNext: boolean) => {
     if (isSelfLinked) return;
     if (invalidAxes.length > 0) {
@@ -213,9 +242,11 @@ export function RatingEditor({
     setSaving(true);
     setErrorMsg(null);
     setLastFailedOp(null);
+    const submittedProfileId = profileId;
+    const submittedRev = draftRevRef.current;
     try {
       const res = await apiFetch<{ rating: MyRating; stats: ProfileStats }>(
-        `/api/profiles/${profileId}/rating`,
+        `/api/profiles/${submittedProfileId}/rating`,
         {
           method: 'PUT',
           body: JSON.stringify({
@@ -231,6 +262,11 @@ export function RatingEditor({
           }),
         },
       );
+
+      // Abandon a completion that no longer belongs to this draft (profile swapped
+      // or draft edited mid-flight) so we never clobber newer user input.
+      if (mountedProfileIdRef.current !== submittedProfileId) return;
+      if (draftRevRef.current !== submittedRev) return;
 
       if (blindMode) {
         onToggleBlindMode(false);
@@ -263,8 +299,14 @@ export function RatingEditor({
     setDeleting(true);
     setErrorMsg(null);
     setLastFailedOp(null);
+    const submittedProfileId = profileId;
+    const submittedRev = draftRevRef.current;
     try {
-      await apiFetch(`/api/profiles/${profileId}/rating`, { method: 'DELETE' });
+      await apiFetch(`/api/profiles/${submittedProfileId}/rating`, { method: 'DELETE' });
+
+      if (mountedProfileIdRef.current !== submittedProfileId) return;
+      if (draftRevRef.current !== submittedRev) return;
+
       setDeleteDialogOpen(false);
       setDraft(makeInitialDraft(null));
       setVersion(undefined);
@@ -329,7 +371,8 @@ export function RatingEditor({
           type="button"
           onClick={() => onToggleBlindMode(!blindMode)}
           aria-pressed={blindMode}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-[10px] border px-3.5 text-xs font-semibold transition-colors ${
+          disabled={busy}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-[10px] border px-3.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
             blindMode
               ? 'border-[var(--app-secondary-fg)] bg-[var(--app-status-info-bg)] text-[var(--app-secondary-fg)]'
               : 'app-btn-secondary'
@@ -408,8 +451,9 @@ export function RatingEditor({
                       <button
                         type="button"
                         onClick={() => setAxisScore(attr.key, 0)}
+                        disabled={busy}
                         title={`Set ${attr.label} deliberately to 0`}
-                        className="app-btn-secondary font-mono-score h-9 min-w-9 px-2 text-xs"
+                        className="app-btn-secondary font-mono-score h-9 min-w-9 px-2 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         0
                       </button>
@@ -417,9 +461,10 @@ export function RatingEditor({
                       <button
                         type="button"
                         onClick={() => setAxisScore(attr.key, null, '')}
+                        disabled={busy}
                         aria-label={`Clear ${attr.label}`}
                         title={`Clear ${attr.label} back to unset`}
-                        className="app-btn-ghost grid size-9 place-items-center"
+                        className="app-btn-ghost grid size-9 place-items-center disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <X aria-hidden="true" className="size-3.5" />
                       </button>
@@ -434,8 +479,9 @@ export function RatingEditor({
                       aria-describedby={isInvalid ? `${descId} ${errId}` : descId}
                       placeholder="—"
                       value={raw}
+                      disabled={busy}
                       onChange={(e) => handleNumericInput(attr.key, e.target.value)}
-                      className={`app-input font-mono-score h-9 w-16 px-2.5 text-right text-sm font-bold ${
+                      className={`app-input font-mono-score h-9 w-16 px-2.5 text-right text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50 ${
                         isInvalid ? 'border-[var(--app-status-danger-border)]' : ''
                       }`}
                     />
@@ -452,6 +498,7 @@ export function RatingEditor({
                     aria-label={`${attr.label} slider`}
                     aria-valuetext={isUnset ? 'Unset' : `${val} out of 100`}
                     value={val ?? 50}
+                    disabled={busy}
                     onChange={(e) => setAxisScore(attr.key, parseInt(e.target.value, 10))}
                     onPointerDown={(e) => {
                       if (isUnset) {
@@ -460,7 +507,7 @@ export function RatingEditor({
                         setAxisScore(attr.key, Math.round(ratio * 100));
                       }
                     }}
-                    className={`facet-slider flex-1 ${isUnset ? 'is-unset' : ''}`}
+                    className={`facet-slider flex-1 disabled:cursor-not-allowed disabled:opacity-50 ${isUnset ? 'is-unset' : ''}`}
                     style={
                       !isUnset
                         ? {
@@ -561,11 +608,12 @@ export function RatingEditor({
             maxLength={2000}
             placeholder="Add context for your scores (optional)..."
             value={draft.review}
+            disabled={busy}
             onChange={(e) => {
-              setDirty(true);
+              touchDraft();
               setDraft((prev) => ({ ...prev, review: e.target.value }));
             }}
-            className="app-input w-full resize-y p-3 text-sm placeholder:text-[var(--facet-text-muted)]/75"
+            className="app-input w-full resize-y p-3 text-sm placeholder:text-[var(--facet-text-muted)] disabled:cursor-not-allowed disabled:opacity-50"
           />
         </div>
 
@@ -577,10 +625,10 @@ export function RatingEditor({
               ariaLabel="Rating identity"
               value={draft.isAnonymous ? 'anonymous' : 'named'}
               onChange={(next) => {
-                setDirty(true);
+                touchDraft();
                 setDraft((prev) => ({ ...prev, isAnonymous: next === 'anonymous' }));
               }}
-              options={ATTRIBUTION_OPTIONS}
+              options={attributionOptions}
               className="w-full justify-stretch [&>button]:flex-1 [&>button]:justify-center"
             />
           </div>

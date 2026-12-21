@@ -25,6 +25,14 @@ interface VersusProfile {
   scores: ProfileStats;
 }
 
+/** Scores are only ever rendered for the scope that produced them. */
+interface VersusResult {
+  scope: VersusScope;
+  profiles: VersusProfile[];
+  missingIds: string[];
+  error: string | null;
+}
+
 const MAX_PARTICIPANTS = 4;
 
 const SCOPE_OPTIONS = [
@@ -93,11 +101,8 @@ export function VersusPage() {
   const [ids, setIds] = useState<string[]>(() => parseIdsParam(initialUrlIds));
   const [scope, setScope] = useState<VersusScope>('group');
 
-  const [profiles, setProfiles] = useState<VersusProfile[]>([]);
-  const [missingIds, setMissingIds] = useState<string[]>([]);
+  const [result, setResult] = useState<VersusResult | null>(null);
   const [versusLoading, setVersusLoading] = useState(false);
-  const [versusLoaded, setVersusLoaded] = useState(false);
-  const [versusError, setVersusError] = useState<string | null>(null);
 
   const [pickerQuery, setPickerQuery] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -113,6 +118,17 @@ export function VersusPage() {
 
   const reducedMotion = effectiveMotion === 'reduced';
   const scoreDigits = scope === 'personal' ? 0 : 1;
+
+  const resultForScope = result && result.scope === scope ? result : null;
+  const profiles = useMemo(
+    () => (result && result.scope === scope ? result.profiles : []),
+    [result, scope],
+  );
+  const missingIds = resultForScope?.missingIds ?? [];
+  const versusError = resultForScope?.error ?? null;
+  const versusLoaded = result !== null;
+  const isSwitchingScope = ids.length > 0 && resultForScope === null;
+  const isRefreshingVersus = versusLoading && profiles.length > 0;
 
   useEffect(() => {
     const currentParam = searchParams.get('ids') || '';
@@ -136,11 +152,8 @@ export function VersusPage() {
     versusAbortRef.current?.abort();
     if (ids.length === 0) {
       versusAbortRef.current = null;
-      setProfiles([]);
-      setMissingIds([]);
-      setVersusError(null);
+      setResult(null);
       setVersusLoading(false);
-      setVersusLoaded(true);
       return;
     }
 
@@ -160,14 +173,17 @@ export function VersusPage() {
       const foundSet = new Set(found.map((item) => item.id));
       const unavailable = ids.filter((id) => !foundSet.has(id));
 
-      setProfiles(found);
-      setMissingIds(unavailable);
-      setVersusError(null);
-      setVersusLoaded(true);
+      setResult({ scope, profiles: found, missingIds: unavailable, error: null });
     } catch (err: unknown) {
       if (controller.signal.aborted) return;
-      setVersusError(err instanceof Error ? err.message : 'Could not load comparison.');
-      setVersusLoaded(true);
+      const message = err instanceof Error ? err.message : 'Could not load comparison.';
+      // Keep rows only when they already belong to this scope; never relabel the other scope's scores.
+      setResult((prev) => ({
+        scope,
+        profiles: prev && prev.scope === scope ? prev.profiles : [],
+        missingIds: prev && prev.scope === scope ? prev.missingIds : [],
+        error: message,
+      }));
     } finally {
       if (!controller.signal.aborted) {
         setVersusLoading(false);
@@ -265,10 +281,9 @@ export function VersusPage() {
   const removeMissingIds = () => {
     const missingSet = new Set(missingIds);
     setIds((prev) => prev.filter((item) => !missingSet.has(item)));
-    setMissingIds([]);
   };
 
-  const handlePickerBlur = (event: FocusEvent<HTMLDivElement>) => {
+  const handlePickerBlur = (event: FocusEvent<HTMLElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) {
       setPickerOpen(false);
     }
@@ -298,9 +313,6 @@ export function VersusPage() {
     return buildShortPairLabels(profiles[0].displayName, profiles[1].displayName);
   }, [profiles]);
 
-  const initialVersusLoad = versusLoading && !versusLoaded && ids.length > 0;
-  const isRefreshingVersus = versusLoading && versusLoaded && profiles.length > 0;
-
   return (
     <div className="mx-auto w-full max-w-[1120px] space-y-6">
       <PageHeader
@@ -327,70 +339,19 @@ export function VersusPage() {
         }
       />
 
-      <section aria-label="Participant selection" className="app-panel space-y-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-display text-sm font-semibold text-[var(--facet-text)]">
-              Participants
-            </span>
-            <span className="font-mono-score text-[var(--facet-text-muted)]">
-              {profiles.length} / {MAX_PARTICIPANTS}
-            </span>
-          </div>
+      <section
+        aria-label="Participant selection"
+        onFocus={() => setPickerOpen(true)}
+        onBlur={handlePickerBlur}
+        className="app-panel space-y-3 p-4"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-display text-sm font-semibold text-[var(--facet-text)]">
+            Participants ({profiles.length} / {MAX_PARTICIPANTS})
+          </span>
 
-          {ids.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setIds([]);
-                setMissingIds([]);
-                setPickerQuery('');
-              }}
-              className="app-btn-ghost h-8 px-2.5 text-xs"
-            >
-              Clear all
-            </button>
-          )}
-        </div>
-
-        {profiles.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            {profiles.map((profile, idx) => {
-              const color = SERIES_COLORS[idx % SERIES_COLORS.length];
-              return (
-                <div
-                  key={profile.id}
-                  className="inline-flex max-w-full items-center gap-2 rounded-[10px] border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] py-0.5 pr-0.5 pl-2.5"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: color }}
-                  />
-                  <span className="max-w-[180px] truncate text-xs font-semibold text-[var(--facet-text)] sm:text-sm">
-                    {profile.displayName}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeProfile(profile.id)}
-                    aria-label={`Remove ${profile.displayName}`}
-                    className="app-btn-ghost grid h-9 w-9 shrink-0 place-items-center rounded-lg"
-                  >
-                    <X aria-hidden="true" className="h-4 w-4" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {ids.length < MAX_PARTICIPANTS && (
-          <div
-            onFocus={() => setPickerOpen(true)}
-            onBlur={handlePickerBlur}
-            className="space-y-2"
-          >
-            <div className="relative">
+          {ids.length < MAX_PARTICIPANTS && (
+            <div className="relative order-last w-full sm:order-none sm:min-w-[200px] sm:flex-1">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--facet-text-muted)]"
@@ -410,11 +371,7 @@ export function VersusPage() {
                     setPickerOpen(false);
                   }
                 }}
-                placeholder={
-                  profiles.length === 0
-                    ? 'Search profiles to compare...'
-                    : 'Add another profile (up to 4)...'
-                }
+                placeholder="Add profile..."
                 className="app-input h-10 w-full pr-9 pl-10 text-sm placeholder:text-[var(--facet-text-muted)]"
               />
               {pickerQuery.length > 0 && (
@@ -428,79 +385,154 @@ export function VersusPage() {
                 </button>
               )}
             </div>
+          )}
 
-            {showSuggestions && (
-              <div className="space-y-2">
-                {searchError ? (
-                  <StatusBanner
-                    tone="danger"
-                    compact
-                    title="Profile search failed"
-                    action={
-                      <button
-                        type="button"
-                        disabled={searchLoading}
-                        onClick={() => void loadSearch()}
-                        className="app-btn-secondary h-8 shrink-0 px-3 text-xs"
-                      >
-                        {searchLoading ? 'Retrying…' : 'Retry'}
-                      </button>
-                    }
-                  >
-                    {searchError}
-                  </StatusBanner>
-                ) : searchLoading && !searchLoaded ? (
-                  <div className="app-panel-subtle px-3 py-2.5 text-xs text-[var(--facet-text-muted)]">
-                    Loading profiles…
+          {ids.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setIds([]);
+                setPickerQuery('');
+              }}
+              className="app-btn-ghost h-8 px-2.5 text-xs"
+            >
+              Clear all
+            </button>
+          )}
+        </div>
+
+        {isSwitchingScope ? (
+          <ul
+            aria-busy="true"
+            aria-label="Loading participants"
+            className={`grid gap-2.5 ${participantGridClass(Math.max(2, ids.length))}`}
+          >
+            {Array.from({ length: Math.max(2, ids.length) }, (_, idx) => (
+              <li
+                key={idx}
+                className={`app-panel h-16 ${reducedMotion ? '' : 'animate-pulse'}`}
+              />
+            ))}
+          </ul>
+        ) : profiles.length > 0 ? (
+          <ul
+            aria-label="Selected participants"
+            className={`grid gap-2.5 ${participantGridClass(profiles.length)}`}
+          >
+            {profiles.map((profile, idx) => {
+              const color = SERIES_COLORS[idx % SERIES_COLORS.length];
+              return (
+                <li
+                  key={profile.id}
+                  className="app-panel flex items-center gap-2.5 border-l-2 p-2.5 sm:p-3"
+                  style={{ borderLeftColor: color }}
+                >
+                  <Avatar
+                    decorative
+                    seed={profile.avatarSeed}
+                    name={profile.displayName}
+                    avatarUrl={profile.avatarUrl}
+                    hasAvatar={profile.hasAvatar}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to={`/profiles/${profile.id}`}
+                      className="font-display block truncate text-sm font-semibold text-[var(--facet-text)] transition-colors hover:text-[var(--app-accent-fg)] focus-visible:outline-[var(--app-accent-fg)]"
+                    >
+                      {profile.displayName}
+                    </Link>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-[var(--facet-text-muted)]">
+                      <span className="truncate">{profile.categoryName || 'Uncategorized'}</span>
+                      {scope === 'group' && (
+                        <span className="font-mono-score">n={profile.scores.ratingCount}</span>
+                      )}
+                    </div>
                   </div>
-                ) : availableResults.length > 0 ? (
-                  <ul
-                    aria-label="Suggested profiles"
-                    className="divide-y divide-[var(--app-edge)] overflow-hidden rounded-xl border border-[var(--app-edge)] bg-[var(--facet-bg)]"
+                  <button
+                    type="button"
+                    onClick={() => removeProfile(profile.id)}
+                    aria-label={`Remove ${profile.displayName}`}
+                    className="app-btn-ghost grid min-h-9 min-w-9 shrink-0 place-items-center rounded-lg"
                   >
-                    {availableResults.slice(0, 6).map((candidate) => (
-                      <li key={candidate.id}>
-                        <button
-                          type="button"
-                          onClick={() => addProfile(candidate.id)}
-                          className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-[var(--facet-surface-elevated)] focus-visible:outline-[var(--app-accent-fg)]"
-                        >
-                          <Avatar
-                            decorative
-                            seed={candidate.avatarSeed}
-                            name={candidate.displayName}
-                            avatarUrl={candidate.avatarUrl}
-                            hasAvatar={candidate.hasAvatar}
-                            size="xs"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-medium text-[var(--facet-text)]">
-                              {candidate.displayName}
-                            </div>
-                            <div className="truncate text-[11px] text-[var(--facet-text-muted)]">
-                              {candidate.categoryName || 'Uncategorized'}
-                              {candidate.stats && ` · n=${candidate.stats.ratingCount}`}
-                            </div>
-                          </div>
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--app-accent-fg)]">
-                            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                            <span>Add</span>
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : searchLoaded && !searchLoading ? (
-                  <div className="app-panel-subtle px-3.5 py-2.5 text-xs text-[var(--facet-text-muted)]">
-                    {pickerQuery.trim() !== ''
-                      ? rawSearchResults.length > 0
-                        ? `All profiles matching "${pickerQuery.trim()}" are already selected.`
-                        : `No profiles match "${pickerQuery.trim()}".`
-                      : 'No additional profiles available to add.'}
-                  </div>
-                ) : null}
+                    <X aria-hidden="true" className="h-4 w-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+
+        {showSuggestions && (
+          <div className="space-y-2">
+            {searchError ? (
+              <StatusBanner
+                tone="danger"
+                compact
+                title="Profile search failed"
+                action={
+                  <button
+                    type="button"
+                    disabled={searchLoading}
+                    onClick={() => void loadSearch()}
+                    className="app-btn-secondary h-8 shrink-0 px-3 text-xs"
+                  >
+                    {searchLoading ? 'Retrying…' : 'Retry'}
+                  </button>
+                }
+              >
+                {searchError}
+              </StatusBanner>
+            ) : searchLoading && !searchLoaded ? (
+              <div className="app-panel-subtle px-3 py-2.5 text-xs text-[var(--facet-text-muted)]">
+                Loading profiles…
               </div>
-            )}
+            ) : availableResults.length > 0 ? (
+              <ul
+                aria-label="Suggested profiles"
+                className="divide-y divide-[var(--app-edge)] overflow-hidden rounded-xl border border-[var(--app-edge)] bg-[var(--facet-bg)]"
+              >
+                {availableResults.slice(0, 6).map((candidate) => (
+                  <li key={candidate.id}>
+                    <button
+                      type="button"
+                      onClick={() => addProfile(candidate.id)}
+                      className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-[var(--facet-surface-elevated)] focus-visible:outline-[var(--app-accent-fg)]"
+                    >
+                      <Avatar
+                        decorative
+                        seed={candidate.avatarSeed}
+                        name={candidate.displayName}
+                        avatarUrl={candidate.avatarUrl}
+                        hasAvatar={candidate.hasAvatar}
+                        size="xs"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium text-[var(--facet-text)]">
+                          {candidate.displayName}
+                        </div>
+                        <div className="truncate text-[11px] text-[var(--facet-text-muted)]">
+                          {candidate.categoryName || 'Uncategorized'}
+                          {candidate.stats && ` · n=${candidate.stats.ratingCount}`}
+                        </div>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--app-accent-fg)]">
+                        <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span>Add</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : searchLoaded && !searchLoading ? (
+              <div className="app-panel-subtle px-3.5 py-2.5 text-xs text-[var(--facet-text-muted)]">
+                {pickerQuery.trim() !== ''
+                  ? rawSearchResults.length > 0
+                    ? `All profiles matching "${pickerQuery.trim()}" are already selected.`
+                    : `No profiles match "${pickerQuery.trim()}".`
+                  : 'No additional profiles available to add.'}
+              </div>
+            ) : null}
           </div>
         )}
 
@@ -545,17 +577,12 @@ export function VersusPage() {
         </StatusBanner>
       )}
 
-      {initialVersusLoad ? (
+      {isSwitchingScope ? (
         <div
           aria-busy="true"
           aria-label="Loading comparison"
           className={`space-y-6 ${reducedMotion ? '' : 'animate-pulse'}`}
         >
-          <div className={`grid gap-4 ${participantGridClass(Math.max(2, ids.length))}`}>
-            {Array.from({ length: Math.max(2, ids.length) }, (_, idx) => (
-              <div key={idx} className="app-panel h-20" />
-            ))}
-          </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="app-panel h-96 lg:col-span-7" />
             <div className="app-panel h-96 lg:col-span-5" />
@@ -583,55 +610,10 @@ export function VersusPage() {
       ) : (
         <div
           aria-busy={isRefreshingVersus || undefined}
-          className={`space-y-6 transition-opacity duration-150 ${
+          className={`transition-opacity duration-150 ${
             isRefreshingVersus ? 'opacity-65' : 'opacity-100'
           }`}
         >
-          <section
-            aria-label="Selected participants"
-            className={`grid gap-4 ${participantGridClass(profiles.length)}`}
-          >
-            {profiles.map((profile, idx) => {
-              const color = SERIES_COLORS[idx % SERIES_COLORS.length];
-              return (
-                <div
-                  key={profile.id}
-                  className="app-panel flex items-center gap-3.5 border-t-2 p-4"
-                  style={{ borderTopColor: color }}
-                >
-                  <Avatar
-                    decorative
-                    seed={profile.avatarSeed}
-                    name={profile.displayName}
-                    avatarUrl={profile.avatarUrl}
-                    hasAvatar={profile.hasAvatar}
-                    size="sm"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      to={`/profiles/${profile.id}`}
-                      className="font-display block truncate text-sm font-semibold text-[var(--facet-text)] transition-colors hover:text-[var(--app-accent-fg)] focus-visible:outline-[var(--app-accent-fg)] sm:text-[15px]"
-                    >
-                      {profile.displayName}
-                    </Link>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-[var(--facet-text-muted)]">
-                      {profile.categoryName && <span className="truncate">{profile.categoryName}</span>}
-                      <span className="font-mono-score">
-                        {scope === 'personal'
-                          ? profile.scores.ratingCount > 0
-                            ? 'Rated by you'
-                            : 'Unrated by you'
-                          : profile.scores.ratingCount === 0
-                            ? 'No ratings'
-                            : `n=${profile.scores.ratingCount}`}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </section>
-
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
             <section
               aria-labelledby="versus-attr-heading"

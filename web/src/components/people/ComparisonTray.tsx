@@ -52,16 +52,16 @@ export function ComparisonTray({
               {selected.map((person) => (
                 <span
                   key={person.id}
-                  className="inline-flex max-w-[170px] items-center gap-1 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] py-0.5 pr-1 pl-2.5 text-xs font-medium text-[var(--facet-text)]"
+                  className="inline-flex max-w-[200px] min-h-9 items-center gap-1 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] py-0.5 pr-0.5 pl-3 text-xs font-medium text-[var(--facet-text)]"
                 >
                   <span className="truncate">{person.displayName}</span>
                   <button
                     type="button"
                     onClick={() => onRemove(person.id)}
                     aria-label={`Remove ${person.displayName} from comparison`}
-                    className="app-btn-ghost grid h-6 w-6 shrink-0 place-items-center rounded-md"
+                    className="app-btn-ghost grid size-9 min-h-9 min-w-9 shrink-0 place-items-center rounded-md"
                   >
-                    <X aria-hidden="true" className="h-3 w-3" />
+                    <X aria-hidden="true" className="h-3.5 w-3.5" />
                   </button>
                 </span>
               ))}

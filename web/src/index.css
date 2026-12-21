@@ -79,8 +79,14 @@
   }
 
   *:focus-visible {
-    outline: 2px solid var(--facet-accent);
+    outline: 2px solid var(--app-accent-fg);
     outline-offset: 2px;
+  }
+
+  /* The 3D desk keeps its raw accent ring; studio chrome uses the calibrated token. */
+  .desk:focus-visible,
+  .desk *:focus-visible {
+    outline-color: var(--facet-accent);
   }
 }
 
@@ -130,9 +136,9 @@ input[type="range"].facet-slider::-webkit-slider-thumb {
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  background: var(--facet-accent);
+  background: var(--app-accent-fg);
   border: 3px solid var(--facet-bg);
-  box-shadow: 0 0 0 1px var(--facet-accent), 0 4px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1px var(--app-accent-fg), 0 4px 12px rgba(0, 0, 0, 0.45);
   transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -150,9 +156,9 @@ input[type="range"].facet-slider::-moz-range-thumb {
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  background: var(--facet-accent);
+  background: var(--app-accent-fg);
   border: 3px solid var(--facet-bg);
-  box-shadow: 0 0 0 1px var(--facet-accent);
+  box-shadow: 0 0 0 1px var(--app-accent-fg);
   transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 

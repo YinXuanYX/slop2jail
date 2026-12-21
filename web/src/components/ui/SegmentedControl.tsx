@@ -7,11 +7,12 @@ interface SegmentedControlProps<T extends string> {
   ariaLabel: string;
   mode?: 'tabs' | 'radio';
   size?: 'sm' | 'md';
+  idPrefix?: string;
   className?: string;
 }
 
 export function SegmentedControl<T extends string>({
-  options, value, onChange, ariaLabel, mode = 'tabs', size = 'md', className = '',
+  options, value, onChange, ariaLabel, mode = 'tabs', size = 'md', idPrefix, className = '',
 }: SegmentedControlProps<T>) {
   const buttons = useRef(new Map<T, HTMLButtonElement>());
   const enabled = options.filter(option => !option.disabled);
@@ -26,6 +27,15 @@ export function SegmentedControl<T extends string>({
         next = enabled[(index + enabled.length - 1) % enabled.length];
         break;
       case 'ArrowRight':
+        next = enabled[(index + 1) % enabled.length];
+        break;
+      case 'ArrowUp':
+        // Radiogroups also accept the vertical arrows; tablists stay horizontal.
+        if (tabs) return;
+        next = enabled[(index + enabled.length - 1) % enabled.length];
+        break;
+      case 'ArrowDown':
+        if (tabs) return;
         next = enabled[(index + 1) % enabled.length];
         break;
       case 'Home':
@@ -57,6 +67,8 @@ export function SegmentedControl<T extends string>({
             }}
             type="button"
             role={tabs ? 'tab' : 'radio'}
+            id={tabs && idPrefix ? `${idPrefix}-tab-${option.value}` : undefined}
+            aria-controls={tabs && idPrefix ? `${idPrefix}-panel-${option.value}` : undefined}
             aria-selected={tabs ? selected : undefined}
             aria-checked={tabs ? undefined : selected}
             data-active={selected}
@@ -64,7 +76,7 @@ export function SegmentedControl<T extends string>({
             disabled={option.disabled}
             onClick={() => { if (!selected) onChange(option.value); }}
             onKeyDown={event => handleKeyDown(event, option.value)}
-            className={`app-segment flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-transparent font-medium hover:border-[var(--app-edge)] disabled:cursor-not-allowed disabled:opacity-50 ${size === 'sm' ? 'min-h-8 px-2.5 text-xs' : 'min-h-10 px-3 text-sm'}`}
+            className={`app-segment flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-transparent font-medium hover:border-[var(--app-edge)] disabled:cursor-not-allowed disabled:opacity-50 ${size === 'sm' ? 'min-h-9 px-2.5 text-xs' : 'min-h-10 px-3 text-sm'}`}
           >
             <span>{option.label}</span>
             {option.count != null && <span className="font-mono-score text-[0.85em]">{option.count}</span>}

@@ -78,6 +78,12 @@ export function ReviewsSection({
                 {review.body}
               </p>
 
+              {review.moderatedRemoved && review.moderatedReason && (
+                <p className="text-xs leading-snug text-[var(--facet-text-muted)] [overflow-wrap:anywhere]">
+                  Reason: {review.moderatedReason}
+                </p>
+              )}
+
               {!review.moderatedRemoved && (
                 <div className="flex items-center justify-end gap-3 text-xs">
                   <button

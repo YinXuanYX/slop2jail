@@ -29,6 +29,12 @@ function assert(cond, msg) {
   if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
 }
 
+const pageErrors = [];
+
+function watchPageErrors(page, label) {
+  page.on('pageerror', (e) => pageErrors.push(`[${label}] ${String(e)}`));
+}
+
 async function waitForHealth() {
   for (let i = 0; i < 40; i++) {
     try {
@@ -85,8 +91,7 @@ async function main() {
 
     const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const pageA = await ctxA.newPage();
-    const consoleErrors = [];
-    pageA.on('pageerror', (e) => consoleErrors.push(String(e)));
+    watchPageErrors(pageA, 'desktop A');
 
     console.log('3. Logging in two simultaneous member sessions (Aria & Marcus)...');
     await loginUI(pageA, 'aria', 'FacetDemo123!');
@@ -100,6 +105,7 @@ async function main() {
 
     const ctxB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const pageB = await ctxB.newPage();
+    watchPageErrors(pageB, 'desktop B');
     await loginUI(pageB, 'marcus', 'FacetDemo123!');
 
     console.log('4. Testing Quick Add, similar match, unset rating editor, Blind Mode, and Anonymous save...');
@@ -152,7 +158,9 @@ async function main() {
     await pageA.fill('#score-num-looks', '42');
     await ctxA.setOffline(true);
     await pageA.click('button:has-text("Update Rating")');
-    await pageA.waitForSelector('[role="alert"]', { timeout: 5000 });
+    // The global offline banner is also a [role="alert"], so wait for the editor's own
+    // failed-save alert (the only alert carrying a Retry action).
+    await pageA.waitForSelector('[role="alert"]:has(button:has-text("Retry"))', { timeout: 5000 });
     assert((await pageA.inputValue('#score-num-looks')) === '42', 'Draft lost after offline error!');
     await ctxA.setOffline(false);
 
@@ -169,8 +177,13 @@ async function main() {
 
     await pageA.goto(`${BASE}/people`, { waitUntil: 'networkidle' });
     const selectBtns = pageA.locator('button[aria-label^="Select "]');
-    await selectBtns.nth(0).click();
-    await selectBtns.nth(1).click();
+    assert((await selectBtns.count()) >= 2, 'Expected at least two selectable profiles on People');
+    // Selecting flips the button to a "Deselect ..." label, so first() always resolves to
+    // the next still-unselected profile.
+    await selectBtns.first().click();
+    await selectBtns.first().click();
+    const selectedCount = await pageA.locator('button[aria-label^="Deselect "]').count();
+    assert(selectedCount === 2, `Expected exactly 2 selected profiles, got ${selectedCount}`);
     await pageA.click('button:has-text("Compare in Versus")');
     await pageA.waitForURL(/\/versus\?ids=/, { timeout: 8000 });
     await pageA.waitForSelector('text=Attribute-by-Attribute Comparison', { timeout: 8000 });
@@ -179,12 +192,31 @@ async function main() {
 
     await pageA.goto(`${BASE}/tiers`, { waitUntil: 'networkidle' });
     await checkNoHorizontalOverflow(pageA, 'Tiers 1440px');
-    const placeBtn = pageA.locator('button:has-text("Place")').first();
-    if (await placeBtn.count()) {
-      await placeBtn.click();
-      await pageA.click('button:has-text("Tier S")');
-      await pageA.waitForTimeout(400);
-    }
+    const placeBtn = pageA.locator('aside[aria-label="Unplaced profiles"] button:has-text("Place")').first();
+    assert((await placeBtn.count()) > 0, 'Expected at least one unplaced profile to place in a tier');
+    const placedName = (await placeBtn.locator('xpath=..').locator('p').first().textContent())?.trim();
+    assert(placedName, 'Could not read the unplaced profile name');
+
+    await placeBtn.click();
+    const moveDialog = pageA.locator('[role="dialog"]');
+    await moveDialog.waitFor({ state: 'visible', timeout: 5000 });
+
+    const tiersSaved = pageA.waitForResponse(
+      (res) => res.url().includes('/api/tiers') && res.request().method() === 'PUT' && res.status() === 200,
+      { timeout: 8000 },
+    );
+    await moveDialog.locator('button:has-text("Tier S")').click();
+    await tiersSaved;
+
+    await pageA.goto(`${BASE}/tiers`, { waitUntil: 'networkidle' });
+    await pageA.waitForSelector('section[aria-label="Tier board"]', { timeout: 8000 });
+    const tierSLabels = await pageA
+      .locator('button[aria-label$=", currently in Tier S"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+    assert(
+      tierSLabels.includes(`Move ${placedName}, currently in Tier S`),
+      `Expected ${placedName} to persist in Tier S after reload, found: ${JSON.stringify(tierSLabels)}`,
+    );
     await pageA.screenshot({ path: path.join(SHOT_DIR, '07-tiers-desktop-1440.png'), fullPage: false });
 
     await pageA.goto(`${BASE}/random`, { waitUntil: 'networkidle' });
@@ -215,6 +247,7 @@ async function main() {
         reducedMotion: width === 360 ? 'reduce' : 'no-preference',
       });
       const mPage = await mCtx.newPage();
+      watchPageErrors(mPage, `mobile ${width}px`);
       await loginUI(mPage, 'aria', 'FacetDemo123!');
 
       for (const route of responsiveRoutes) {
@@ -235,9 +268,13 @@ async function main() {
 
     console.log('8. Verifying Crisp Daylight theme render and overflow on desktop (1440px) and mobile (390px)...');
     await pageA.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+    const prefsSaved = pageA.waitForResponse(
+      (res) => res.url().includes('/api/me/preferences') && res.request().method() === 'PUT' && res.status() === 200,
+      { timeout: 8000 },
+    );
     await pageA.click('button:has-text("Crisp Daylight")');
+    await prefsSaved;
     await pageA.waitForFunction(() => document.documentElement.dataset.theme === 'daylight', null, { timeout: 5000 });
-    await pageA.waitForTimeout(350);
 
     const daylightRoutes = ['/dashboard', '/people', '/leaderboard', '/admin', '/settings'];
     for (const route of daylightRoutes) {
@@ -250,6 +287,7 @@ async function main() {
 
     const daylightMobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const daylightMobilePage = await daylightMobileCtx.newPage();
+    watchPageErrors(daylightMobilePage, 'daylight mobile 390px');
     await loginUI(daylightMobilePage, 'aria', 'FacetDemo123!');
     for (const route of daylightRoutes) {
       await daylightMobilePage.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
@@ -266,7 +304,7 @@ async function main() {
     await pageA.click('button:has-text("Obsidian Charcoal")');
     await pageA.waitForFunction(() => document.documentElement.dataset.theme === 'charcoal', null, { timeout: 5000 });
 
-    assert(consoleErrors.length === 0, `Uncaught browser page errors: ${consoleErrors.join('; ')}`);
+    assert(pageErrors.length === 0, `Uncaught browser page errors: ${pageErrors.join('; ')}`);
     await ctxA.close();
     await ctxB.close();
     console.log('ALL E2E BROWSER CHECKS PASSED! Screenshots saved to:', SHOT_DIR);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   ExternalLink,
@@ -18,7 +18,12 @@ import { Dialog } from '../components/ui/Dialog';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { StatusBanner } from '../components/ui/StatusBanner';
-import type { MyRating, ProfileStats, ProfileSummary } from '../types/facet';
+import type {
+  MyRating,
+  ProfileDetailResponse,
+  ProfileStats,
+  ProfileSummary,
+} from '../types/facet';
 
 type DrawFilter = 'unrated' | 'all' | 'recent' | 'category';
 
@@ -42,7 +47,8 @@ type PendingGuardAction =
   | { kind: 'draw' }
   | { kind: 'resetSession' }
   | { kind: 'setFilter'; filter: DrawFilter }
-  | { kind: 'setCategory'; categoryId: string };
+  | { kind: 'setCategory'; categoryId: string }
+  | { kind: 'openProfile'; profileId: string };
 
 const FILTER_OPTIONS = [
   { value: 'unrated', label: 'Unrated by me' },
@@ -54,6 +60,7 @@ const FILTER_OPTIONS = [
 export function RandomPage() {
   const { categories, preferences, effectiveMotion } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const [filter, setFilter] = useState<DrawFilter>('unrated');
   const [categoryId, setCategoryId] = useState('');
@@ -64,10 +71,12 @@ export function RandomPage() {
   const [remaining, setRemaining] = useState<number | null>(null);
   const [blindMode, setBlindMode] = useState(preferences.defaultBlindMode);
   const [draftDirty, setDraftDirty] = useState(false);
+  const [editorBusy, setEditorBusy] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingGuardAction | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const revealTimerRef = useRef<number | null>(null);
+  const refreshAbortRef = useRef<AbortController | null>(null);
   const seenIdsRef = useRef<string[]>([]);
   const filterRef = useRef<DrawFilter>(filter);
   const categoryIdRef = useRef(categoryId);
@@ -75,6 +84,11 @@ export function RandomPage() {
   const defaultBlindRef = useRef(preferences.defaultBlindMode);
   const motionRef = useRef(effectiveMotion);
   const autostartPendingRef = useRef(false);
+  // Monotonic generation: bumped on every draw start, reset, or filter/category change.
+  const drawGenRef = useRef(0);
+  // Mirrors `stage` synchronously so callbacks can verify which card is on screen.
+  const stageRef = useRef<DrawStage>(stage);
+  stageRef.current = stage;
   const hasAutostartParam = searchParams.get('autostart') === '1';
 
   useEffect(() => {
@@ -100,6 +114,8 @@ export function RandomPage() {
   const cancelActiveDraw = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
+    refreshAbortRef.current?.abort();
+    refreshAbortRef.current = null;
     if (revealTimerRef.current !== null) {
       window.clearTimeout(revealTimerRef.current);
       revealTimerRef.current = null;
@@ -121,10 +137,12 @@ export function RandomPage() {
       onCommitted?: () => void;
     }) => {
       cancelActiveDraw();
+      drawGenRef.current += 1;
       const controller = new AbortController();
       abortRef.current = controller;
 
       setDraftDirty(false);
+      setEditorBusy(false);
       setStage({ kind: 'fetching' });
 
       try {
@@ -233,17 +251,24 @@ export function RandomPage() {
           });
           return;
 
+        case 'openProfile':
+          navigate(`/profiles/${action.profileId}`);
+          return;
+
         case 'resetSession':
           cancelActiveDraw();
+          drawGenRef.current += 1;
           seenIdsRef.current = [];
           setSeenIds([]);
           setRemaining(null);
           setDraftDirty(false);
+          setEditorBusy(false);
           setStage({ kind: 'idle' });
           return;
 
         case 'setFilter':
           cancelActiveDraw();
+          drawGenRef.current += 1;
           filterRef.current = action.filter;
           setFilter(action.filter);
           if (action.filter !== 'category') {
@@ -254,11 +279,13 @@ export function RandomPage() {
           setSeenIds([]);
           setRemaining(null);
           setDraftDirty(false);
+          setEditorBusy(false);
           setStage({ kind: 'idle' });
           return;
 
         case 'setCategory': {
           cancelActiveDraw();
+          drawGenRef.current += 1;
           const nextFilter: DrawFilter = action.categoryId ? 'category' : 'all';
           filterRef.current = nextFilter;
           categoryIdRef.current = action.categoryId;
@@ -268,12 +295,13 @@ export function RandomPage() {
           setSeenIds([]);
           setRemaining(null);
           setDraftDirty(false);
+          setEditorBusy(false);
           setStage({ kind: 'idle' });
           return;
         }
       }
     },
-    [cancelActiveDraw, drawWith],
+    [cancelActiveDraw, drawWith, navigate],
   );
 
   const runOrConfirm = useCallback(
@@ -319,6 +347,7 @@ export function RandomPage() {
 
   const resetFilters = () => {
     cancelActiveDraw();
+    drawGenRef.current += 1;
     filterRef.current = 'all';
     categoryIdRef.current = '';
     seenIdsRef.current = [];
@@ -327,33 +356,95 @@ export function RandomPage() {
     setSeenIds([]);
     setRemaining(null);
     setDraftDirty(false);
+    setEditorBusy(false);
     setStage({ kind: 'idle' });
   };
 
-  const handleRatingSaved = useCallback((res: { rating: MyRating; stats: ProfileStats }) => {
-    setStage((prev) => {
-      if (prev.kind !== 'ready') return prev;
-      return {
-        kind: 'ready',
-        profile: {
-          ...prev.profile,
-          myRating: res.rating,
-          stats: res.stats,
-        },
-      };
-    });
+  // True only while `expectedGen` still owns the card currently on screen.
+  const isActiveCard = useCallback((expectedGen: number, expectedProfileId: string) => {
+    if (drawGenRef.current !== expectedGen) return false;
+    const current = stageRef.current;
+    return current.kind === 'ready' && current.profile.id === expectedProfileId;
   }, []);
 
-  const handleSaveAndDrawNext = useCallback(() => {
-    void drawWith({
-      filter: filterRef.current,
-      categoryId: categoryIdRef.current,
-      excludeSeen: excludeSeenRef.current,
-      seen: seenIdsRef.current,
-    });
-  }, [drawWith]);
+  const handleRatingSaved = useCallback(
+    (
+      expectedGen: number,
+      expectedProfileId: string,
+      res: { rating: MyRating; stats: ProfileStats },
+    ) => {
+      if (!isActiveCard(expectedGen, expectedProfileId)) return;
+      setStage((prev) => {
+        if (prev.kind !== 'ready' || prev.profile.id !== expectedProfileId) return prev;
+        return {
+          kind: 'ready',
+          profile: {
+            ...prev.profile,
+            myRating: res.rating,
+            stats: res.stats,
+          },
+        };
+      });
+    },
+    [isActiveCard],
+  );
+
+  const handleRatingDeleted = useCallback(
+    (expectedGen: number, expectedProfileId: string) => {
+      if (!isActiveCard(expectedGen, expectedProfileId)) return;
+
+      refreshAbortRef.current?.abort();
+      const controller = new AbortController();
+      refreshAbortRef.current = controller;
+
+      void (async () => {
+        try {
+          const res = await apiFetch<ProfileDetailResponse>(
+            `/api/profiles/${encodeURIComponent(expectedProfileId)}`,
+            { signal: controller.signal },
+          );
+          if (controller.signal.aborted || !isActiveCard(expectedGen, expectedProfileId)) return;
+          setStage((prev) => {
+            if (prev.kind !== 'ready' || prev.profile.id !== expectedProfileId) return prev;
+            return {
+              kind: 'ready',
+              profile: {
+                ...prev.profile,
+                stats: res.stats ?? prev.profile.stats,
+                myRating: null,
+              },
+            };
+          });
+        } catch {
+          // Best-effort refresh: the editor already cleared its own draft.
+        } finally {
+          if (refreshAbortRef.current === controller) {
+            refreshAbortRef.current = null;
+          }
+        }
+      })();
+    },
+    [isActiveCard],
+  );
+
+  const handleSaveAndDrawNext = useCallback(
+    (expectedGen: number, expectedProfileId: string) => {
+      if (!isActiveCard(expectedGen, expectedProfileId)) return;
+      void drawWith({
+        filter: filterRef.current,
+        categoryId: categoryIdRef.current,
+        excludeSeen: excludeSeenRef.current,
+        seen: seenIdsRef.current,
+      });
+    },
+    [drawWith, isActiveCard],
+  );
 
   const reducedMotion = effectiveMotion === 'reduced';
+  // Snapshot of the draw generation / card this render belongs to. Callbacks handed to
+  // RatingEditor compare against it so a stale completion can never touch a newer card.
+  const boundGen = drawGenRef.current;
+  const boundProfileId = stage.kind === 'ready' ? stage.profile.id : '';
 
   const headerActions = (
     <div className="flex flex-wrap items-center gap-2">
@@ -366,8 +457,9 @@ export function RandomPage() {
       {seenIds.length > 0 && (
         <button
           type="button"
+          disabled={editorBusy}
           onClick={() => runOrConfirm({ kind: 'resetSession' })}
-          className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+          className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RotateCcw aria-hidden="true" className="size-3.5" />
           Reset session
@@ -377,9 +469,8 @@ export function RandomPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[980px] space-y-6">
+    <div className="mx-auto w-full max-w-[1120px] space-y-6">
       <PageHeader
-        eyebrow="FACET // RANDOM DRAW"
         title="Random Draw"
         description="Draw an eligible profile, score all five attributes, and chain straight into the next card."
         actions={headerActions}
@@ -392,14 +483,15 @@ export function RandomPage() {
           ariaLabel="Draw pool filter"
           value={filter}
           onChange={(next) => runOrConfirm({ kind: 'setFilter', filter: next })}
-          options={FILTER_OPTIONS}
+          options={FILTER_OPTIONS.map((option) => ({ ...option, disabled: editorBusy }))}
         />
 
         <select
           aria-label="Filter by category"
           value={filter === 'category' ? categoryId : ''}
+          disabled={editorBusy}
           onChange={(e) => runOrConfirm({ kind: 'setCategory', categoryId: e.target.value })}
-          className="app-input h-9 max-w-full min-w-0 px-3 text-xs"
+          className="app-input h-9 max-w-full min-w-0 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
         >
           <option value="">All categories</option>
           {categories.map((cat) => (
@@ -413,13 +505,14 @@ export function RandomPage() {
           <input
             type="checkbox"
             checked={excludeSeen}
+            disabled={editorBusy}
             onChange={(e) => {
               const next = e.target.checked;
               excludeSeenRef.current = next;
               setExcludeSeen(next);
               setRemaining(null);
             }}
-            className="size-4 accent-[var(--facet-accent)]"
+            className="size-4 accent-[var(--facet-accent)] disabled:cursor-not-allowed disabled:opacity-50"
           />
           <span>
             Exclude seen
@@ -643,6 +736,16 @@ export function RandomPage() {
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Link
                 to={`/profiles/${stage.profile.id}`}
+                onClick={(e) => {
+                  if (editorBusy) {
+                    e.preventDefault();
+                    return;
+                  }
+                  if (draftDirty) {
+                    e.preventDefault();
+                    setPendingAction({ kind: 'openProfile', profileId: stage.profile.id });
+                  }
+                }}
                 className="app-btn-secondary inline-flex min-h-10 items-center gap-1.5 px-3.5 text-xs whitespace-nowrap"
               >
                 <ExternalLink aria-hidden="true" className="size-3.5" />
@@ -650,8 +753,9 @@ export function RandomPage() {
               </Link>
               <button
                 type="button"
+                disabled={editorBusy}
                 onClick={() => runOrConfirm({ kind: 'draw' })}
-                className="app-btn-secondary inline-flex min-h-10 items-center gap-1.5 px-3.5 text-xs whitespace-nowrap"
+                className="app-btn-secondary inline-flex min-h-10 items-center gap-1.5 px-3.5 text-xs whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <SkipForward aria-hidden="true" className="size-3.5" />
                 Skip / Draw Another
@@ -665,10 +769,21 @@ export function RandomPage() {
             initialRating={stage.profile.myRating ?? null}
             groupStats={stage.profile.stats}
             blindMode={blindMode}
-            onToggleBlindMode={setBlindMode}
-            onDirtyChange={setDraftDirty}
-            onSaved={handleRatingSaved}
-            onSaveAndDrawNext={handleSaveAndDrawNext}
+            onToggleBlindMode={(next) => {
+              if (!isActiveCard(boundGen, boundProfileId)) return;
+              setBlindMode(next);
+            }}
+            onDirtyChange={(dirty) => {
+              if (!isActiveCard(boundGen, boundProfileId)) return;
+              setDraftDirty(dirty);
+            }}
+            onBusyChange={(busy) => {
+              if (!isActiveCard(boundGen, boundProfileId)) return;
+              setEditorBusy(busy);
+            }}
+            onSaved={(res) => handleRatingSaved(boundGen, boundProfileId, res)}
+            onDeleted={() => handleRatingDeleted(boundGen, boundProfileId)}
+            onSaveAndDrawNext={() => handleSaveAndDrawNext(boundGen, boundProfileId)}
           />
         </motion.div>
       )}

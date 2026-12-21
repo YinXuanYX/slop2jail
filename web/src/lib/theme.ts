@@ -199,26 +199,52 @@ function mixHex(fromHex: string, toHex: string, amount: number): string {
   ).join('').toUpperCase();
 }
 
-function pickContrastTarget(bgHex: string, minRatio: number): string {
-  const paletteInk = pickReadableInk(bgHex);
-  if (contrastRatio(paletteInk, bgHex) >= minRatio) return paletteInk;
-  return contrastRatio('#000000', bgHex) >= contrastRatio('#FFFFFF', bgHex) ? '#000000' : '#FFFFFF';
+export type ContrastSurface = string | readonly string[];
+
+function toSurfaces(surface: ContrastSurface): readonly string[] {
+  return typeof surface === 'string' ? [surface] : surface;
 }
 
-export function ensureReadableForeground(fgHex: string, bgHex: string, minRatio = 4.5): string {
-  if (contrastRatio(fgHex, bgHex) >= minRatio) return fgHex;
+/** Lowest contrast the candidate achieves against every surface it can land on. */
+export function worstContrast(fgHex: string, surface: ContrastSurface): number {
+  return toSurfaces(surface).reduce(
+    (worst, bgHex) => Math.min(worst, contrastRatio(fgHex, bgHex)),
+    Number.POSITIVE_INFINITY,
+  );
+}
 
-  const target = pickContrastTarget(bgHex, minRatio);
-  if (contrastRatio(target, bgHex) < minRatio) return target;
+function pickContrastTarget(surface: readonly string[], minRatio: number): string {
+  const paletteInk =
+    worstContrast('#101015', surface) >= worstContrast('#FAFAFC', surface) ? '#101015' : '#FAFAFC';
+  if (worstContrast(paletteInk, surface) >= minRatio) return paletteInk;
+  return worstContrast('#000000', surface) >= worstContrast('#FFFFFF', surface) ? '#000000' : '#FFFFFF';
+}
+
+/**
+ * Calibrates a foreground so it clears `minRatio` against every surface it may be
+ * painted on. Studio foreground tokens (accent/secondary text, focus rings) sit on
+ * the page canvas *and* on cards, so a single-surface calibration is not enough.
+ */
+export function ensureReadableForeground(
+  fgHex: string,
+  surface: ContrastSurface,
+  minRatio = 4.5,
+): string {
+  const surfaces = toSurfaces(surface);
+  if (worstContrast(fgHex, surfaces) >= minRatio) return fgHex;
+
+  const target = pickContrastTarget(surfaces, minRatio);
+  if (worstContrast(target, surfaces) < minRatio) return target;
 
   let low = 0;
   let high = 1;
   for (let step = 0; step < 16; step++) {
     const amount = (low + high) / 2;
-    if (contrastRatio(mixHex(fgHex, target, amount), bgHex) >= minRatio) high = amount;
+    if (worstContrast(mixHex(fgHex, target, amount), surfaces) >= minRatio) high = amount;
     else low = amount;
   }
-  return mixHex(fgHex, target, high);
+  const calibrated = mixHex(fgHex, target, high);
+  return worstContrast(calibrated, surfaces) >= minRatio ? calibrated : target;
 }
 
 export function applyTheme(theme: ThemeName, customAccent?: string) {
@@ -243,7 +269,8 @@ export function applyTheme(theme: ThemeName, customAccent?: string) {
   root.style.setProperty('--facet-secondary', palette.secondary);
 
   const { semantics } = palette;
-  const accentFg = ensureReadableForeground(accent, palette.surface);
+  const appSurfaces = [palette.bg, palette.surface, palette.surfaceElevated] as const;
+  const accentFg = ensureReadableForeground(accent, appSurfaces);
   const tintPercent = palette.isLight ? 12 : 14;
   const tintedSurface = mixHex(palette.surface, accent, tintPercent / 100);
   root.style.setProperty('--app-edge', semantics.edge);
@@ -251,7 +278,7 @@ export function applyTheme(theme: ThemeName, customAccent?: string) {
   root.style.setProperty('--app-overlay-bg', semantics.overlayBg);
   root.style.setProperty('--app-shadow-floating', semantics.shadowFloating);
   root.style.setProperty('--app-accent-fg', accentFg);
-  root.style.setProperty('--app-secondary-fg', ensureReadableForeground(palette.secondary, palette.surface));
+  root.style.setProperty('--app-secondary-fg', ensureReadableForeground(palette.secondary, appSurfaces));
   root.style.setProperty('--app-accent-tint', `color-mix(in srgb, ${accent} ${tintPercent}%, transparent)`);
   root.style.setProperty('--app-accent-tint-fg', ensureReadableForeground(accentFg, tintedSurface, 4.55));
   root.style.setProperty('--app-accent-ink', ensureReadableForeground(accentInk, accent));

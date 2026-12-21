@@ -134,25 +134,21 @@ export function RosterToolbar({
       {activeChips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Active filters">
           {activeChips.map((chip) => (
-            <span
+            <button
               key={chip.key}
-              className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-surface)] py-1 pr-1 pl-2.5 text-xs text-[var(--facet-text)]"
+              type="button"
+              onClick={chip.onRemove}
+              aria-label={`Remove ${chip.label} filter`}
+              className="app-btn-ghost inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-surface)] px-2.5 text-xs text-[var(--facet-text)]"
             >
               <span className="truncate">{chip.label}</span>
-              <button
-                type="button"
-                onClick={chip.onRemove}
-                aria-label={`Remove ${chip.label} filter`}
-                className="app-btn-ghost grid h-6 w-6 shrink-0 place-items-center rounded-md"
-              >
-                <X aria-hidden="true" className="h-3 w-3" />
-              </button>
-            </span>
+              <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            </button>
           ))}
           <button
             type="button"
             onClick={onResetAll}
-            className="app-btn-ghost h-8 px-2.5 text-xs font-medium"
+            className="app-btn-ghost min-h-9 px-2.5 text-xs font-medium"
           >
             Reset all
           </button>

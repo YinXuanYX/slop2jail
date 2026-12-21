@@ -83,6 +83,15 @@ function cloneTiers(source: TierMap): TierMap {
   };
 }
 
+function cloneUnplaced(source: TierCardItem[]): TierCardItem[] {
+  return source.map((item) => ({ ...item }));
+}
+
+// The server only ever returns a bounded slice of the unplaced pool.
+const POOL_PAGE_CAP = 40;
+// Below this many locally-known unplaced cards we may still be missing server-side cards.
+const POOL_REFILL_THRESHOLD = 8;
+
 function collectPlacedIds(map: TierMap): Set<string> {
   const ids = new Set<string>();
   for (const spec of TIER_SPECS) {
@@ -160,6 +169,7 @@ interface UnplacedPoolContentProps {
   query: string;
   onQueryChange: (next: string) => void;
   searching: boolean;
+  refilling?: boolean;
   error: string | null;
   onRetrySearch: () => void;
   onPlace: (item: TierCardItem) => void;
@@ -173,6 +183,7 @@ function UnplacedPoolContent({
   query,
   onQueryChange,
   searching,
+  refilling = false,
   error,
   onRetrySearch,
   onPlace,
@@ -193,7 +204,7 @@ function UnplacedPoolContent({
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Search unplaced..."
-          className="app-input h-10 w-full pr-9 pl-9 text-sm placeholder:text-[var(--facet-text-muted)]/75"
+          className="app-input h-10 w-full pr-9 pl-9 text-sm placeholder:text-[var(--facet-text-muted)]"
         />
         {query && (
           <button
@@ -228,12 +239,18 @@ function UnplacedPoolContent({
       {items.length === 0 && !searching ? (
         <div className="rounded-xl border border-dashed border-[var(--app-edge)] px-4 py-6 text-center">
           <p className="text-sm font-medium text-[var(--facet-text)]">
-            {query.trim() ? 'No matching unplaced profiles' : 'Everyone is placed'}
+            {query.trim()
+              ? 'No matching unplaced profiles'
+              : refilling
+                ? 'Checking for more unplaced profiles...'
+                : 'Everyone is placed'}
           </p>
           <p className="mt-1 text-xs text-[var(--facet-text-muted)]">
             {query.trim()
               ? 'Try another name or clear your search filter.'
-              : 'Remove a profile from any tier to return it here.'}
+              : refilling
+                ? 'The pool is refilling from the server.'
+                : 'Remove a profile from any tier to return it here.'}
           </p>
           {query.trim() && (
             <button
@@ -301,6 +318,7 @@ export function TierListPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [initialError, setInitialError] = useState<string | null>(null);
   const [poolSearching, setPoolSearching] = useState(false);
+  const [poolRefilling, setPoolRefilling] = useState(false);
   const [poolError, setPoolError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ kind: 'idle' });
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -316,9 +334,13 @@ export function TierListPage() {
   const latestTiersRef = useRef<TierMap>(emptyTiers());
   const latestUnplacedRef = useRef<TierCardItem[]>([]);
   const committedTiersRef = useRef<TierMap>(emptyTiers());
+  const committedUnplacedRef = useRef<TierCardItem[]>([]);
+  // True while the last server response was capped, so the pool may hold more cards.
+  const hitPoolCapRef = useRef(false);
+  const refillAbortRef = useRef<AbortController | null>(null);
   const poolQueryRef = useRef('');
   const searchAbortRef = useRef<AbortController | null>(null);
-  const pendingSaveRef = useRef<{ tiers: TierMap; gen: number } | null>(null);
+  const pendingSaveRef = useRef<{ tiers: TierMap; unplaced: TierCardItem[]; gen: number } | null>(null);
   const saveLoopRunningRef = useRef(false);
   const saveGenRef = useRef(0);
 
@@ -331,6 +353,7 @@ export function TierListPage() {
     return () => {
       mountedRef.current = false;
       searchAbortRef.current?.abort();
+      refillAbortRef.current?.abort();
     };
   }, []);
 
@@ -353,10 +376,13 @@ export function TierListPage() {
       const res = await apiFetch<TiersResponse>(url, { signal: controller.signal });
       if (controller.signal.aborted || !mountedRef.current) return;
 
+      hitPoolCapRef.current = (res.unplaced ?? []).length >= POOL_PAGE_CAP;
+
       if (mode === 'initial') {
         const nextTiers = normalizeTiers(res.tiers);
         const nextUnplaced = mergeServerUnplaced(res, nextTiers, trimmed);
         committedTiersRef.current = cloneTiers(nextTiers);
+        committedUnplacedRef.current = cloneUnplaced(nextUnplaced);
         latestTiersRef.current = cloneTiers(nextTiers);
         latestUnplacedRef.current = nextUnplaced;
         hasLoadedRef.current = true;
@@ -396,6 +422,39 @@ export function TierListPage() {
     return () => window.clearTimeout(timer);
   }, [fetchBoard, poolQuery]);
 
+  // Quiet background pool refill: pulls the next server slice without touching tier edits.
+  const refillPool = useCallback(async () => {
+    refillAbortRef.current?.abort();
+    const controller = new AbortController();
+    refillAbortRef.current = controller;
+    const genAtStart = saveGenRef.current;
+    const trimmed = poolQueryRef.current.trim();
+
+    if (mountedRef.current) setPoolRefilling(true);
+    try {
+      const url = `/api/tiers${trimmed ? `?q=${encodeURIComponent(trimmed)}` : ''}`;
+      const res = await apiFetch<TiersResponse>(url, { signal: controller.signal });
+      if (controller.signal.aborted || !mountedRef.current) return;
+
+      hitPoolCapRef.current = (res.unplaced ?? []).length >= POOL_PAGE_CAP;
+      // Newer edits landed while we were fetching — never clobber them.
+      if (saveGenRef.current !== genAtStart) return;
+
+      const merged = mergeServerUnplaced(res, latestTiersRef.current, trimmed);
+      latestUnplacedRef.current = merged;
+      setUnplaced(merged);
+    } catch {
+      // Quiet refill: keep the current pool and let the user retry via search if needed.
+    } finally {
+      if (!controller.signal.aborted && mountedRef.current) {
+        setPoolRefilling(false);
+      }
+      if (refillAbortRef.current === controller) {
+        refillAbortRef.current = null;
+      }
+    }
+  }, []);
+
   const flushSaveQueue = useCallback(async () => {
     if (saveLoopRunningRef.current) return;
     saveLoopRunningRef.current = true;
@@ -414,8 +473,18 @@ export function TierListPage() {
             body: JSON.stringify({ placements: serializePlacements(job.tiers) }),
           });
           committedTiersRef.current = cloneTiers(job.tiers);
+          committedUnplacedRef.current = cloneUnplaced(job.unplaced);
           if (!pendingSaveRef.current && mountedRef.current && job.gen === saveGenRef.current) {
             setSaveStatus({ kind: 'saved' });
+          }
+          // The pool was capped and we have drained it locally: pull the next slice
+          // instead of telling the user everyone is placed.
+          if (
+            !pendingSaveRef.current &&
+            hitPoolCapRef.current &&
+            latestUnplacedRef.current.length < POOL_REFILL_THRESHOLD
+          ) {
+            void refillPool();
           }
         } catch (err: unknown) {
           if (pendingSaveRef.current) {
@@ -437,12 +506,16 @@ export function TierListPage() {
         void flushSaveQueue();
       }
     }
-  }, []);
+  }, [refillPool]);
 
   const enqueueSave = useCallback(
     (nextTiers: TierMap) => {
       const gen = ++saveGenRef.current;
-      pendingSaveRef.current = { tiers: cloneTiers(nextTiers), gen };
+      pendingSaveRef.current = {
+        tiers: cloneTiers(nextTiers),
+        unplaced: cloneUnplaced(latestUnplacedRef.current),
+        gen,
+      };
       setSaveStatus({ kind: 'saving' });
       void flushSaveQueue();
     },
@@ -456,9 +529,16 @@ export function TierListPage() {
   const discardChanges = useCallback(() => {
     pendingSaveRef.current = null;
     saveGenRef.current += 1;
+    refillAbortRef.current?.abort();
+    refillAbortRef.current = null;
+    setPoolRefilling(false);
+    // Restore both halves synchronously so an offline discard can never drop or duplicate cards.
     const restored = cloneTiers(committedTiersRef.current);
+    const restoredUnplaced = cloneUnplaced(committedUnplacedRef.current);
     latestTiersRef.current = restored;
+    latestUnplacedRef.current = restoredUnplaced;
     setTiers(restored);
+    setUnplaced(restoredUnplaced);
     setSaveStatus({ kind: 'idle' });
     setActiveMoveTarget(null);
     void fetchBoard(poolQueryRef.current, 'pool');
@@ -634,9 +714,8 @@ export function TierListPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] space-y-6">
+    <div className="mx-auto w-full max-w-[1120px] space-y-6">
       <PageHeader
-        eyebrow="FACET // TIERS"
         title="Personal Tier List"
         description="Private to your account. Drag cards between tiers or tap any card to place, move, or reorder."
         actions={headerActions}
@@ -761,7 +840,7 @@ export function TierListPage() {
                           className={`px-1 text-xs ${
                             draggingId
                               ? 'font-medium text-[var(--app-accent-fg)]'
-                              : 'text-[var(--facet-text-muted)]/65'
+                              : 'text-[var(--facet-text-muted)]'
                           }`}
                         >
                           {draggingId ? 'Drop here' : 'Empty'}
@@ -860,7 +939,7 @@ export function TierListPage() {
               }
             }}
             onDrop={(e) => handleDropOnDest(e, 'unplaced')}
-            className="space-y-2.5 lg:sticky lg:top-6 lg:col-span-4"
+            className="hidden space-y-2.5 lg:sticky lg:top-6 lg:col-span-4 lg:block"
           >
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-display text-sm font-semibold tracking-[-0.01em] text-[var(--facet-text)]">
@@ -883,6 +962,7 @@ export function TierListPage() {
                 query={poolQuery}
                 onQueryChange={setPoolQuery}
                 searching={poolSearching}
+                refilling={poolRefilling}
                 error={poolError}
                 onRetrySearch={() => void fetchBoard(poolQuery, 'pool')}
                 onPlace={openMoveDialog}
@@ -910,6 +990,7 @@ export function TierListPage() {
             query={poolQuery}
             onQueryChange={setPoolQuery}
             searching={poolSearching}
+            refilling={poolRefilling}
             error={poolError}
             onRetrySearch={() => void fetchBoard(poolQuery, 'pool')}
             onPlace={openMoveDialog}

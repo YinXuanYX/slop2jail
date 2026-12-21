@@ -26,6 +26,7 @@ export function DashboardTelemetry({
   const progress = eligibleCount > 0 ? Math.min(1, Math.max(0, myRatedCount / eligibleCount)) : 0;
   const litSegments = Math.min(LED_SEGMENTS, Math.max(0, Math.round(progress * LED_SEGMENTS)));
   const progressPct = Math.round(progress * 100);
+  const remaining = Math.max(0, eligibleCount - myRatedCount);
 
   return (
     <section aria-label="Dashboard overview">
@@ -35,8 +36,18 @@ export function DashboardTelemetry({
             {displayName ? `Welcome back, ${displayName}` : 'Welcome back'}
           </h1>
           <p className="mt-1.5 text-sm text-[var(--facet-text-muted)]">
-            <span className="font-mono-score font-medium text-[var(--facet-text)]">{myRatedCount}</span> of{' '}
-            <span className="font-mono-score font-medium text-[var(--facet-text)]">{eligibleCount}</span> rated
+            {remaining > 0 ? (
+              <>
+                <span className="font-mono-score font-medium text-[var(--facet-text)]">{remaining}</span>{' '}
+                eligible left to rate
+              </>
+            ) : (
+              <>
+                All{' '}
+                <span className="font-mono-score font-medium text-[var(--facet-text)]">{eligibleCount}</span>{' '}
+                eligible profiles rated
+              </>
+            )}
             <span aria-hidden="true" className="mx-2 text-[var(--app-edge-strong)]">·</span>
             <span className="font-mono-score font-medium text-[var(--facet-text)]">{totalProfiles}</span> in roster
           </p>

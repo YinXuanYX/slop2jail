@@ -36,13 +36,30 @@ const STATUS_META: Record<AdminInvitation['status'], { label: string; tone: Stat
   revoked: { label: 'Revoked', tone: 'danger' },
 };
 
+/**
+ * The only copy of a freshly generated single-use link. It lives in AdminPage so switching
+ * admin tabs never unmounts it out of existence.
+ */
+export interface LatestInvite {
+  id: string;
+  url: string;
+  note: string;
+  role: 'member' | 'admin';
+  expiresAt: string;
+}
+
+interface InvitesPanelProps {
+  latestInvite: LatestInvite | null;
+  onLatestInviteChange: (invite: LatestInvite | null) => void;
+}
+
 function formatDateTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function InvitesPanel() {
+export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPanelProps) {
   const { effectiveMotion, toast } = useApp();
   const [invitations, setInvitations] = useState<AdminInvitation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +71,6 @@ export function InvitesPanel() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
-  const [latestInvite, setLatestInvite] = useState<{ url: string; role: string; expiresAt: string } | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   const [revokeTarget, setRevokeTarget] = useState<AdminInvitation | null>(null);
@@ -115,7 +131,13 @@ export function InvitesPanel() {
           expiresHours: parsedHours,
         }),
       });
-      setLatestInvite({ url: res.inviteUrl, role: res.role, expiresAt: res.expiresAt });
+      onLatestInviteChange({
+        id: res.id,
+        url: res.inviteUrl,
+        note: res.note,
+        role: res.role,
+        expiresAt: res.expiresAt,
+      });
       setCopyState('idle');
       setNote('');
       toast('Single-use invitation created.', 'success');
@@ -159,11 +181,13 @@ export function InvitesPanel() {
 
   const handleConfirmRevoke = async () => {
     if (!revokeTarget) return;
+    const revokedId = revokeTarget.id;
     setRevoking(true);
     setRevokeError(null);
     try {
-      await apiFetch(`/api/admin/invitations/${revokeTarget.id}`, { method: 'DELETE' });
+      await apiFetch(`/api/admin/invitations/${revokedId}`, { method: 'DELETE' });
       setRevokeTarget(null);
+      if (latestInvite?.id === revokedId) onLatestInviteChange(null);
       toast('Invitation revoked.', 'info');
       void loadInvitations();
     } catch (err) {
@@ -262,6 +286,7 @@ export function InvitesPanel() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-semibold text-[var(--facet-text)]">
                 New {latestInvite.role} invitation link
+                {latestInvite.note ? ` · ${latestInvite.note}` : ''}
               </div>
               <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
                 Expires {formatDateTime(latestInvite.expiresAt)}

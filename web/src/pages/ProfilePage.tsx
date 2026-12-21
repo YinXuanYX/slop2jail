@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -17,15 +17,18 @@ export function ProfilePage() {
   const { id = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { member, preferences, settings, categories, subscribeLive, toast } = useApp();
+  const { member, preferences, settings, categories, subscribeLive, toast, effectiveMotion } = useApp();
 
   const isAdmin = member?.role === 'admin';
   const rateParam = searchParams.get('rate') === '1';
+  const reducedMotion = effectiveMotion === 'reduced';
 
   const [trackedId, setTrackedId] = useState(id);
   const [showEditor, setShowEditor] = useState(rateParam);
   const [editorDirty, setEditorDirty] = useState(false);
   const [dialog, setDialog] = useState<ProfileDialogState>(null);
+  // The Actions menu unmounts when a dialog opens, so dialogs restore focus here.
+  const actionsTriggerRef = useRef<HTMLElement | null>(null);
 
   if (trackedId !== id) {
     setTrackedId(id);
@@ -54,11 +57,15 @@ export function ProfilePage() {
 
   if (loading && !data) {
     return (
-      <div className="space-y-5" aria-busy="true" aria-label="Loading profile">
-        <div className="app-panel h-44 animate-pulse" />
+      <div
+        className="mx-auto w-full max-w-[1120px] space-y-5"
+        aria-busy="true"
+        aria-label="Loading profile"
+      >
+        <div className={`app-panel h-44 ${reducedMotion ? '' : 'animate-pulse'}`} />
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="app-panel h-80 animate-pulse lg:col-span-5" />
-          <div className="app-panel h-80 animate-pulse lg:col-span-7" />
+          <div className={`app-panel h-80 lg:col-span-5 ${reducedMotion ? '' : 'animate-pulse'}`} />
+          <div className={`app-panel h-80 lg:col-span-7 ${reducedMotion ? '' : 'animate-pulse'}`} />
         </div>
       </div>
     );
@@ -66,7 +73,7 @@ export function ProfilePage() {
 
   if (!data) {
     return (
-      <div className="space-y-4">
+      <div className="mx-auto w-full max-w-[1120px] space-y-4">
         <StatusBanner
           tone="danger"
           title="Could not load profile"
@@ -96,7 +103,7 @@ export function ProfilePage() {
   const keepEditorMounted = showEditor || editorDirty;
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto w-full max-w-[1120px] space-y-5">
       {refreshError && (
         <StatusBanner
           tone="warning"
@@ -134,6 +141,7 @@ export function ProfilePage() {
         onOpenEdit={() => setDialog({ kind: 'edit' })}
         onOpenPhoto={() => setDialog({ kind: 'photo' })}
         onOpenLinkMember={() => setDialog({ kind: 'link' })}
+        actionsTriggerRef={actionsTriggerRef}
         onOpenReport={() =>
           setDialog({
             kind: 'report',
@@ -237,6 +245,7 @@ export function ProfilePage() {
         onClose={() => setDialog(null)}
         onRefresh={() => refreshProfile()}
         onToast={toast}
+        returnFocusRef={actionsTriggerRef}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type RefObject } from 'react';
 import { Trash2 } from 'lucide-react';
 import { apiFetch, ApiError } from '../../lib/api';
 import { GENDERS } from '../../lib/genders';
@@ -29,6 +29,7 @@ interface ProfileDialogsProps {
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onToast: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
 export function ProfileDialogs({
@@ -39,6 +40,7 @@ export function ProfileDialogs({
   onClose,
   onRefresh,
   onToast,
+  returnFocusRef,
 }: ProfileDialogsProps) {
   if (!dialog) return null;
 
@@ -51,6 +53,7 @@ export function ProfileDialogs({
           onClose={onClose}
           onRefresh={onRefresh}
           onToast={onToast}
+          returnFocusRef={returnFocusRef}
         />
       );
     case 'photo':
@@ -60,6 +63,7 @@ export function ProfileDialogs({
           onClose={onClose}
           onRefresh={onRefresh}
           onToast={onToast}
+          returnFocusRef={returnFocusRef}
         />
       );
     case 'link':
@@ -70,6 +74,7 @@ export function ProfileDialogs({
           onClose={onClose}
           onRefresh={onRefresh}
           onToast={onToast}
+          returnFocusRef={returnFocusRef}
         />
       );
     case 'report':
@@ -81,6 +86,7 @@ export function ProfileDialogs({
           label={dialog.label}
           onClose={onClose}
           onToast={onToast}
+          returnFocusRef={returnFocusRef}
         />
       );
     case 'deleteComment':
@@ -90,6 +96,7 @@ export function ProfileDialogs({
           onClose={onClose}
           onRefresh={onRefresh}
           onToast={onToast}
+          returnFocusRef={returnFocusRef}
         />
       );
     case 'moderate':
@@ -100,6 +107,7 @@ export function ProfileDialogs({
           onClose={onClose}
           onRefresh={onRefresh}
           onToast={onToast}
+          returnFocusRef={returnFocusRef}
         />
       );
   }
@@ -111,12 +119,14 @@ function EditProfileDialog({
   onClose,
   onRefresh,
   onToast,
+  returnFocusRef,
 }: {
   profile: ProfileDetailResponse['profile'];
   categories: Category[];
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onToast: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const idPrefix = useId();
   const [displayName, setDisplayName] = useState(profile.displayName);
@@ -172,6 +182,7 @@ function EditProfileDialog({
       title="Edit Profile"
       size="md"
       dismissible={!saving}
+      returnFocusRef={returnFocusRef}
       footer={(
         <div className="flex items-center justify-end gap-2">
           <button
@@ -298,11 +309,13 @@ function PhotoDialog({
   onClose,
   onRefresh,
   onToast,
+  returnFocusRef,
 }: {
   profile: ProfileDetailResponse['profile'];
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onToast: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const idPrefix = useId();
   const [file, setFile] = useState<File | null>(null);
@@ -361,6 +374,7 @@ function PhotoDialog({
       description="JPEG or PNG up to 5 MB. Images are re-encoded to strip EXIF and GPS metadata."
       size="md"
       dismissible={!submitting}
+      returnFocusRef={returnFocusRef}
       footer={(
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -439,12 +453,14 @@ function LinkMemberDialog({
   onClose,
   onRefresh,
   onToast,
+  returnFocusRef,
 }: {
   profile: ProfileDetailResponse['profile'];
   adminMembers: AdminMemberOption[];
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onToast: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const idPrefix = useId();
   const [selectedMemberId, setSelectedMemberId] = useState(profile.linkedMemberId || '');
@@ -490,6 +506,7 @@ function LinkMemberDialog({
       description="Linked members cannot rate their own profile. Linking removes any existing self-rating."
       size="sm"
       dismissible={!saving}
+      returnFocusRef={returnFocusRef}
       footer={(
         <div className="flex items-center justify-end gap-2">
           <button
@@ -548,6 +565,7 @@ function ReportDialog({
   label,
   onClose,
   onToast,
+  returnFocusRef,
 }: {
   profileId: string;
   targetType: 'profile' | 'review' | 'comment' | 'profile_removal';
@@ -555,6 +573,7 @@ function ReportDialog({
   label: string;
   onClose: () => void;
   onToast: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const idPrefix = useId();
   const [reason, setReason] = useState('');
@@ -605,6 +624,7 @@ function ReportDialog({
       }
       size="md"
       dismissible={!submitting}
+      returnFocusRef={returnFocusRef}
       footer={(
         <div className="flex items-center justify-end gap-2">
           <button
@@ -669,11 +689,13 @@ function DeleteCommentDialog({
   onClose,
   onRefresh,
   onToast,
+  returnFocusRef,
 }: {
   comment: CommentItem;
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onToast: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -701,6 +723,7 @@ function DeleteCommentDialog({
       description="This permanently removes your comment from the discussion thread."
       size="sm"
       dismissible={!deleting}
+      returnFocusRef={returnFocusRef}
       footer={(
         <div className="flex items-center justify-end gap-2">
           <button
@@ -742,12 +765,14 @@ function ModerateDialog({
   onClose,
   onRefresh,
   onToast,
+  returnFocusRef,
 }: {
   targetKind: 'reviews' | 'comments';
   targetId: string;
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onToast: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const idPrefix = useId();
   const [reason, setReason] = useState('Removed by admin');
@@ -786,9 +811,10 @@ function ModerateDialog({
       open
       onClose={onClose}
       title={targetKind === 'reviews' ? 'Moderate Review' : 'Moderate Comment'}
-      description="The original text will be replaced with this moderation notice."
+      description="The original text is replaced with a removal notice, and this reason is shown to every member under it."
       size="sm"
       dismissible={!submitting}
+      returnFocusRef={returnFocusRef}
       footer={(
         <div className="flex items-center justify-end gap-2">
           <button

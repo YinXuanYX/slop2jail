@@ -134,7 +134,7 @@ function resolveInitialState(params: URLSearchParams, saved: Partial<StoredPeopl
 }
 
 export function PeoplePage() {
-  const { categories, setQuickAddOpen, subscribeLive, toast } = useApp();
+  const { categories, effectiveMotion, setQuickAddOpen, subscribeLive, toast } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -495,11 +495,13 @@ export function PeoplePage() {
 
   const rangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(total, page * PAGE_SIZE);
+  const reducedMotion = effectiveMotion === 'reduced';
+  const skeletonPulse = reducedMotion ? '' : 'animate-pulse';
+  const pageScrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
 
   return (
-    <div className={`space-y-5 ${selectedPeople.length > 0 ? 'pb-28 sm:pb-24' : ''}`}>
+    <div className={`mx-auto w-full max-w-[1120px] space-y-5 ${selectedPeople.length > 0 ? 'pb-28 sm:pb-24' : ''}`}>
       <PageHeader
-        eyebrow="FACET // ROSTER"
         title="People"
         description={
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -630,14 +632,14 @@ export function PeoplePage() {
             {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className="app-panel h-[252px] animate-pulse bg-[var(--facet-surface)]"
+                className={`app-panel h-[252px] bg-[var(--facet-surface)] ${skeletonPulse}`}
               />
             ))}
           </div>
         ) : (
           <div className="app-panel divide-y divide-[var(--app-edge)] overflow-hidden">
             {Array.from({ length: 8 }).map((_, idx) => (
-              <div key={idx} className="h-16 animate-pulse bg-[var(--facet-surface)]" />
+              <div key={idx} className={`h-16 bg-[var(--facet-surface)] ${skeletonPulse}`} />
             ))}
           </div>
         )
@@ -735,7 +737,7 @@ export function PeoplePage() {
               disabled={page <= 1}
               onClick={() => {
                 setPage((p) => Math.max(1, p - 1));
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, behavior: pageScrollBehavior });
               }}
               className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs"
             >
@@ -750,7 +752,7 @@ export function PeoplePage() {
               disabled={page >= totalPages}
               onClick={() => {
                 setPage((p) => Math.min(totalPages, p + 1));
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, behavior: pageScrollBehavior });
               }}
               className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs"
             >

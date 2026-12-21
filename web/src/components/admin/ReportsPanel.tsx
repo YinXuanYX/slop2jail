@@ -167,6 +167,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-display text-sm font-bold">Moderation Reports</h2>
             <SegmentedControl
+              mode="radio"
               size="sm"
               ariaLabel="Filter reports by status"
               value={filter}

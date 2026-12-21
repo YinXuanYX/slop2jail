@@ -13,6 +13,7 @@ interface DialogProps {
   size?: 'sm' | 'md' | 'lg';
   dismissible?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   footer?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -49,20 +50,20 @@ function focusableElements(panel: HTMLElement) {
 
 export function Dialog({
   open, onClose, title, description, variant = 'modal', size = 'md', dismissible = true,
-  initialFocusRef, footer, children, className = '',
+  initialFocusRef, returnFocusRef, footer, children, className = '',
 }: DialogProps) {
   const { effectiveMotion } = useApp();
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const options = useRef({ onClose, dismissible, initialFocusRef });
+  const options = useRef({ onClose, dismissible, initialFocusRef, returnFocusRef });
   const sheet = variant === 'sheet';
   const reducedMotion = effectiveMotion === 'reduced';
   const hasFooter = footer != null && footer !== false;
 
   useLayoutEffect(() => {
-    options.current = { onClose, dismissible, initialFocusRef };
-  }, [onClose, dismissible, initialFocusRef]);
+    options.current = { onClose, dismissible, initialFocusRef, returnFocusRef };
+  }, [onClose, dismissible, initialFocusRef, returnFocusRef]);
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -112,7 +113,17 @@ export function Dialog({
       document.removeEventListener('keydown', onKeyDown);
       const wasTop = removeDialogEntry(entry);
       if (dialogStack.length === 0) body.style.overflow = previousOverflow;
-      if (wasTop && entry.restoreFocus?.isConnected) entry.restoreFocus.focus({ preventScroll: true });
+      if (wasTop) {
+        const previous = entry.restoreFocus;
+        const fallback = options.current.returnFocusRef?.current;
+        const target =
+          previous && previous.isConnected
+            ? previous
+            : fallback && fallback.isConnected
+              ? fallback
+              : null;
+        target?.focus({ preventScroll: true });
+      }
     };
   }, [open]);
 

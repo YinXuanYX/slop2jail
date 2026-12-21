@@ -47,6 +47,29 @@ interface MergePreviewResponse {
 type ConflictChoice = 'keep_target' | 'keep_source';
 type LinkChoice = '' | 'target' | 'source' | 'none';
 
+/**
+ * The preview endpoint counts self-ratings against the surviving member link it assumes
+ * (target's, or source's when target has none). That assumption only holds while the
+ * target link survives, so the count is only exact for those outcomes.
+ */
+type SelfRatingOutcome =
+  | { kind: 'exact'; count: number }
+  | { kind: 'unlinked' }
+  | { kind: 'sourceLink' }
+  | { kind: 'pending' };
+
+function resolveSelfRatingOutcome(
+  preview: MergePreviewResponse,
+  keepLinkFrom: LinkChoice,
+): SelfRatingOutcome {
+  if (!preview.linkedMemberConflict || keepLinkFrom === 'target') {
+    return { kind: 'exact', count: preview.selfRatingRemovedCount };
+  }
+  if (keepLinkFrom === 'none') return { kind: 'unlinked' };
+  if (keepLinkFrom === 'source') return { kind: 'sourceLink' };
+  return { kind: 'pending' };
+}
+
 interface ProfileSearchPickerProps {
   id: string;
   label: string;
@@ -330,6 +353,9 @@ export function MergePanel() {
 
   const clearPreviewState = useCallback(() => {
     previewControllerRef.current?.abort();
+    previewControllerRef.current = null;
+    // The aborted fetch skips its own finally block, so reset the spinner here.
+    setPreviewLoading(false);
     setPreview(null);
     setResolutions({});
     setKeepLinkFrom('');
@@ -445,6 +471,7 @@ export function MergePanel() {
   const unresolvedCount = totalConflicts - resolvedCount;
   const needsLinkChoice = Boolean(preview?.linkedMemberConflict && !keepLinkFrom);
   const canExecute = Boolean(preview && unresolvedCount === 0 && !needsLinkChoice);
+  const selfRatingOutcome = preview ? resolveSelfRatingOutcome(preview, keepLinkFrom) : null;
 
   const keepTargetCount = preview
     ? preview.conflicts.filter((c) => resolutions[c.conflictKey] === 'keep_target').length
@@ -580,16 +607,40 @@ export function MergePanel() {
             <div className="app-panel-subtle p-3.5">
               <div className="text-xs text-[var(--facet-text-muted)]">Self-ratings removed</div>
               <div className="font-mono-score mt-1 text-xl font-bold text-[var(--facet-text)]">
-                {preview.selfRatingRemovedCount}
+                {selfRatingOutcome?.kind === 'exact'
+                  ? selfRatingOutcome.count
+                  : selfRatingOutcome?.kind === 'unlinked'
+                    ? 0
+                    : '—'}
               </div>
             </div>
           </div>
 
-          {preview.selfRatingRemovedCount > 0 && (
+          {selfRatingOutcome?.kind === 'exact' && selfRatingOutcome.count > 0 && (
             <StatusBanner tone="warning" title="Self-rating rule enforcement">
-              {preview.selfRatingRemovedCount}{' '}
-              {preview.selfRatingRemovedCount === 1 ? 'self-rating' : 'self-ratings'} will be removed automatically
+              {selfRatingOutcome.count}{' '}
+              {selfRatingOutcome.count === 1 ? 'self-rating' : 'self-ratings'} will be removed automatically
               when member links are combined.
+            </StatusBanner>
+          )}
+
+          {selfRatingOutcome?.kind === 'unlinked' && (
+            <StatusBanner tone="info" compact>
+              0 self-ratings removed (both member links unlinked)
+            </StatusBanner>
+          )}
+
+          {selfRatingOutcome?.kind === 'sourceLink' && (
+            <StatusBanner tone="warning" title="Self-rating count is not exact">
+              Keeping the source member link may remove that member's existing rating on the target profile
+              (preview counts assume the target link).
+            </StatusBanner>
+          )}
+
+          {selfRatingOutcome?.kind === 'pending' && (
+            <StatusBanner tone="info" compact>
+              Preview counts assume the target member link survives. Choose a member-link resolution to see the exact
+              removal count.
             </StatusBanner>
           )}
 
@@ -849,13 +900,27 @@ export function MergePanel() {
                   </strong>
                 </div>
               )}
-              {preview.selfRatingRemovedCount > 0 && (
+              {selfRatingOutcome?.kind === 'exact' && (
                 <div>
                   <span className="text-[var(--facet-text-muted)]">Self-ratings removed:</span>{' '}
-                  <strong className="font-mono-score text-[var(--facet-text)]">{preview.selfRatingRemovedCount}</strong>
+                  <strong className="font-mono-score text-[var(--facet-text)]">{selfRatingOutcome.count}</strong>
+                </div>
+              )}
+              {selfRatingOutcome?.kind === 'unlinked' && (
+                <div>
+                  <span className="text-[var(--facet-text-muted)]">Self-ratings:</span>{' '}
+                  <strong className="text-[var(--facet-text)]">
+                    0 self-ratings removed (both member links unlinked)
+                  </strong>
                 </div>
               )}
             </div>
+            {selfRatingOutcome?.kind === 'sourceLink' && (
+              <StatusBanner tone="warning" compact>
+                Keeping the source member link may remove that member's existing rating on the target profile
+                (preview counts assume the target link).
+              </StatusBanner>
+            )}
             <p className="text-xs leading-relaxed text-[var(--facet-text-muted)]">
               Original score values are preserved without modification, and profile stats and leaderboard snapshots will
               recompute immediately.

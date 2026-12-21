@@ -196,13 +196,21 @@ export function DiscussionSection({
                     </div>
                   </div>
                 ) : (
-                  <p
-                    className={`text-sm leading-relaxed [overflow-wrap:anywhere] ${
-                      comment.moderatedRemoved ? 'italic text-[var(--facet-text-muted)]' : 'text-[var(--facet-text)]'
-                    }`}
-                  >
-                    {comment.body}
-                  </p>
+                  <>
+                    <p
+                      className={`text-sm leading-relaxed [overflow-wrap:anywhere] ${
+                        comment.moderatedRemoved ? 'italic text-[var(--facet-text-muted)]' : 'text-[var(--facet-text)]'
+                      }`}
+                    >
+                      {comment.body}
+                    </p>
+
+                    {comment.moderatedRemoved && comment.moderatedReason && (
+                      <p className="text-xs leading-snug text-[var(--facet-text-muted)] [overflow-wrap:anywhere]">
+                        Reason: {comment.moderatedReason}
+                      </p>
+                    )}
+                  </>
                 )}
 
                 {!comment.moderatedRemoved && !isEditing && (
@@ -263,7 +271,7 @@ export function DiscussionSection({
           value={commentBody}
           onChange={(e) => setCommentBody(e.target.value)}
           placeholder="Write a comment..."
-          className="app-input w-full resize-y p-3 text-sm placeholder:text-[var(--facet-text-muted)]/75"
+          className="app-input w-full resize-y p-3 text-sm placeholder:text-[var(--facet-text-muted)]"
         />
 
         {postError && (

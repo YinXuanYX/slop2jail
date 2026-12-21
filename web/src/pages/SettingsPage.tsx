@@ -8,6 +8,7 @@ import {
   ensureReadableForeground,
   pickReadableInk,
   THEMES,
+  worstContrast,
 } from '../lib/theme';
 import { useApp } from '../context/AppContext';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -58,6 +59,7 @@ export function SettingsPage() {
   const draftAccentRef = useRef(draftAccent);
   const accentDebounceRef = useRef<number | null>(null);
   const savedResetTimerRef = useRef<number | null>(null);
+  const prefSaveSeqRef = useRef(0);
 
   latestPrefsRef.current = preferences;
   draftAccentRef.current = draftAccent;
@@ -95,6 +97,7 @@ export function SettingsPage() {
 
   const persistPreferences = useCallback(
     async (next: Preferences) => {
+      const seq = ++prefSaveSeqRef.current;
       const rollbackAccent = latestPrefsRef.current.customAccent;
       if (savedResetTimerRef.current !== null) {
         window.clearTimeout(savedResetTimerRef.current);
@@ -103,11 +106,14 @@ export function SettingsPage() {
       setPrefSaveState({ kind: 'saving' });
       try {
         await updatePreferences(next);
+        // A newer save owns the indicator; never let an older response overwrite it.
+        if (seq !== prefSaveSeqRef.current) return;
         setPrefSaveState({ kind: 'saved' });
         savedResetTimerRef.current = window.setTimeout(() => {
           setPrefSaveState((current) => (current.kind === 'saved' ? { kind: 'idle' } : current));
         }, 2400);
       } catch (err) {
+        if (seq !== prefSaveSeqRef.current) return;
         const message = err instanceof ApiError ? err.message : 'Failed to save preferences.';
         setDraftAccent(rollbackAccent);
         setPrefSaveState({ kind: 'error', message });
@@ -225,13 +231,14 @@ export function SettingsPage() {
   };
 
   const activePalette = THEMES[preferences.theme] || THEMES.charcoal;
+  const appSurfaces = [activePalette.bg, activePalette.surface, activePalette.surfaceElevated] as const;
   const effectiveAccent = HEX_COLOR_RE.test(draftAccent)
     ? draftAccent.toUpperCase()
     : activePalette.defaultAccent;
   const buttonInk = ensureReadableForeground(pickReadableInk(effectiveAccent), effectiveAccent);
   const buttonContrast = contrastRatio(effectiveAccent, buttonInk);
-  const surfaceAccentFg = ensureReadableForeground(effectiveAccent, activePalette.surface);
-  const surfaceTextContrast = contrastRatio(surfaceAccentFg, activePalette.surface);
+  const surfaceAccentFg = ensureReadableForeground(effectiveAccent, appSurfaces);
+  const surfaceTextContrast = worstContrast(surfaceAccentFg, appSurfaces);
   const accentAdjustedForSurface = surfaceAccentFg.toUpperCase() !== effectiveAccent.toUpperCase();
   const hasUnsavedAccent =
     draftAccent.toLowerCase() !== preferences.customAccent.toLowerCase();
@@ -248,10 +255,9 @@ export function SettingsPage() {
       initial={reducedMotion ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.16, ease: 'easeOut' }}
-      className="max-w-4xl space-y-8"
+      className="mx-auto w-full max-w-[1120px] space-y-8"
     >
       <PageHeader
-        eyebrow="FACET // WORKSPACE"
         title="Settings & Appearance"
         description="Configure studio theme, custom accent contrast, motion preference, default Blind Mode, and account credentials."
         actions={(

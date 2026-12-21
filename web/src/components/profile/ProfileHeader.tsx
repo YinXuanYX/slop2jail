@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -28,6 +28,7 @@ interface ProfileHeaderProps {
   onOpenPhoto: () => void;
   onOpenReport: () => void;
   onOpenLinkMember: () => void;
+  actionsTriggerRef?: RefObject<HTMLElement | null>;
 }
 
 export function ProfileHeader({
@@ -43,10 +44,19 @@ export function ProfileHeader({
   onOpenPhoto,
   onOpenReport,
   onOpenLinkMember,
+  actionsTriggerRef,
 }: ProfileHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const setTriggerRef = (node: HTMLButtonElement | null) => {
+    menuTriggerRef.current = node;
+    if (actionsTriggerRef) {
+      actionsTriggerRef.current = node;
+    }
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -71,6 +81,41 @@ export function ProfileHeader({
     };
   }, [menuOpen]);
 
+  // Menu items unmount when a dialog opens, so dialogs restore focus to the trigger instead.
+  useEffect(() => {
+    if (!menuOpen) return;
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [menuOpen]);
+
+  const focusMenuItem = (event: ReactKeyboardEvent<HTMLElement>) => {
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+    );
+    if (items.length === 0) return;
+
+    const activeIndex = items.indexOf(document.activeElement as HTMLElement);
+    let nextIndex: number;
+    switch (event.key) {
+      case 'ArrowDown':
+        nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % items.length;
+        break;
+      case 'ArrowUp':
+        nextIndex = activeIndex <= 0 ? items.length - 1 : activeIndex - 1;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = items.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    items[nextIndex]?.focus();
+  };
+
   const ratingCount = stats?.ratingCount ?? 0;
   const earnedBadges = blindMode ? [] : badges.filter((b) => b.earned);
   const metaLabels = [
@@ -80,6 +125,9 @@ export function ProfileHeader({
 
   const runMenuAction = (action: () => void) => {
     setMenuOpen(false);
+    // Menu items unmount as soon as a dialog opens, so park focus on the persistent
+    // trigger first — that is what the dialog restores to when it closes.
+    menuTriggerRef.current?.focus({ preventScroll: true });
     action();
   };
 
@@ -105,9 +153,15 @@ export function ProfileHeader({
 
           <div ref={menuContainerRef} className="relative">
             <button
-              ref={menuTriggerRef}
+              ref={setTriggerRef}
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  setMenuOpen(true);
+                }
+              }}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
@@ -118,8 +172,10 @@ export function ProfileHeader({
 
             {menuOpen && (
               <div
+                ref={menuRef}
                 role="menu"
                 aria-label="Profile actions"
+                onKeyDown={focusMenuItem}
                 className="app-overlay absolute right-0 z-30 mt-1.5 w-52 rounded-xl p-1.5"
               >
                 {profile.canEdit && (
