@@ -33,15 +33,17 @@ func TestGachaPoolsPullsPityHistoryAndCollection(t *testing.T) {
 	makeRated("Sora Apex", 92, 90, 88, 86, 84)   // 88.0 -> 5*
 	makeRated("Elena Prime", 84, 86, 82, 80, 83) // 83.0 -> 5*
 	makeRated("Toby Chill", 70, 72, 74, 68, 66)  // 70.0 -> 4*
-	makeRated("Rohan Cozy", 62, 65, 68, 60, 55)  // 62.0 -> 4*
+	makeRated("Rohan Cozy", 62, 65, 68, 60, 55)  // 62.0 -> 3*
+	makeRated("Milo Mid", 50, 52, 54, 48, 46)    // 50.0 -> 2*
+	makeRated("Niko Low", 35, 38, 40, 32, 30)    // 35.0 -> 1*
 
 	resp, state := c1.doJSON(http.MethodGet, "/api/gacha/state", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("gacha state failed: %d %v", resp.StatusCode, state)
 	}
 	pools := state["pools"].(map[string]any)
-	if len(pools["fiveStars"].([]any)) != 2 || len(pools["fourStars"].([]any)) != 2 {
-		t.Fatalf("expected 2 five-star & 2 four-star profiles, got %v", pools)
+	if len(pools["fiveStars"].([]any)) != 2 || len(pools["fourStars"].([]any)) != 1 || len(pools["threeStars"].([]any)) != 1 || len(pools["twoStars"].([]any)) != 1 || len(pools["oneStars"].([]any)) != 1 {
+		t.Fatalf("expected 2/1/1/1/1 split across 5 rarities, got %v", pools)
 	}
 	if state["fallback5Star"] != false {
 		t.Fatalf("expected fallback5Star=false")

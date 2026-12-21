@@ -19,7 +19,7 @@ import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { Avatar } from '../components/Avatar';
 import { BoosterPack3D } from '../components/gacha/BoosterPack3D';
-import { HoloTradingCard, type HoloCardData } from '../components/gacha/HoloTradingCard';
+import { HoloTradingCard, type GachaRarity, type HoloCardData } from '../components/gacha/HoloTradingCard';
 import type { PackArtworkInfo } from '../components/gacha/packTextures';
 import {
   FoilPackStage,
@@ -54,15 +54,27 @@ interface BannerInfo {
 
 interface GachaStateResp {
   threshold5Star: number;
+  thresholds?: {
+    fiveStar: number;
+    fourStar: number;
+    threeStar: number;
+    twoStar: number;
+  };
   rotationWeekLabel: string;
   fallback5Star: boolean;
   fallback4Star: boolean;
+  fallback3Star?: boolean;
+  fallback2Star?: boolean;
+  fallback1Star?: boolean;
   totalRatedCount: number;
   ownedCount: number;
   banners: Record<'featured' | 'standard', BannerInfo>;
   pools: {
     fiveStars: GachaProfileData[];
     fourStars: GachaProfileData[];
+    threeStars?: GachaProfileData[];
+    twoStars?: GachaProfileData[];
+    oneStars?: GachaProfileData[];
     keepsakes: GachaKeepsakeData[];
   };
   rates: {
@@ -72,13 +84,16 @@ interface GachaStateResp {
     hardPity5At: number;
     base4Star: number;
     hardPity4At: number;
+    base3Star?: number;
+    base2Star?: number;
+    base1Star?: number;
   };
 }
 
 interface HistoryItem {
   id: string;
   banner: string;
-  rarity: 3 | 4 | 5;
+  rarity: GachaRarity;
   itemKind: 'profile' | 'keepsake';
   profileId: string;
   itemName: string;
@@ -100,7 +115,7 @@ interface HistoryResp {
 
 interface CollectionEntry {
   profile: GachaProfileData;
-  currentRarity: 4 | 5;
+  currentRarity: GachaRarity;
   owned: boolean;
   copies: number;
   constellation: number;
@@ -111,6 +126,14 @@ interface CollectionResp {
   ownedCount: number;
   totalCount: number;
 }
+
+const HISTORY_COLOR: Record<GachaRarity, string> = {
+  5: 'text-amber-300',
+  4: 'text-violet-300',
+  3: 'text-sky-300',
+  2: 'text-emerald-300',
+  1: 'text-slate-300',
+};
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -284,9 +307,71 @@ export function GachaPage() {
   const inSoftPity = pity.pity5 + 1 >= pity.softPity5At;
   const isGoldBanner = bannerKey === 'featured';
 
+  const poolTiers = [
+    {
+      rarity: 5 as const,
+      title: '★★★★★ 5-Star Crown Gold',
+      cutoff: `≥ ${state.thresholds?.fiveStar ?? 80} PTS`,
+      rate: `Base ${(state.rates.base5Star * 100).toFixed(1)}% · Soft ${state.rates.softPity5At} · Hard ${state.rates.hardPity5At}`,
+      items: state.pools.fiveStars,
+      fallback: state.fallback5Star,
+      fallbackMsg: 'Top 3 rated promoted until someone reaches 80+',
+      headingCls: 'text-amber-300',
+      cardCls: 'border-amber-300/25 bg-amber-400/5 hover:border-amber-300/60',
+      scoreCls: 'text-amber-300',
+    },
+    {
+      rarity: 4 as const,
+      title: '★★★★ 4-Star Prism Violet',
+      cutoff: `${state.thresholds?.fourStar ?? 70} – 79.9 PTS`,
+      rate: `Base ${(state.rates.base4Star * 100).toFixed(1)}% · Guar. every ${state.rates.hardPity4At}`,
+      items: state.pools.fourStars,
+      fallback: state.fallback4Star,
+      fallbackMsg: 'Auto-populated from top available profiles',
+      headingCls: 'text-violet-300',
+      cardCls: 'border-violet-300/20 bg-violet-400/5 hover:border-violet-300/55',
+      scoreCls: 'text-violet-300',
+    },
+    {
+      rarity: 3 as const,
+      title: '★★★ 3-Star Cobalt Rare',
+      cutoff: `${state.thresholds?.threeStar ?? 60} – 69.9 PTS`,
+      rate: `Base ${((state.rates.base3Star ?? 0.18) * 100).toFixed(1)}%`,
+      items: state.pools.threeStars ?? [],
+      fallback: Boolean(state.fallback3Star),
+      fallbackMsg: 'Empty tier — rolls draw 3★ FACET Keepsakes',
+      headingCls: 'text-sky-300',
+      cardCls: 'border-sky-300/20 bg-sky-400/5 hover:border-sky-300/55',
+      scoreCls: 'text-sky-300',
+    },
+    {
+      rarity: 2 as const,
+      title: '★★ 2-Star Emerald',
+      cutoff: `${state.thresholds?.twoStar ?? 45} – 59.9 PTS`,
+      rate: `Base ${((state.rates.base2Star ?? 0.343) * 100).toFixed(1)}%`,
+      items: state.pools.twoStars ?? [],
+      fallback: Boolean(state.fallback2Star),
+      fallbackMsg: 'Empty tier — rolls draw 2★ FACET Keepsakes',
+      headingCls: 'text-emerald-300',
+      cardCls: 'border-emerald-300/20 bg-emerald-400/5 hover:border-emerald-300/55',
+      scoreCls: 'text-emerald-300',
+    },
+    {
+      rarity: 1 as const,
+      title: '★ 1-Star Slate Common',
+      cutoff: `< ${state.thresholds?.twoStar ?? 45} PTS`,
+      rate: `Base ${((state.rates.base1Star ?? 0.42) * 100).toFixed(1)}%`,
+      items: state.pools.oneStars ?? [],
+      fallback: Boolean(state.fallback1Star),
+      fallbackMsg: 'Empty tier — rolls draw 1★ FACET Keepsakes',
+      headingCls: 'text-slate-300',
+      cardCls: 'border-slate-300/20 bg-slate-400/5 hover:border-slate-300/50',
+      scoreCls: 'text-slate-300',
+    },
+  ];
+
   return (
     <div className="space-y-6 pb-8">
-      {/* Compact Pocket-style Top Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
@@ -294,8 +379,11 @@ export function GachaPage() {
             FACET Gacha Packs
           </h1>
           <p className="text-xs sm:text-sm text-[var(--facet-text-muted)]">
-            Pokémon TCG Pocket–inspired 3D foil packs · miHoYo pity & 50/50 ·{' '}
-            <span className="text-amber-300 font-semibold">≥ {state.threshold5Star} PTS</span> enters the 5★ Gold pool.
+            5-Rarity Booster Packs (<span className="text-slate-300">1★</span> →{' '}
+            <span className="text-emerald-300">2★</span> →{' '}
+            <span className="text-sky-300">3★</span> →{' '}
+            <span className="text-violet-300">4★</span> →{' '}
+            <span className="text-amber-300 font-semibold">5★ 80+</span>) · miHoYo pity & 50/50 · Free unlimited pulls.
           </p>
         </div>
 
@@ -321,7 +409,6 @@ export function GachaPage() {
         </div>
       </div>
 
-      {/* Pokémon TCG Pocket Booster Pack Carousel Switcher */}
       <div className="flex flex-wrap items-center gap-2.5">
         {(['featured', 'standard'] as const).map((key) => {
           const b = state.banners[key];
@@ -361,7 +448,6 @@ export function GachaPage() {
         })}
       </div>
 
-      {/* HERO BOOSTER PACK SHOWCASE STAGE (Pokémon TCG Pocket Layout!) */}
       <section
         className={`relative overflow-hidden rounded-[28px] border p-5 sm:p-7 transition-colors duration-300 ${
           isGoldBanner
@@ -371,7 +457,6 @@ export function GachaPage() {
       >
         <div className="pointer-events-none absolute inset-0 facet-grid-bg opacity-25" />
 
-        {/* Ambient Pocket Studio Spotlight Glow */}
         <div
           className="pointer-events-none absolute -top-24 left-1/2 lg:left-[24%] -translate-x-1/2 h-80 w-80 rounded-full blur-3xl opacity-35"
           style={{
@@ -382,7 +467,6 @@ export function GachaPage() {
         />
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          {/* LEFT / CENTER: LIVE 3D METALLIC BOOSTER PACK CAROUSEL */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center relative">
             <div className="relative flex items-center justify-center w-full">
               <button
@@ -415,9 +499,7 @@ export function GachaPage() {
             </div>
           </div>
 
-          {/* RIGHT: FEATURED SPOTLIGHT + LIVE PITY CAPSULE + POCKET OPEN PACK DOCK */}
           <div className="lg:col-span-7 flex flex-col gap-4">
-            {/* Series & Fallback Badges */}
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`rounded-full border px-3 py-1 text-[10px] font-mono-score font-bold tracking-wider uppercase ${
@@ -435,14 +517,10 @@ export function GachaPage() {
               )}
             </div>
 
-            {/* Featured 5★ Highlight Row */}
             {featured5 && (
               <div className="rounded-2xl border border-white/12 bg-black/35 p-4 backdrop-blur-md space-y-3">
                 <div className="flex items-center justify-between gap-3">
-                  <Link
-                    to={`/profiles/${featured5.id}`}
-                    className="flex items-center gap-3.5 min-w-0 group"
-                  >
+                  <Link to={`/profiles/${featured5.id}`} className="flex items-center gap-3.5 min-w-0 group">
                     <Avatar
                       name={featured5.displayName}
                       seed={featured5.avatarSeed || featured5.displayName}
@@ -475,7 +553,6 @@ export function GachaPage() {
                   </div>
                 </div>
 
-                {/* Featured 4★ Rate-Up Strip */}
                 {currentBanner.featured4.length > 0 && (
                   <div className="pt-2 border-t border-white/10">
                     <div className="text-[10px] font-mono-score uppercase tracking-widest text-white/45 mb-2">
@@ -507,12 +584,9 @@ export function GachaPage() {
               </div>
             )}
 
-            {/* Compact Live Pity Capsule */}
             <div className="rounded-2xl border border-white/12 bg-black/40 p-4 backdrop-blur-md space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-display font-bold text-white/90">
-                  Live Pity Tracker
-                </span>
+                <span className="text-xs font-display font-bold text-white/90">Live Pity Tracker</span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-mono-score font-bold ${
                     bannerKey === 'featured'
@@ -532,7 +606,6 @@ export function GachaPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* 5-Star Pity Bar */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] font-mono-score">
                     <span className="text-white/65">
@@ -559,7 +632,6 @@ export function GachaPage() {
                   </div>
                 </div>
 
-                {/* 4-Star Pity Bar */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] font-mono-score">
                     <span className="text-white/65">4★ Pity (Guar. @ {pity.hardPity4At})</span>
@@ -581,7 +653,6 @@ export function GachaPage() {
               </div>
             </div>
 
-            {/* Pokémon TCG Pocket Open Pack Buttons */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <button
                 type="button"
@@ -610,11 +681,10 @@ export function GachaPage() {
         </div>
       </section>
 
-      {/* Lower Navigation Pills: Offering Rates | Card Binder | Wish History */}
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
-            ['pool', 'Drop Pool & Rates', Info],
+            ['pool', '5-Rarity Pools & Rates', Info],
             ['collection', `Card Binder (${state.ownedCount}/${state.totalRatedCount})`, BookOpen],
             ['history', 'Wish History', History],
           ] as const
@@ -638,88 +708,71 @@ export function GachaPage() {
         })}
       </div>
 
-      {/* TAB 1: DROP POOL & RATES */}
+      {/* TAB 1: ALL 5 RARITY POOLS & RATES */}
       {subTab === 'pool' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="facet-glass rounded-2xl p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-amber-300 flex items-center gap-1.5">
-                ★★★★★ 5-Star Gold Pool ({state.pools.fiveStars.length})
-              </h3>
-              <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
-                Base {(state.rates.base5Star * 100).toFixed(1)}% · Soft {state.rates.softPity5At} · Hard {state.rates.hardPity5At}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {state.pools.fiveStars.map((p) => (
-                <Link
-                  key={p.id}
-                  to={`/profiles/${p.id}`}
-                  className="flex items-center gap-3 rounded-xl border border-amber-300/25 bg-amber-400/5 p-2.5 hover:border-amber-300/60 transition"
-                >
-                  <Avatar
-                    name={p.displayName}
-                    seed={p.avatarSeed || p.displayName}
-                    avatarUrl={p.avatarUrl}
-                            hasAvatar={p.hasAvatar}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-bold text-[var(--facet-text)]">
-                      {p.displayName}
-                    </div>
-                    <div className="font-mono-score text-xs font-bold text-amber-300">
-                      {p.overallScore.toFixed(1)} PTS
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
+          {poolTiers.map((tier) => (
+            <div key={tier.rarity} className="facet-glass rounded-2xl p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className={`font-display text-sm font-bold ${tier.headingCls}`}>
+                    {tier.title} ({tier.items.length})
+                  </h3>
+                  <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
+                    {tier.cutoff}
+                  </span>
+                </div>
+                <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
+                  {tier.rate}
+                </span>
+              </div>
 
-          <div className="facet-glass rounded-2xl p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-violet-300 flex items-center gap-1.5">
-                ★★★★ 4-Star Holo Pool ({state.pools.fourStars.length})
-              </h3>
-              <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
-                Base {(state.rates.base4Star * 100).toFixed(1)}% · Hard {state.rates.hardPity4At}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[320px] overflow-y-auto pr-1">
-              {state.pools.fourStars.map((p) => (
-                <Link
-                  key={p.id}
-                  to={`/profiles/${p.id}`}
-                  className="flex items-center gap-3 rounded-xl border border-violet-300/20 bg-violet-400/5 p-2.5 hover:border-violet-300/55 transition"
-                >
-                  <Avatar
-                    name={p.displayName}
-                    seed={p.avatarSeed || p.displayName}
-                    avatarUrl={p.avatarUrl}
-                            hasAvatar={p.hasAvatar}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-bold text-[var(--facet-text)]">
-                      {p.displayName}
-                    </div>
-                    <div className="font-mono-score text-xs font-bold text-violet-300">
-                      {p.overallScore.toFixed(1)} PTS
-                    </div>
+              {tier.items.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-white/15 bg-black/20 px-4 py-3 text-xs text-[var(--facet-text-muted)]">
+                  {tier.fallbackMsg}
+                </div>
+              ) : (
+                <>
+                  {tier.fallback && (
+                    <div className="text-[11px] font-mono-score text-white/55">{tier.fallbackMsg}</div>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[260px] overflow-y-auto pr-1">
+                    {tier.items.map((p) => (
+                      <Link
+                        key={p.id}
+                        to={`/profiles/${p.id}`}
+                        className={`flex items-center gap-3 rounded-xl border p-2.5 transition ${tier.cardCls}`}
+                      >
+                        <Avatar
+                          name={p.displayName}
+                          seed={p.avatarSeed || p.displayName}
+                          avatarUrl={p.avatarUrl}
+                          hasAvatar={p.hasAvatar}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-bold text-[var(--facet-text)]">
+                            {p.displayName}
+                          </div>
+                          <div className={`font-mono-score text-xs font-bold ${tier.scoreCls}`}>
+                            {p.overallScore.toFixed(1)} PTS
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
                   </div>
-                </Link>
-              ))}
+                </>
+              )}
             </div>
-          </div>
+          ))}
         </div>
       )}
 
-      {/* TAB 2: POKÉMON TCG POCKET CARD BINDER (COLLECTION + 3D INSPECT) */}
+      {/* TAB 2: CARD BINDER */}
       {subTab === 'collection' && (
         <div className="space-y-3">
           <p className="text-xs text-[var(--facet-text-muted)]">
-            Owned cards shimmer in full holographic foil with Constellation level (C0–C6). Tap any owned card to inspect it in 3D.
+            Owned cards shimmer in their true 1★–5★ rarity frame with Constellation level (C0–C6). Tap any owned card to inspect it in 3D.
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
             {(collection?.entries || []).map((entry, idx) => {
@@ -742,7 +795,7 @@ export function GachaPage() {
                   className="aspect-[2.5/3.5] rounded-[16px] border border-dashed border-white/15 bg-[var(--facet-surface)]/45 p-3 flex flex-col justify-between opacity-65"
                 >
                   <div className="flex items-center justify-between text-[10px] font-mono-score text-white/40">
-                    <span>#{String(idx + 1).padStart(3, '0')}</span>
+                    <span>{'★'.repeat(entry.currentRarity)}</span>
                     <Lock className="h-3.5 w-3.5" />
                   </div>
                   <div className="flex flex-col items-center justify-center gap-2 grayscale opacity-55">
@@ -780,20 +833,9 @@ export function GachaPage() {
             <>
               <div className="divide-y divide-white/8">
                 {history.items.map((row) => (
-                  <div
-                    key={row.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
-                  >
+                  <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
                     <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`font-mono-score font-bold w-14 shrink-0 ${
-                          row.rarity === 5
-                            ? 'text-amber-300'
-                            : row.rarity === 4
-                              ? 'text-violet-300'
-                              : 'text-sky-300'
-                        }`}
-                      >
+                      <span className={`font-mono-score font-bold w-14 shrink-0 ${HISTORY_COLOR[row.rarity] || 'text-slate-300'}`}>
                         {'★'.repeat(row.rarity)}
                       </span>
                       <div className="min-w-0">
@@ -869,7 +911,6 @@ export function GachaPage() {
         </div>
       )}
 
-      {/* FULLSCREEN 3D BOOSTER PACK OPENING MODAL */}
       {activeBatch && (
         <FoilPackStage
           key={activeBatch.batchId}
@@ -883,7 +924,6 @@ export function GachaPage() {
         />
       )}
 
-      {/* 3D HOLO CARD INSPECTOR FROM BINDER */}
       <AnimatePresence>
         {inspectedBinderCard && (
           <motion.div

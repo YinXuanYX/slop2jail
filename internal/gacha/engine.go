@@ -9,7 +9,13 @@ import (
 )
 
 const (
-	FiveStarThreshold = 80.0
+	// Fixed overall-score cutoffs for the 5-rarity gacha system (Gacha-scoped only).
+	FiveStarThreshold  = 80.0
+	FourStarThreshold  = 70.0
+	ThreeStarThreshold = 60.0
+	TwoStarThreshold   = 45.0
+
+	// Exact miHoYo pity curve for 5★ & 4★, with remaining 94.3% split across 3★ / 2★ / 1★.
 	BaseFiveStarRate  = 0.006
 	SoftPity5Start    = 74
 	SoftPity5Slope    = 0.06
@@ -18,6 +24,9 @@ const (
 	SoftPity4Pull     = 9
 	SoftPity4Rate     = 0.561
 	HardPity4         = 10
+	BaseThreeStarRate = 0.180
+	BaseTwoStarRate   = 0.343
+	BaseOneStarRate   = 0.420
 )
 
 type BannerKey string
@@ -57,16 +66,16 @@ var Keepsakes = []Keepsake{
 	{Key: "unsent_voicenote", Name: "4-Minute Voice Note", Subtitle: "Starts with 'short story' and never ends.", Seed: "ks-voicenote"},
 	{Key: "aux_pass", Name: "Golden Aux Pass", Subtitle: "Grants one unskipped song on the next roadtrip.", Seed: "ks-aux-pass"},
 	{Key: "borrowed_hoodie", Name: "Borrowed Hoodie", Subtitle: "Statistically unlikely to return to its original owner.", Seed: "ks-hoodie"},
-	{Key: "spare_charger", Name: "12% Battery Lifeline", Subtitle: "A frayed USB-C cable that only charges at a 37° angle.", Seed: "ks-charger"},
-	{Key: "gc_screenshot", Name: "Pinned Screenshot", Subtitle: "Preserved forever for future courtroom cross-examination.", Seed: "ks-screenshot"},
-	{Key: "tactical_coffee", Name: "Iced Latte Ticket", Subtitle: "Emergency competence boost before 10 AM.", Seed: "ks-coffee"},
-	{Key: "mystery_sticker", Name: "Cursed Sticker Pack", Subtitle: "Deployed in group chat at maximum comedic timing.", Seed: "ks-sticker"},
-	{Key: "shotgun_token", Name: "Front-Seat Shotgun", Subtitle: "Valid only when called while the car is in sight.", Seed: "ks-shotgun"},
-	{Key: "omw_text", Name: "'5 Mins Away' Text", Subtitle: "Sent immediately upon stepping into the shower.", Seed: "ks-omw"},
-	{Key: "shared_fries", Name: "Taxed Fries", Subtitle: "Claimed by someone who said they weren't hungry.", Seed: "ks-fries"},
-	{Key: "playlist_link", Name: "3AM Playlist Link", Subtitle: "Suspiciously good taste when nobody is looking.", Seed: "ks-playlist"},
+	{Key: "left_on_read", Name: "Left-On-Read Relic", Subtitle: "Seen at 11:42 PM. Reply still pending.", Seed: "ks-read"},
+	{Key: "coffee_ticket", Name: "Iced Latte Ticket", Subtitle: "Redeemable whenever morale drops below 40%.", Seed: "ks-latte"},
 	{Key: "inside_joke", Name: "Unexplainable Lore", Subtitle: "Impossible to translate to outsiders without a whiteboard.", Seed: "ks-lore"},
-	{Key: "polaroid_proof", Name: "Blurry Polaroid", Subtitle: "Half out of frame, 100% iconic.", Seed: "ks-polaroid"},
+	{Key: "group_polaroid", Name: "Blurry Polaroid", Subtitle: "Nobody is looking at the camera, yet it is iconic.", Seed: "ks-polaroid"},
+	{Key: "battery_12", Name: "12% Battery Lifeline", Subtitle: "Somehow lasts three more hours in Low Power Mode.", Seed: "ks-battery"},
+	{Key: "playlist_3am", Name: "3AM Playlist Link", Subtitle: "Sent without context. Hits harder after midnight.", Seed: "ks-playlist"},
+	{Key: "parking_luck", Name: "Front-Row Parking Charm", Subtitle: "Manifests an open spot right outside the venue.", Seed: "ks-parking"},
+	{Key: "fries_tax", Name: "Taxed Fries", Subtitle: "Declared 'I am not hungry' five minutes prior.", Seed: "ks-fries"},
+	{Key: "on_my_way", Name: "'5 Mins Away' Text", Subtitle: "Translated accurately: has not put shoes on yet.", Seed: "ks-omw"},
+	{Key: "shotgun_claim", Name: "Front-Seat Shotgun", Subtitle: "Valid only when called while the car is in sight.", Seed: "ks-shotgun"},
 }
 
 type PityState struct {
@@ -75,9 +84,9 @@ type PityState struct {
 	Pity4        int       `json:"pity4"`
 	Guaranteed5  bool      `json:"guaranteed5"`
 	Guaranteed4  bool      `json:"guaranteed4"`
-	TotalPulls   int64     `json:"totalPulls"`
-	Total5Stars  int64     `json:"total5Stars"`
-	Total4Stars  int64     `json:"total4Stars"`
+	TotalPulls   int       `json:"totalPulls"`
+	Total5Stars  int       `json:"total5Stars"`
+	Total4Stars  int       `json:"total4Stars"`
 	SoftPity5At  int       `json:"softPity5At"`
 	HardPity5At  int       `json:"hardPity5At"`
 	HardPity4At  int       `json:"hardPity4At"`
@@ -85,14 +94,20 @@ type PityState struct {
 }
 
 type PoolSet struct {
-	FiveStars        []ProfileCandidate
-	FourStars        []ProfileCandidate
-	Featured5        *ProfileCandidate
-	Standard5        []ProfileCandidate
-	Featured4        []ProfileCandidate
-	Standard4        []ProfileCandidate
-	Fallback5Star    bool
-	Fallback4Star    bool
+	FiveStars         []ProfileCandidate
+	FourStars         []ProfileCandidate
+	ThreeStars        []ProfileCandidate
+	TwoStars          []ProfileCandidate
+	OneStars          []ProfileCandidate
+	Featured5         *ProfileCandidate
+	Standard5         []ProfileCandidate
+	Featured4         []ProfileCandidate
+	Standard4         []ProfileCandidate
+	Fallback5Star     bool
+	Fallback4Star     bool
+	Fallback3Star     bool
+	Fallback2Star     bool
+	Fallback1Star     bool
 	RotationWeekLabel string
 }
 
@@ -113,93 +128,134 @@ type RNG interface {
 	Intn(n int) int
 }
 
-type CryptoSeededRNG struct {
+type cryptoRNG struct {
 	r *mathrand.Rand
 }
 
-func NewCryptoRNG() *CryptoSeededRNG {
+func NewCryptoRNG() RNG {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
 	seed := int64(binary.LittleEndian.Uint64(b[:]))
-	return &CryptoSeededRNG{r: mathrand.New(mathrand.NewSource(seed))}
+	return &cryptoRNG{r: mathrand.New(mathrand.NewSource(seed))}
 }
 
-func (c *CryptoSeededRNG) Float64() float64 { return c.r.Float64() }
-func (c *CryptoSeededRNG) Intn(n int) int   { return c.r.Intn(n) }
-
-// ComputeOverall returns the equal arithmetic mean of the 5 active attributes, rounded to 1 decimal.
-func ComputeOverall(looks, competence, realScore, humble, normality float64) float64 {
-	avg := (looks + competence + realScore + humble + normality) / 5.0
-	return math.Round(avg*10.0) / 10.0
-}
-
-// FiveStarRate returns the exact miHoYo (Genshin/HSR) 5-star probability for a 1-indexed pull count.
-func FiveStarRate(nextPity5 int) float64 {
-	if nextPity5 >= HardPity5 {
-		return 1.0
-	}
-	if nextPity5 >= SoftPity5Start {
-		r := BaseFiveStarRate + float64(nextPity5-SoftPity5Start+1)*SoftPity5Slope
-		if r > 1.0 {
-			return 1.0
-		}
-		return r
-	}
-	return BaseFiveStarRate
-}
-
-// FourStarRate returns the exact miHoYo 4-star probability for a 1-indexed 4-star pity count.
-func FourStarRate(nextPity4 int, rate5 float64) float64 {
-	rem := 1.0 - rate5
-	if rem <= 0 {
+func (c *cryptoRNG) Float64() float64 { return c.r.Float64() }
+func (c *cryptoRNG) Intn(n int) int {
+	if n <= 1 {
 		return 0
 	}
-	if nextPity4 >= HardPity4 {
-		return rem
-	}
-	if nextPity4 == SoftPity4Pull {
-		if SoftPity4Rate > rem {
-			return rem
-		}
-		return SoftPity4Rate
-	}
-	if BaseFourStarRate > rem {
-		return rem
-	}
-	return BaseFourStarRate
+	return c.r.Intn(n)
 }
 
-// BuildPools splits rated profiles into 5★ (>= 80) and 4★ (< 80) pools and selects weekly Featured picks.
-// Profiles must already be sorted by overallScore DESC, ratingCount DESC, displayName ASC.
+// ComputeOverall returns the gacha-scoped equal arithmetic mean of the 5 active attributes,
+// rounded to 1 decimal place.
+func ComputeOverall(looks, competence, realScore, humble, normality float64) float64 {
+	avg := (looks + competence + realScore + humble + normality) / 5.0
+	return math.Round(avg*10) / 10
+}
+
+// RarityForScore maps a profile's Overall Marks to its true 1★–5★ tier using fixed score cutoffs.
+func RarityForScore(score float64) int {
+	switch {
+	case score >= FiveStarThreshold:
+		return 5
+	case score >= FourStarThreshold:
+		return 4
+	case score >= ThreeStarThreshold:
+		return 3
+	case score >= TwoStarThreshold:
+		return 2
+	default:
+		return 1
+	}
+}
+
+// FiveStarRate returns the exact miHoYo 5★ probability for a given 1-indexed pull number (pity5 + 1).
+func FiveStarRate(nextPull int) float64 {
+	if nextPull >= HardPity5 {
+		return 1.0
+	}
+	if nextPull < SoftPity5Start {
+		return BaseFiveStarRate
+	}
+	rate := BaseFiveStarRate + float64(nextPull-SoftPity5Start+1)*SoftPity5Slope
+	if rate > 1.0 {
+		return 1.0
+	}
+	return rate
+}
+
+// FourStarRate returns the exact miHoYo 4★ probability for a given 1-indexed pull number (pity4 + 1),
+// capped so rate5 + rate4 never exceeds 1.0.
+func FourStarRate(nextPull4 int, rate5 float64) float64 {
+	var r4 float64
+	switch {
+	case nextPull4 >= HardPity4:
+		r4 = 1.0
+	case nextPull4 == SoftPity4Pull:
+		r4 = SoftPity4Rate
+	default:
+		r4 = BaseFourStarRate
+	}
+	if rate5+r4 > 1.0 {
+		r4 = math.Max(0, 1.0-rate5)
+	}
+	return r4
+}
+
+// BuildPools partitions rated candidates into 5 score-based rarities (80 / 70 / 60 / 45)
+// and computes deterministic weekly rate-up rotation for the Featured banner.
 func BuildPools(rated []ProfileCandidate, now time.Time) PoolSet {
-	var fives, fours []ProfileCandidate
-	for _, p := range rated {
-		if p.OverallScore >= FiveStarThreshold {
-			fives = append(fives, p)
-		} else {
-			fours = append(fours, p)
+	year, week := now.UTC().ISOWeek()
+	weekIdx := year*53 + week
+
+	var fives, fours, threes, twos, ones []ProfileCandidate
+	for _, c := range rated {
+		switch RarityForScore(c.OverallScore) {
+		case 5:
+			fives = append(fives, c)
+		case 4:
+			fours = append(fours, c)
+		case 3:
+			threes = append(threes, c)
+		case 2:
+			twos = append(twos, c)
+		default:
+			ones = append(ones, c)
 		}
 	}
 
-	ps := PoolSet{}
-	isoYear, isoWeek := now.UTC().ISOWeek()
-	weekIdx := isoYear*53 + isoWeek
-	ps.RotationWeekLabel = now.UTC().Format("2006") + " · Week " + itoa(isoWeek)
+	ps := PoolSet{
+		RotationWeekLabel: now.UTC().Format("2006") + " · Week " + itoa(week),
+	}
 
-	// Graceful fallback if no profile has reached 80.0 yet
+	// Graceful fallback if no profile has reached 80.0+ yet: feature top 3 rated profiles
 	if len(fives) == 0 && len(rated) > 0 {
 		limit := min(3, len(rated))
 		fives = append(fives, rated[:limit]...)
 		ps.Fallback5Star = true
 	}
-	// Graceful fallback if every rated profile is >= 80.0
+
+	// Graceful fallback if no profile sits in 70.0–79.9: promote 60+ or all rated into 4★ banner pool
 	if len(fours) == 0 && len(rated) > 0 {
-		fours = append(fours, rated...)
+		if len(threes) > 0 {
+			fours = append(fours, threes...)
+		} else {
+			fours = append(fours, rated...)
+		}
 		ps.Fallback4Star = true
 	}
 
+	// Empty lower tiers cleanly use FACET Keepsakes during rolls
+	ps.Fallback3Star = len(threes) == 0
+	ps.Fallback2Star = len(twos) == 0
+	ps.Fallback1Star = len(ones) == 0
+
 	ps.FiveStars = fives
 	ps.FourStars = fours
+	ps.ThreeStars = threes
+	ps.TwoStars = twos
+	ps.OneStars = ones
 
 	if len(fives) > 0 {
 		featIdx := weekIdx % len(fives)
@@ -237,7 +293,28 @@ func BuildPools(rated []ProfileCandidate, now time.Time) PoolSet {
 	return ps
 }
 
-// RollOnce executes a single miHoYo roll and mutates PityState in place.
+func rollLowerTier(rarity int, pool []ProfileCandidate, rng RNG, p5, p4 int) RollOutcome {
+	if len(pool) > 0 {
+		picked := pool[rng.Intn(len(pool))]
+		return RollOutcome{
+			Rarity:      rarity,
+			ItemKind:    "profile",
+			Profile:     &picked,
+			Pity5AtPull: p5,
+			Pity4AtPull: p4,
+		}
+	}
+	ks := Keepsakes[rng.Intn(len(Keepsakes))]
+	return RollOutcome{
+		Rarity:      rarity,
+		ItemKind:    "keepsake",
+		Keepsake:    &ks,
+		Pity5AtPull: p5,
+		Pity4AtPull: p4,
+	}
+}
+
+// RollOnce executes a single 5-rarity miHoYo roll and mutates PityState in place.
 func RollOnce(state *PityState, pools PoolSet, rng RNG) RollOutcome {
 	state.Pity5++
 	state.Pity4++
@@ -250,7 +327,7 @@ func RollOnce(state *PityState, pools PoolSet, rng RNG) RollOutcome {
 	rate4 := FourStarRate(state.Pity4, rate5)
 	roll := rng.Float64()
 
-	// 5★ Hit (if 5★ pool exists)
+	// 5★ Crown Gold Hit
 	if roll < rate5 && len(pools.FiveStars) > 0 {
 		state.Pity5 = 0
 		state.Total5Stars++
@@ -278,22 +355,19 @@ func RollOnce(state *PityState, pools PoolSet, rng RNG) RollOutcome {
 			picked = pools.FiveStars[rng.Intn(len(pools.FiveStars))]
 		}
 
-		// ~35% chance of dramatic 4★-purple-cracking-into-5★-gold fake-out reveal
-		fakeOut := rng.Float64() < 0.35
-
 		return RollOutcome{
 			Rarity:        5,
 			ItemKind:      "profile",
 			Profile:       &picked,
 			IsFeatured:    isFeatured,
 			WasGuaranteed: wasGuaranteed,
-			FakeOut:       fakeOut,
+			FakeOut:       false,
 			Pity5AtPull:   p5AtPull,
 			Pity4AtPull:   p4AtPull,
 		}
 	}
 
-	// 4★ Hit (if 4★ pool exists)
+	// 4★ Prism Violet Hit
 	if roll < rate5+rate4 && len(pools.FourStars) > 0 {
 		state.Pity4 = 0
 		state.Total4Stars++
@@ -332,15 +406,19 @@ func RollOnce(state *PityState, pools PoolSet, rng RNG) RollOutcome {
 		}
 	}
 
-	// 3★ Keepsake Hit
-	ks := Keepsakes[rng.Intn(len(Keepsakes))]
-	return RollOutcome{
-		Rarity:      3,
-		ItemKind:    "keepsake",
-		Keepsake:    &ks,
-		Pity5AtPull: p5AtPull,
-		Pity4AtPull: p4AtPull,
+	// Remaining probability splits proportionally across 3★ Cobalt (18.0%), 2★ Emerald (34.3%), 1★ Slate (42.0%)
+	rem := math.Max(1e-9, 1.0-(rate5+rate4))
+	lowerSum := BaseThreeStarRate + BaseTwoStarRate + BaseOneStarRate
+	rate3 := rem * (BaseThreeStarRate / lowerSum)
+	rate2 := rem * (BaseTwoStarRate / lowerSum)
+
+	if roll < rate5+rate4+rate3 {
+		return rollLowerTier(3, pools.ThreeStars, rng, p5AtPull, p4AtPull)
 	}
+	if roll < rate5+rate4+rate3+rate2 {
+		return rollLowerTier(2, pools.TwoStars, rng, p5AtPull, p4AtPull)
+	}
+	return rollLowerTier(1, pools.OneStars, rng, p5AtPull, p4AtPull)
 }
 
 func itoa(n int) string {

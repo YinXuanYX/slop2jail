@@ -8,7 +8,7 @@ interface BoosterPack3DProps {
   /** 0 to 1 progress of the horizontal top foil slice */
   tearProgress?: number;
   /** Exact highest rarity inside this pack (3 = Blue, 4 = Purple, 5 = Gold) */
-  leakRarity?: 3 | 4 | 5;
+  leakRarity?: 1 | 2 | 3 | 4 | 5;
   /** Reduced motion disables continuous hover/float animations */
   reducedMotion?: boolean;
   /** Allow flipping pack to inspect metallic back seam (showcase mode) */
@@ -112,7 +112,7 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 30);
-        camera.position.set(0, mode === 'rip' ? 0.52 : 0.0, mode === 'rip' ? 6.45 : 5.4);
+        camera.position.set(0, mode === 'rip' ? 0.24 : 0.0, mode === 'rip' ? 6.85 : 5.4);
 
         // Soft diffused daylight-studio lighting (gives that silky Pokémon TCG Pocket softness!)
         const hemi = new THREE.HemisphereLight(0xffffff, 0x3b3658, 1.85);
@@ -406,11 +406,27 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
           }
 
           if (peel > 0.005) {
-            // 100% honest rarity glow color (5★ Crown Gold | 4★ Holo Purple | 3★ Sky Blue)
+            // 100% honest 5-rarity glow color (5★ Gold | 4★ Purple | 3★ Sky Blue | 2★ Emerald | 1★ Slate)
             const primaryHex =
-              leakRef.current === 5 ? 0xfacc15 : leakRef.current === 4 ? 0xc084fc : 0x38bdf8;
+              leakRef.current === 5
+                ? 0xfacc15
+                : leakRef.current === 4
+                  ? 0xc084fc
+                  : leakRef.current === 3
+                    ? 0x38bdf8
+                    : leakRef.current === 2
+                      ? 0x34d399
+                      : 0xcbd5e1;
             const coreHex =
-              leakRef.current === 5 ? 0xfffef0 : leakRef.current === 4 ? 0xfaf5ff : 0xf0f9ff;
+              leakRef.current === 5
+                ? 0xfffef0
+                : leakRef.current === 4
+                  ? 0xfaf5ff
+                  : leakRef.current === 3
+                    ? 0xf0f9ff
+                    : leakRef.current === 2
+                      ? 0xecfdf5
+                      : 0xf8fafc;
 
             glowUniforms.uColor.value.setHex(primaryHex);
             glowUniforms.uCoreColor.value.setHex(coreHex);
