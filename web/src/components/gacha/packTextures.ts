@@ -51,64 +51,134 @@ function drawPentagon(ctx: CanvasRenderingContext2D, cx: number, cy: number, rad
   ctx.closePath();
 }
 
-function drawCrimpBand(ctx: CanvasRenderingContext2D, w: number, yStart: number, bandH: number, isGold: boolean) {
-  const grad = ctx.createLinearGradient(0, yStart, w, yStart + bandH);
+function drawSoftFoilHeader(ctx: CanvasRenderingContext2D, w: number, h: number, isGold: boolean, seriesCode: string) {
+  // Top tear-off header band (styled like Pokémon TCG Pocket's soft satin printed top flap!)
+  const headerH = Math.round(h * 0.21); // Matches SPLIT_V = 0.79 so logo lives right on the curling tear strip!
+  const hdrGrad = ctx.createLinearGradient(0, 0, w, headerH);
   if (isGold) {
-    grad.addColorStop(0, '#5a4312');
-    grad.addColorStop(0.22, '#e8c45f');
-    grad.addColorStop(0.45, '#fff3b8');
-    grad.addColorStop(0.7, '#b78522');
-    grad.addColorStop(1, '#4c3810');
+    hdrGrad.addColorStop(0, '#c89b2c');
+    hdrGrad.addColorStop(0.35, '#f4d36e');
+    hdrGrad.addColorStop(0.68, '#d9a432');
+    hdrGrad.addColorStop(1, '#a97719');
   } else {
-    grad.addColorStop(0, '#272442');
-    grad.addColorStop(0.25, '#8c7be8');
-    grad.addColorStop(0.5, '#e5ddff');
-    grad.addColorStop(0.78, '#5a4ba8');
-    grad.addColorStop(1, '#1e1c33');
+    hdrGrad.addColorStop(0, '#6d39c7');
+    hdrGrad.addColorStop(0.35, '#9d6bff');
+    hdrGrad.addColorStop(0.68, '#7b43de');
+    hdrGrad.addColorStop(1, '#542aa6');
   }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, yStart, w, bandH);
+  ctx.fillStyle = hdrGrad;
+  ctx.fillRect(0, 0, w, headerH);
 
-  // Vertical metallic crimp ribs (signature Pokemon TCG Pocket booster seal)
-  const ribSpacing = 12;
-  for (let x = 0; x < w; x += ribSpacing) {
-    ctx.fillStyle = 'rgba(255,255,255,0.28)';
-    ctx.fillRect(x, yStart, 3, bandH);
-    ctx.fillStyle = 'rgba(0,0,0,0.34)';
-    ctx.fillRect(x + 4, yStart, 4, bandH);
+  // Subtle repeated pentagon watermark icons across the header flap (like Pokéball pattern in Pocket!)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 3;
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 8; col++) {
+      const x = col * 112 + (row % 2) * 56;
+      const y = 34 + row * 68;
+      drawPentagon(ctx, x, y, 24);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // Gentle soft crimped micro-texture along the very top edge
+  for (let x = 0; x < w; x += 14) {
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(x, 0, 4, 34);
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
+    ctx.fillRect(x + 6, 0, 4, 34);
   }
 
-  // Horizontal embossed heat-seal groove
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(0, yStart + bandH - 5, w, 5);
-  ctx.fillStyle = 'rgba(255,255,255,0.32)';
-  ctx.fillRect(0, yStart + 2, w, 3);
+  // Bold "FACET" Pocket-style stylized emblem right on the top tear strip
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.font = '900 72px "Space Grotesk", system-ui, sans-serif';
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = isGold ? '#3b2406' : '#1e1042';
+  ctx.strokeText('FACET', w / 2 - 20, headerH * 0.44);
+  const logoGrad = ctx.createLinearGradient(0, headerH * 0.25, 0, headerH * 0.62);
+  logoGrad.addColorStop(0, '#ffffff');
+  logoGrad.addColorStop(0.55, isGold ? '#fef08a' : '#f3e8ff');
+  logoGrad.addColorStop(1, isGold ? '#facc15' : '#c4b5fd');
+  ctx.fillStyle = logoGrad;
+  ctx.fillText('FACET', w / 2 - 20, headerH * 0.44);
+
+  // Sub-label pill ("TRADING CARD PACK")
+  drawRoundedRect(ctx, w / 2 - 154, headerH * 0.62, 268, 34, 17);
+  ctx.fillStyle = isGold ? '#3b2406' : '#1d103b';
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 17px "JetBrains Mono", monospace';
+  ctx.fillText('COLLECTIBLE PACK', w / 2 - 20, headerH * 0.62 + 18);
+
+  // Right-side series tag pill (like "A1" badge in Pocket!)
+  drawRoundedRect(ctx, w - 138, headerH * 0.56, 98, 44, 12);
+  ctx.fillStyle = 'rgba(15, 14, 24, 0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 22px "JetBrains Mono", monospace';
+  ctx.fillText(seriesCode, w - 89, headerH * 0.56 + 23);
+  ctx.restore();
+
+  // Signature Pocket crisp white-glow tear-line stripe along bottom of the header strip
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.fillRect(0, headerH - 18, w, 9);
+  ctx.fillStyle = isGold ? 'rgba(254,240,138,0.55)' : 'rgba(216,180,254,0.55)';
+  ctx.fillRect(0, headerH - 6, w, 6);
 }
 
-function drawFoilCreases(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  // Subtle cylindrical pouch lighting + realistic mylar foil crinkles along seams
-  const cyl = ctx.createLinearGradient(0, 0, w, 0);
-  cyl.addColorStop(0, 'rgba(0,0,0,0.42)');
-  cyl.addColorStop(0.12, 'rgba(255,255,255,0.12)');
-  cyl.addColorStop(0.28, 'rgba(0,0,0,0.04)');
-  cyl.addColorStop(0.5, 'rgba(255,255,255,0.14)');
-  cyl.addColorStop(0.74, 'rgba(0,0,0,0.05)');
-  cyl.addColorStop(0.9, 'rgba(255,255,255,0.10)');
-  cyl.addColorStop(1, 'rgba(0,0,0,0.44)');
-  ctx.fillStyle = cyl;
+function drawSoftBottomCrimp(ctx: CanvasRenderingContext2D, w: number, h: number, isGold: boolean) {
+  const bh = 68;
+  const yStart = h - bh;
+  const grad = ctx.createLinearGradient(0, yStart, w, h);
+  if (isGold) {
+    grad.addColorStop(0, '#9a6e17');
+    grad.addColorStop(0.5, '#e8c45e');
+    grad.addColorStop(1, '#855c11');
+  } else {
+    grad.addColorStop(0, '#472588');
+    grad.addColorStop(0.5, '#8b5cf6');
+    grad.addColorStop(1, '#3b1e73');
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, yStart, w, bh);
+  for (let x = 0; x < w; x += 14) {
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(x, yStart, 4, bh);
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillRect(x + 6, yStart, 4, bh);
+  }
+}
+
+function drawSoftSatinShading(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  // Subtle, soft vertical mylar edge highlights (NO harsh blown-out chrome bars!)
+  const satin = ctx.createLinearGradient(0, 0, w, 0);
+  satin.addColorStop(0.0, 'rgba(0,0,0,0.22)');
+  satin.addColorStop(0.06, 'rgba(255,255,255,0.22)');
+  satin.addColorStop(0.14, 'rgba(255,255,255,0.03)');
+  satin.addColorStop(0.5, 'rgba(255,255,255,0.05)');
+  satin.addColorStop(0.86, 'rgba(255,255,255,0.03)');
+  satin.addColorStop(0.94, 'rgba(255,255,255,0.20)');
+  satin.addColorStop(1.0, 'rgba(0,0,0,0.24)');
+  ctx.fillStyle = satin;
   ctx.fillRect(0, 0, w, h);
 
-  // Diagonal foil shimmer bands
+  // Soft pastel iridescent sheen veil
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
-  const holo = ctx.createLinearGradient(0, 0, w, h);
-  holo.addColorStop(0.0, 'rgba(255,255,255,0)');
-  holo.addColorStop(0.26, 'rgba(130,245,255,0.09)');
-  holo.addColorStop(0.42, 'rgba(255,220,115,0.14)');
-  holo.addColorStop(0.56, 'rgba(196,130,255,0.11)');
-  holo.addColorStop(0.75, 'rgba(210,255,120,0.08)');
-  holo.addColorStop(1.0, 'rgba(255,255,255,0)');
-  ctx.fillStyle = holo;
+  const veil = ctx.createLinearGradient(0, h * 0.15, w, h * 0.85);
+  veil.addColorStop(0, 'rgba(255,255,255,0)');
+  veil.addColorStop(0.35, 'rgba(255,255,255,0.08)');
+  veil.addColorStop(0.65, 'rgba(216,180,254,0.07)');
+  veil.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = veil;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
 }
@@ -117,291 +187,210 @@ export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackT
   const W = 768;
   const H = 1344;
   const isGold = info.bannerId === 'featured';
+  const headerH = Math.round(H * 0.21);
 
-  // 1. FRONT WRAPPER TEXTURE
+  // 1. FRONT SATIN WRAPPER TEXTURE
   const frontCanvas = document.createElement('canvas');
   frontCanvas.width = W;
   frontCanvas.height = H;
   const fctx = frontCanvas.getContext('2d')!;
 
-  // Base metallic foil gradient
-  const bg = fctx.createLinearGradient(0, 0, W, H);
+  // Rich luminous satin-jewel backdrop (matching Pokémon TCG Pocket's soft vibrant look!)
+  const bg = fctx.createLinearGradient(0, headerH, W, H);
   if (isGold) {
-    bg.addColorStop(0, '#191408');
-    bg.addColorStop(0.22, '#2d210b');
-    bg.addColorStop(0.5, '#13111c');
-    bg.addColorStop(0.78, '#261e0c');
-    bg.addColorStop(1, '#100d07');
+    bg.addColorStop(0, '#3e2d11');
+    bg.addColorStop(0.32, '#5c3f14');
+    bg.addColorStop(0.62, '#2d2438');
+    bg.addColorStop(1, '#3b290e');
   } else {
-    bg.addColorStop(0, '#0f0e1d');
-    bg.addColorStop(0.28, '#1f183d');
-    bg.addColorStop(0.55, '#101428');
-    bg.addColorStop(0.82, '#21173b');
-    bg.addColorStop(1, '#0b0c16');
+    bg.addColorStop(0, '#362266');
+    bg.addColorStop(0.35, '#523494');
+    bg.addColorStop(0.68, '#2d295c');
+    bg.addColorStop(1, '#26184a');
   }
   fctx.fillStyle = bg;
   fctx.fillRect(0, 0, W, H);
 
-  // Radial spotlight aura behind central emblem (classic Pocket pack glow)
-  const aura = fctx.createRadialGradient(W / 2, H * 0.49, 24, W / 2, H * 0.49, 410);
+  // Soft ethereal inner glow behind center artwork
+  const aura = fctx.createRadialGradient(W / 2, H * 0.56, 30, W / 2, H * 0.56, 440);
   if (isGold) {
-    aura.addColorStop(0, 'rgba(255, 224, 110, 0.72)');
-    aura.addColorStop(0.32, 'rgba(250, 190, 35, 0.34)');
-    aura.addColorStop(0.65, 'rgba(205, 255, 77, 0.12)');
+    aura.addColorStop(0, 'rgba(255, 238, 165, 0.78)');
+    aura.addColorStop(0.38, 'rgba(250, 204, 21, 0.36)');
+    aura.addColorStop(0.75, 'rgba(196, 130, 255, 0.14)');
     aura.addColorStop(1, 'rgba(0,0,0,0)');
   } else {
-    aura.addColorStop(0, 'rgba(186, 155, 255, 0.68)');
-    aura.addColorStop(0.35, 'rgba(120, 96, 245, 0.32)');
-    aura.addColorStop(0.68, 'rgba(96, 165, 250, 0.14)');
+    aura.addColorStop(0, 'rgba(224, 200, 255, 0.80)');
+    aura.addColorStop(0.4, 'rgba(167, 139, 250, 0.38)');
+    aura.addColorStop(0.78, 'rgba(96, 165, 250, 0.16)');
     aura.addColorStop(1, 'rgba(0,0,0,0)');
   }
   fctx.fillStyle = aura;
-  fctx.fillRect(0, 0, W, H);
+  fctx.fillRect(0, headerH, W, H - headerH);
 
-  // Geometric prism sunbeams radiating from center
+  // Soft swirling energy arcs behind centerpiece (like Pocket's luminous energy trails!)
   fctx.save();
-  fctx.translate(W / 2, H * 0.49);
-  for (let i = 0; i < 18; i++) {
-    fctx.rotate((Math.PI * 2) / 18);
-    const rayGrad = fctx.createLinearGradient(0, 0, 0, -480);
-    rayGrad.addColorStop(0, isGold ? 'rgba(255,234,148,0.20)' : 'rgba(196,174,255,0.20)');
-    rayGrad.addColorStop(1, 'rgba(255,255,255,0)');
-    fctx.fillStyle = rayGrad;
+  fctx.translate(W / 2, H * 0.56);
+  for (let i = 0; i < 4; i++) {
     fctx.beginPath();
-    fctx.moveTo(0, 0);
-    fctx.lineTo(-22, -480);
-    fctx.lineTo(22, -480);
-    fctx.closePath();
+    fctx.ellipse(0, 0, 260 + i * 26, 160 + i * 22, (i * Math.PI) / 4, 0, Math.PI * 2);
+    fctx.strokeStyle = isGold
+      ? `rgba(254, 240, 138, ${0.26 - i * 0.05})`
+      : `rgba(221, 214, 254, ${0.28 - i * 0.05})`;
+    fctx.lineWidth = 4 - i * 0.6;
+    fctx.stroke();
+  }
+  fctx.restore();
+
+  // Floating soft bokeh sparkle dots
+  fctx.save();
+  for (let i = 0; i < 28; i++) {
+    const sx = 80 + ((i * 197) % (W - 160));
+    const sy = headerH + 60 + ((i * 263) % (H - headerH - 220));
+    const sr = 3 + (i % 5) * 2.2;
+    const g = fctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 2.5);
+    g.addColorStop(0, 'rgba(255,255,255,0.85)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    fctx.fillStyle = g;
+    fctx.beginPath();
+    fctx.arc(sx, sy, sr * 2.5, 0, Math.PI * 2);
     fctx.fill();
   }
   fctx.restore();
 
-  // Subtle foil diamond lattice pattern across body
-  fctx.save();
-  fctx.strokeStyle = isGold ? 'rgba(250,204,21,0.08)' : 'rgba(178,154,255,0.08)';
-  fctx.lineWidth = 1.5;
-  const step = 48;
-  for (let y = 140; y < H - 140; y += step) {
-    for (let x = 24; x < W - 24; x += step) {
-      fctx.beginPath();
-      fctx.moveTo(x, y - 16);
-      fctx.lineTo(x + 16, y);
-      fctx.lineTo(x, y + 16);
-      fctx.lineTo(x - 16, y);
-      fctx.closePath();
-      fctx.stroke();
-    }
-  }
-  fctx.restore();
+  // Top Pocket-Style Tear-Off Header & Bottom Soft Crimp
+  drawSoftFoilHeader(fctx, W, H, isGold, isGold ? 'S1' : 'P1');
+  drawSoftBottomCrimp(fctx, W, H, isGold);
 
-  // Top & Bottom Metallic Crimped Seals
-  drawCrimpBand(fctx, W, 0, 128, isGold);
-  drawCrimpBand(fctx, W, H - 118, 118, isGold);
-
-  // Subtle perforated tear-guide strip right under top crimp
-  fctx.save();
-  fctx.strokeStyle = isGold ? 'rgba(255,235,140,0.65)' : 'rgba(210,194,255,0.65)';
-  fctx.lineWidth = 3;
-  fctx.setLineDash([12, 10]);
-  fctx.beginPath();
-  fctx.moveTo(28, 152);
-  fctx.lineTo(W - 28, 152);
-  fctx.stroke();
-  fctx.restore();
-
-  // Outer metallic framing border on wrapper
-  fctx.save();
-  drawRoundedRect(fctx, 34, 174, W - 68, H - 320, 34);
-  fctx.strokeStyle = isGold ? 'rgba(250,204,21,0.52)' : 'rgba(178,154,255,0.52)';
-  fctx.lineWidth = 4;
-  fctx.stroke();
-
-  drawRoundedRect(fctx, 48, 188, W - 96, H - 348, 24);
-  fctx.strokeStyle = 'rgba(255,255,255,0.16)';
-  fctx.lineWidth = 1.5;
-  fctx.stroke();
-  fctx.restore();
-
-  // Top series header emblem (like Pokemon TCG Pocket logo crest)
-  fctx.save();
-  drawRoundedRect(fctx, W / 2 - 190, 214, 380, 74, 37);
-  const pillGrad = fctx.createLinearGradient(W / 2 - 190, 214, W / 2 + 190, 288);
-  pillGrad.addColorStop(0, isGold ? 'rgba(250,204,21,0.22)' : 'rgba(178,154,255,0.22)');
-  pillGrad.addColorStop(1, 'rgba(15,15,24,0.85)');
-  fctx.fillStyle = pillGrad;
-  fctx.fill();
-  fctx.strokeStyle = isGold ? '#facc15' : '#b29aff';
-  fctx.lineWidth = 2.5;
-  fctx.stroke();
-
-  fctx.fillStyle = isGold ? '#fef08a' : '#e4dcff';
-  fctx.font = '700 22px "Space Grotesk", system-ui, sans-serif';
-  fctx.textAlign = 'center';
-  fctx.fillText('FACET COLLECTIBLE SERIES', W / 2, 248);
-  fctx.fillStyle = '#c4c4d8';
-  fctx.font = '600 15px "JetBrains Mono", monospace';
-  fctx.fillText((info.weekLabel || 'PERMANENT EDITION').toUpperCase(), W / 2, 273);
-  fctx.restore();
-
-  // Central Medallion Crest (Hero Featured Art on Booster Pack)
+  // Centerpiece Featured Crest Medallion
   const cx = W / 2;
-  const cy = H * 0.49;
+  const cy = H * 0.54;
 
-  // Outer rotating double ring
   fctx.save();
-  fctx.strokeStyle = isGold ? 'rgba(250,204,21,0.75)' : 'rgba(178,154,255,0.75)';
-  fctx.lineWidth = 5;
+  // Soft luminous halo behind pentagon
+  const halo = fctx.createRadialGradient(cx, cy, 80, cx, cy, 235);
+  halo.addColorStop(0, isGold ? 'rgba(255,245,180,0.55)' : 'rgba(233,213,255,0.55)');
+  halo.addColorStop(1, 'rgba(255,255,255,0)');
+  fctx.fillStyle = halo;
   fctx.beginPath();
-  fctx.arc(cx, cy, 204, 0, Math.PI * 2);
-  fctx.stroke();
+  fctx.arc(cx, cy, 235, 0, Math.PI * 2);
+  fctx.fill();
 
-  fctx.strokeStyle = 'rgba(255,255,255,0.28)';
-  fctx.lineWidth = 2;
-  fctx.setLineDash([8, 12]);
-  fctx.beginPath();
-  fctx.arc(cx, cy, 222, 0, Math.PI * 2);
-  fctx.stroke();
-  fctx.setLineDash([]);
-
-  // Faceted Pentagon Core
-  drawPentagon(fctx, cx, cy, 178);
-  const coreGrad = fctx.createLinearGradient(cx - 160, cy - 160, cx + 160, cy + 160);
+  drawPentagon(fctx, cx, cy, 184);
+  const coreGrad = fctx.createLinearGradient(cx - 170, cy - 170, cx + 170, cy + 170);
   if (isGold) {
-    coreGrad.addColorStop(0, '#fff4b8');
-    coreGrad.addColorStop(0.25, '#facc15');
-    coreGrad.addColorStop(0.55, '#a16207');
-    coreGrad.addColorStop(0.85, '#1e1b2e');
-    coreGrad.addColorStop(1, '#d4ff4d');
+    coreGrad.addColorStop(0, '#fffbeb');
+    coreGrad.addColorStop(0.32, '#fde047');
+    coreGrad.addColorStop(0.7, '#d97706');
+    coreGrad.addColorStop(1, '#fef08a');
   } else {
-    coreGrad.addColorStop(0, '#e9dfff');
-    coreGrad.addColorStop(0.28, '#9f7aea');
-    coreGrad.addColorStop(0.6, '#3b2d7a');
-    coreGrad.addColorStop(0.85, '#161b33');
-    coreGrad.addColorStop(1, '#60a5fa');
+    coreGrad.addColorStop(0, '#faf5ff');
+    coreGrad.addColorStop(0.35, '#c4b5fd');
+    coreGrad.addColorStop(0.72, '#7c3aed');
+    coreGrad.addColorStop(1, '#93c5fd');
   }
   fctx.fillStyle = coreGrad;
   fctx.fill();
-  fctx.lineWidth = 6;
-  fctx.strokeStyle = '#ffffff';
+  fctx.lineWidth = 7;
+  fctx.strokeStyle = 'rgba(255,255,255,0.92)';
   fctx.stroke();
 
-  // Inner dark pentagon plate
-  drawPentagon(fctx, cx, cy, 146);
-  fctx.fillStyle = 'rgba(12, 12, 20, 0.86)';
+  drawPentagon(fctx, cx, cy, 152);
+  fctx.fillStyle = isGold ? 'rgba(28, 22, 14, 0.84)' : 'rgba(22, 16, 44, 0.84)';
   fctx.fill();
-  fctx.lineWidth = 3;
-  fctx.strokeStyle = isGold ? '#facc15' : '#b29aff';
-  fctx.stroke();
 
-  // Featured initials or Prism glyph inside medallion
   fctx.fillStyle = '#ffffff';
-  fctx.font = '800 108px "Space Grotesk", system-ui, sans-serif';
+  fctx.font = '800 112px "Space Grotesk", system-ui, sans-serif';
   fctx.textAlign = 'center';
   fctx.textBaseline = 'middle';
-  fctx.fillText(info.featuredInitials.slice(0, 2).toUpperCase(), cx, cy - 8);
+  fctx.fillText(info.featuredInitials.slice(0, 2).toUpperCase(), cx, cy - 10);
 
-  // 5-star row inside bottom of medallion
-  fctx.fillStyle = isGold ? '#facc15' : '#c4b5fd';
+  fctx.fillStyle = isGold ? '#fde047' : '#d8b4fe';
   fctx.font = '700 28px system-ui, sans-serif';
   fctx.fillText('★ ★ ★ ★ ★', cx, cy + 78);
   fctx.restore();
 
-  // Overall score foil pill right beneath medallion
+  // Overall Marks Pill
   if (info.featuredOverall !== undefined) {
     fctx.save();
-    drawRoundedRect(fctx, cx - 125, cy + 226, 250, 52, 26);
-    fctx.fillStyle = 'rgba(10, 10, 16, 0.88)';
+    drawRoundedRect(fctx, cx - 128, cy + 206, 256, 52, 26);
+    fctx.fillStyle = 'rgba(18, 16, 28, 0.78)';
     fctx.fill();
-    fctx.strokeStyle = isGold ? '#facc15' : '#b29aff';
+    fctx.strokeStyle = isGold ? 'rgba(254,240,138,0.85)' : 'rgba(221,214,254,0.85)';
     fctx.lineWidth = 3;
     fctx.stroke();
-    fctx.fillStyle = isGold ? '#fde047' : '#d8b4fe';
+    fctx.fillStyle = '#ffffff';
     fctx.font = '700 24px "JetBrains Mono", monospace';
     fctx.textAlign = 'center';
     fctx.textBaseline = 'middle';
-    fctx.fillText(`OVERALL ${info.featuredOverall.toFixed(1)}`, cx, cy + 252);
+    fctx.fillText(`OVERALL ${info.featuredOverall.toFixed(1)}`, cx, cy + 232);
     fctx.restore();
   }
 
-  // Banner Title Typography (bold metallic TCG pack typography)
+  // Soft Glowing Pack Title near bottom
   fctx.save();
   fctx.textAlign = 'center';
   fctx.fillStyle = '#ffffff';
-  fctx.shadowColor = isGold ? 'rgba(250,204,21,0.55)' : 'rgba(178,154,255,0.55)';
-  fctx.shadowBlur = 22;
-  fctx.font = '800 54px "Space Grotesk", system-ui, sans-serif';
-  fctx.fillText(info.bannerTitle.toUpperCase(), cx, H - 322);
+  fctx.shadowColor = 'rgba(0,0,0,0.45)';
+  fctx.shadowBlur = 14;
+  fctx.font = '800 50px "Space Grotesk", system-ui, sans-serif';
+  fctx.fillText(info.bannerTitle.toUpperCase(), cx, H - 235);
   fctx.shadowBlur = 0;
 
-  // Featured person subtitle
-  fctx.fillStyle = isGold ? '#fde68a' : '#ddd6fe';
-  fctx.font = '600 26px "Space Grotesk", system-ui, sans-serif';
-  fctx.fillText(`FEATURING ${info.featuredName.toUpperCase()}`, cx, H - 270);
+  fctx.fillStyle = isGold ? '#fef08a' : '#e9d5ff';
+  fctx.font = '600 24px "Space Grotesk", system-ui, sans-serif';
+  fctx.fillText(`FEATURING ${info.featuredName.toUpperCase()}`, cx, H - 186);
 
-  // Bottom collector foil specs strip
-  drawRoundedRect(fctx, 84, H - 224, W - 168, 56, 16);
-  fctx.fillStyle = 'rgba(0,0,0,0.48)';
+  // Compact bottom info capsule
+  drawRoundedRect(fctx, 96, H - 144, W - 192, 46, 23);
+  fctx.fillStyle = 'rgba(15, 14, 24, 0.56)';
   fctx.fill();
-  fctx.strokeStyle = 'rgba(255,255,255,0.18)';
-  fctx.lineWidth = 1.5;
-  fctx.stroke();
-
-  fctx.fillStyle = '#e5e7eb';
-  fctx.font = '700 20px "JetBrains Mono", monospace';
-  fctx.textAlign = 'left';
-  fctx.fillText(info.cardCountLabel.toUpperCase(), 112, H - 189);
-  fctx.textAlign = 'right';
-  fctx.fillStyle = isGold ? '#facc15' : '#c4b5fd';
-  fctx.fillText('5★ = 80+ PTS · PITY ON', W - 112, H - 189);
+  fctx.fillStyle = 'rgba(255,255,255,0.92)';
+  fctx.font = '700 18px "JetBrains Mono", monospace';
+  fctx.fillText(`${info.cardCountLabel.toUpperCase()} · 5★ = 80+ PTS`, cx, H - 115);
   fctx.restore();
 
-  // Overlay realistic mylar foil lighting & holo sheen
-  drawFoilCreases(fctx, W, H);
+  drawSoftSatinShading(fctx, W, H);
 
-  // 2. BACK WRAPPER TEXTURE (Metallic foil seam + barcode + specs like Pokemon TCG Pocket!)
+  // 2. BACK SATIN WRAPPER TEXTURE (Soft satin violet/gold + center fin seam + barcode)
   const backCanvas = document.createElement('canvas');
   backCanvas.width = W;
   backCanvas.height = H;
   const bctx = backCanvas.getContext('2d')!;
-  bctx.fillStyle = isGold ? '#17140d' : '#121120';
+  bctx.fillStyle = isGold ? '#38280e' : '#311f5e';
   bctx.fillRect(0, 0, W, H);
-  drawCrimpBand(bctx, W, 0, 128, isGold);
-  drawCrimpBand(bctx, W, H - 118, 118, isGold);
+  drawSoftFoilHeader(bctx, W, H, isGold, isGold ? 'S1' : 'P1');
+  drawSoftBottomCrimp(bctx, W, H, isGold);
 
-  // Center vertical heat-seal fin seam (classic real booster pack back!)
-  const seamGrad = bctx.createLinearGradient(W / 2 - 44, 0, W / 2 + 44, 0);
-  seamGrad.addColorStop(0, 'rgba(0,0,0,0.45)');
-  seamGrad.addColorStop(0.42, 'rgba(255,255,255,0.22)');
-  seamGrad.addColorStop(0.5, 'rgba(255,255,255,0.42)');
-  seamGrad.addColorStop(0.58, 'rgba(0,0,0,0.52)');
+  const seamGrad = bctx.createLinearGradient(W / 2 - 42, 0, W / 2 + 42, 0);
+  seamGrad.addColorStop(0, 'rgba(0,0,0,0.22)');
+  seamGrad.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+  seamGrad.addColorStop(0.55, 'rgba(0,0,0,0.25)');
   seamGrad.addColorStop(1, 'rgba(0,0,0,0)');
   bctx.fillStyle = seamGrad;
-  bctx.fillRect(W / 2 - 44, 128, 88, H - 246);
+  bctx.fillRect(W / 2 - 42, headerH, 84, H - headerH - 68);
 
-  // Back legal/odds print + barcode
-  bctx.fillStyle = 'rgba(255,255,255,0.62)';
+  bctx.fillStyle = 'rgba(255,255,255,0.85)';
   bctx.font = '700 24px "Space Grotesk", sans-serif';
   bctx.textAlign = 'center';
-  bctx.fillText('FACET TRADING CARD PACK', W / 2, 300);
-  bctx.fillStyle = 'rgba(255,255,255,0.38)';
+  bctx.fillText('FACET COLLECTIBLE PACK', W / 2, 420);
+  bctx.fillStyle = 'rgba(255,255,255,0.62)';
   bctx.font = '500 18px "JetBrains Mono", monospace';
-  bctx.fillText('5★ BASE 0.6% · SOFT 74 · HARD 90', W / 2, 350);
-  bctx.fillText('4★ BASE 5.1% · GUARANTEED EVERY 10', W / 2, 384);
+  bctx.fillText('5★ BASE 0.6% · SOFT 74 · HARD 90', W / 2, 466);
+  bctx.fillText('4★ BASE 5.1% · GUARANTEED EVERY 10', W / 2, 500);
 
-  // Crisp barcode box at bottom back
-  drawRoundedRect(bctx, W / 2 - 140, H - 320, 280, 120, 12);
-  bctx.fillStyle = 'rgba(255,255,255,0.88)';
+  drawRoundedRect(bctx, W / 2 - 136, H - 290, 272, 114, 14);
+  bctx.fillStyle = 'rgba(255,255,255,0.92)';
   bctx.fill();
-  bctx.fillStyle = '#09090f';
-  for (let x = W / 2 - 115; x < W / 2 + 115; x += 9) {
+  bctx.fillStyle = '#111118';
+  for (let x = W / 2 - 110; x < W / 2 + 110; x += 9) {
     const bw = ((x * 7) % 5) + 2;
-    bctx.fillRect(x, H - 302, bw, 74);
+    bctx.fillRect(x, H - 274, bw, 70);
   }
   bctx.font = '600 15px "JetBrains Mono", monospace';
-  bctx.fillText('0 80500 00090 4', W / 2, H - 210);
-  drawFoilCreases(bctx, W, H);
+  bctx.fillText('0 80500 00090 4', W / 2, H - 186);
+  drawSoftSatinShading(bctx, W, H);
 
-  // 3. BUMP MAP (Crimped vertical seal grooves + foil crinkles + embossed emblem)
+  // 3. SOFT SUBTLE BUMP MAP (Gentle foil micro-creases, NOT harsh ridges)
   const bumpCanvas = document.createElement('canvas');
   bumpCanvas.width = 512;
   bumpCanvas.height = 896;
@@ -409,50 +398,44 @@ export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackT
   mctx.fillStyle = '#808080';
   mctx.fillRect(0, 0, 512, 896);
 
-  // Top & bottom crimp bump ribs
+  // Soft subtle crimp ticks only at extreme top & bottom
   for (const [ys, bh] of [
-    [0, 86],
-    [896 - 80, 80],
+    [0, 28],
+    [896 - 44, 44],
   ] as const) {
-    for (let x = 0; x < 512; x += 8) {
-      mctx.fillStyle = '#ffffff';
+    for (let x = 0; x < 512; x += 10) {
+      mctx.fillStyle = '#a8a8a8';
       mctx.fillRect(x, ys, 3, bh);
-      mctx.fillStyle = '#202020';
-      mctx.fillRect(x + 4, ys, 3, bh);
+      mctx.fillStyle = '#606060';
+      mctx.fillRect(x + 5, ys, 3, bh);
     }
   }
 
-  // Embossed central pentagon relief
-  drawPentagon(mctx, 256, 896 * 0.49, 124);
-  mctx.strokeStyle = '#ececec';
-  mctx.lineWidth = 6;
-  mctx.stroke();
+  // Gentle soft vertical foil ripples near left/right side folds
+  const foldL = mctx.createLinearGradient(0, 0, 72, 0);
+  foldL.addColorStop(0, '#707070');
+  foldL.addColorStop(0.5, '#969696');
+  foldL.addColorStop(1, '#808080');
+  mctx.fillStyle = foldL;
+  mctx.fillRect(0, 0, 72, 896);
 
-  // Gentle organic foil crinkle waves
-  for (let i = 0; i < 24; i++) {
-    const y = 110 + ((i * 29) % 660);
-    const grd = mctx.createLinearGradient(0, y, 512, y + 36);
-    grd.addColorStop(0, 'rgba(255,255,255,0.08)');
-    grd.addColorStop(0.5, 'rgba(0,0,0,0.08)');
-    grd.addColorStop(1, 'rgba(255,255,255,0.06)');
-    mctx.fillStyle = grd;
-    mctx.fillRect(0, y, 512, 24);
-  }
+  const foldR = mctx.createLinearGradient(440, 0, 512, 0);
+  foldR.addColorStop(0, '#808080');
+  foldR.addColorStop(0.5, '#969696');
+  foldR.addColorStop(1, '#707070');
+  mctx.fillStyle = foldR;
+  mctx.fillRect(440, 0, 72, 896);
 
-  // 4. ROUGHNESS MAP (Glossy metallic body + shinier embossed seals & central foil)
+  // 4. SOFT SATIN ROUGHNESS MAP (Silky soft matte-satin foil like Pokémon TCG Pocket!)
   const roughCanvas = document.createElement('canvas');
   roughCanvas.width = 512;
   roughCanvas.height = 896;
   const rctx = roughCanvas.getContext('2d')!;
-  rctx.fillStyle = '#525252'; // Satin metallic mylar
+  rctx.fillStyle = '#929292'; // Soft silky satin (~0.57 roughness)
   rctx.fillRect(0, 0, 512, 896);
-  // Mirror-glossy crimp seals
-  rctx.fillStyle = '#242424';
-  rctx.fillRect(0, 0, 512, 86);
-  rctx.fillRect(0, 896 - 80, 512, 80);
-  // Extra glossy medallion foil
-  drawPentagon(rctx, 256, 896 * 0.49, 130);
-  rctx.fillStyle = '#1e1e1e';
+  // Slightly glossier central medallion & side folds
+  drawPentagon(rctx, 256, 896 * 0.54, 126);
+  rctx.fillStyle = '#5e5e5e';
   rctx.fill();
 
   const makeTex = (canvas: HTMLCanvasElement, isColor: boolean) => {

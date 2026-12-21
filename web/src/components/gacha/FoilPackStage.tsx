@@ -131,7 +131,6 @@ export function FoilPackStage({
   );
   const [tearProgress, setTearProgress] = useState(0);
   const [isDraggingSlice, setIsDraggingSlice] = useState(false);
-  const [fakeOutCracked, setFakeOutCracked] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
   const [inspectedCard, setInspectedCard] = useState<HoloCardData | null>(null);
 
@@ -153,7 +152,6 @@ export function FoilPackStage({
   useEffect(() => {
     sliceTriggeredRef.current = false;
     setTearProgress(0);
-    setFakeOutCracked(false);
     setCardIndex(0);
     setInspectedCard(null);
     if (isReduced) {
@@ -165,8 +163,8 @@ export function FoilPackStage({
     }
   }, [batch.batchId, batch.highestRarity, isReduced]);
 
-  const leakRarity: 3 | 4 | 5 =
-    batch.packFakeOut && !fakeOutCracked ? 4 : batch.highestRarity;
+  // Always accurately match the highest rarity inside this pack (5★ Gold, 4★ Purple, 3★ Blue)
+  const leakRarity: 3 | 4 | 5 = batch.highestRarity;
 
   const completeSliceAndBurst = useCallback(() => {
     if (sliceTriggeredRef.current) return;
@@ -176,19 +174,13 @@ export function FoilPackStage({
 
     setTimeout(() => {
       setPhase('burst');
-      playRarityReveal(batch.highestRarity, mutedRef.current, batch.packFakeOut);
-      if (batch.packFakeOut) {
-        setTimeout(() => setFakeOutCracked(true), 320);
-      }
-      setTimeout(
-        () => {
-          setPhase('reveal');
-          setCardIndex(0);
-        },
-        batch.packFakeOut ? 820 : 520,
-      );
+      playRarityReveal(batch.highestRarity, mutedRef.current, false);
+      setTimeout(() => {
+        setPhase('reveal');
+        setCardIndex(0);
+      }, 540);
     }, 240);
-  }, [batch.highestRarity, batch.packFakeOut]);
+  }, [batch.highestRarity]);
 
   // Smooth automated slice animation when user taps "Slice Open Pack" or presses Enter/Space
   const triggerAutoSlice = useCallback(() => {
@@ -338,10 +330,10 @@ export function FoilPackStage({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 1.08 }}
               transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-              className="relative flex flex-col items-center justify-center w-full max-w-md"
+              className="relative flex flex-col items-center justify-center w-full max-w-3xl"
             >
               {/* 3D Metallic Foil Pack Canvas */}
-              <div className="relative w-[290px] sm:w-[340px] h-[440px] sm:h-[490px]">
+              <div className="relative w-full max-w-[680px] h-[490px] sm:h-[560px]">
                 <BoosterPack3D
                   artwork={packArtwork}
                   mode="rip"
@@ -351,6 +343,30 @@ export function FoilPackStage({
                   allowFlip={false}
                   className="w-full h-full"
                 />
+
+                {/* Signature Pokémon TCG Pocket crisp horizontal white-to-rarity slice beam */}
+                {tearProgress > 0.02 && (
+                  <div
+                    className="pointer-events-none fixed left-0 right-0 z-20 transition-opacity duration-75"
+                    style={{
+                      top: 'calc(50% - 110px)',
+                      height: '3px',
+                      opacity: Math.min(1, 0.35 + tearProgress * 0.75),
+                      background:
+                        leakRarity === 5
+                          ? 'linear-gradient(90deg, transparent 4%, rgba(250,204,21,0.5) 18%, #ffffff 50%, rgba(250,204,21,0.5) 82%, transparent 96%)'
+                          : leakRarity === 4
+                            ? 'linear-gradient(90deg, transparent 4%, rgba(192,132,252,0.5) 18%, #ffffff 50%, rgba(192,132,252,0.5) 82%, transparent 96%)'
+                            : 'linear-gradient(90deg, transparent 4%, rgba(56,189,248,0.5) 18%, #ffffff 50%, rgba(56,189,248,0.5) 82%, transparent 96%)',
+                      boxShadow:
+                        leakRarity === 5
+                          ? '0 0 18px 4px rgba(250,204,21,0.65), 0 0 42px 10px rgba(250,204,21,0.28)'
+                          : leakRarity === 4
+                            ? '0 0 18px 4px rgba(192,132,252,0.65), 0 0 42px 10px rgba(192,132,252,0.28)'
+                            : '0 0 18px 4px rgba(56,189,248,0.65), 0 0 42px 10px rgba(56,189,248,0.28)',
+                    }}
+                  />
+                )}
 
                 {/* Interactive Horizontal Slice-Across Overlay Zone (aligned with pack top crimp!) */}
                 <div
@@ -370,27 +386,21 @@ export function FoilPackStage({
                       setTearProgress(0);
                     }
                   }}
-                  className="absolute top-[11%] left-[12%] right-[12%] h-16 z-30 flex items-center cursor-ew-resize touch-none"
+                  className="absolute top-[32%] left-1/2 -translate-x-1/2 w-[210px] sm:w-[235px] h-14 z-30 flex items-center cursor-ew-resize touch-none"
                 >
                   {/* Dotted Pocket cut guide line */}
                   <div className="relative w-full h-[3px] rounded-full bg-white/25 overflow-visible">
-                    {/* Glowing laser cut progress bar */}
+                    {/* Subtle thin cut trail (volumetric beam renders natively in 3D!) */}
                     <div
                       className="h-full rounded-full transition-[width] duration-75"
                       style={{
                         width: `${Math.round(tearProgress * 100)}%`,
                         background:
                           leakRarity === 5
-                            ? 'linear-gradient(90deg, #fef08a, #facc15, #ffffff)'
+                            ? 'rgba(254, 240, 138, 0.9)'
                             : leakRarity === 4
-                              ? 'linear-gradient(90deg, #ddd6fe, #c084fc, #ffffff)'
-                              : 'linear-gradient(90deg, #bae6fd, #60a5fa, #ffffff)',
-                        boxShadow:
-                          leakRarity === 5
-                            ? '0 0 18px #facc15'
-                            : leakRarity === 4
-                              ? '0 0 18px #c084fc'
-                              : '0 0 16px #60a5fa',
+                              ? 'rgba(233, 213, 255, 0.9)'
+                              : 'rgba(186, 230, 253, 0.9)',
                       }}
                     />
 
@@ -473,9 +483,7 @@ export function FoilPackStage({
                   }`}
                 >
                   {leakRarity === 5
-                    ? fakeOutCracked
-                      ? '✦ PRISM CRACK · 5★ CROWN GOLD ✦'
-                      : '★★★★★ CROWN GOLD PULL'
+                    ? '★★★★★ CROWN GOLD PULL'
                     : leakRarity === 4
                       ? '★★★★ HOLO RARE INSIDE'
                       : '★★★ PACK OPENED'}
