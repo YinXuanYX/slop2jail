@@ -84,6 +84,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const listenersRef = useRef<Set<(ev: LiveEvent) => void>>(new Set());
+  const committedPrefsRef = useRef<Preferences>(preferences);
+  const prefRequestSeqRef = useRef(0);
+  const prefCommittedSeqRef = useRef(0);
 
   const toast = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'info') => {
     const id = Math.random().toString(36).slice(2);
@@ -156,6 +159,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAuthenticated(true);
         setMember(res.member);
         if (res.preferences) {
+          const seq = ++prefRequestSeqRef.current;
+          prefCommittedSeqRef.current = seq;
+          committedPrefsRef.current = res.preferences;
           setPreferences(res.preferences);
         }
         await refreshCategories();
@@ -226,13 +232,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updatePreferences = useCallback(
     async (next: Preferences) => {
+      const requestId = ++prefRequestSeqRef.current;
       setPreferences(next);
-      if (authenticated) {
+      if (!authenticated) {
+        prefCommittedSeqRef.current = requestId;
+        committedPrefsRef.current = next;
+        return;
+      }
+      try {
         const saved = await apiFetch<Preferences>('/api/me/preferences', {
           method: 'PUT',
           body: JSON.stringify(next),
         });
-        setPreferences(saved);
+        if (requestId > prefCommittedSeqRef.current) {
+          prefCommittedSeqRef.current = requestId;
+          committedPrefsRef.current = saved;
+        }
+        if (requestId === prefRequestSeqRef.current) {
+          setPreferences(saved);
+        }
+      } catch (err) {
+        if (requestId === prefRequestSeqRef.current) {
+          setPreferences({ ...committedPrefsRef.current });
+        }
+        throw err;
       }
     },
     [authenticated],
