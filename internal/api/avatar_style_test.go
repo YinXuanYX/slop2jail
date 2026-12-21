@@ -41,7 +41,7 @@ func TestSharedAvatarStyles(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("shared avatar edit: %d", resp.StatusCode)
 	}
-	expectedSeed := originalSeed + "|player-v1|curly,brown,deep,oval,happy,button,smile"
+	expectedSeed := originalSeed + "|player-v2|curly,brown,deep,oval,happy,button,smile,none,auto"
 	_, detail := creator.doJSON(http.MethodGet, path, nil)
 	if detail["profile"].(map[string]any)["avatarSeed"] != expectedSeed || detail["profile"].(map[string]any)["hasAvatar"] != true {
 		t.Fatalf("avatar edit not visible to creator: %v", detail)
@@ -57,16 +57,33 @@ func TestSharedAvatarStyles(t *testing.T) {
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("invalid avatar style: %d", resp.StatusCode)
 	}
-	style["hair"] = "short"
+	// A saved legacy style upgrades in place, preserving its original seed.
+	if _, err := env.store.DB.Exec("UPDATE profiles SET avatar_seed = ? WHERE id = ?",
+		originalSeed+"|player-v1|curly,brown,deep,oval,happy,button,smile", profile["id"]); err != nil {
+		t.Fatalf("set legacy avatar: %v", err)
+	}
+	style["hair"] = "braids"
+	style["mouth"] = "lipstick"
+	style["glasses"] = "cat-eye"
+	style["background"] = "lavender"
 	resp, _ = editor.doJSON(http.MethodPut, path+"/avatar-style", style)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("repeat edit: %d", resp.StatusCode)
 	}
 	_, detail = creator.doJSON(http.MethodGet, path, nil)
-	if detail["profile"].(map[string]any)["avatarSeed"] != originalSeed+"|player-v1|short,brown,deep,oval,happy,button,smile" {
+	if detail["profile"].(map[string]any)["avatarSeed"] != originalSeed+"|player-v2|braids,brown,deep,oval,happy,button,lipstick,cat-eye,lavender" {
 		t.Fatalf("repeat edit did not replace previous style: %v", detail)
 	}
 
+	for _, feature := range []string{"glasses", "background"} {
+		original := style[feature]
+		style[feature] = "invalid"
+		resp, _ = editor.doJSON(http.MethodPut, path+"/avatar-style", style)
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("invalid %s: %d", feature, resp.StatusCode)
+		}
+		style[feature] = original
+	}
 	resp, _ = editor.doJSON(http.MethodDelete, path+"/avatar-style", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("reset avatar style: %d", resp.StatusCode)

@@ -72,6 +72,15 @@ export const AVATAR_OPTIONS = {
     { value: 'bun', label: 'Bun' },
     { value: 'buzz', label: 'Buzz cut' },
     { value: 'bald', label: 'Bald' },
+    { value: 'bob', label: 'Bob' },
+    { value: 'bangs', label: 'Long with bangs' },
+    { value: 'waves', label: 'Long waves' },
+    { value: 'ponytail', label: 'High ponytail' },
+    { value: 'pigtails', label: 'Pigtails' },
+    { value: 'braids', label: 'Twin braids' },
+    { value: 'sidebraid', label: 'Side braid' },
+    { value: 'spacebuns', label: 'Space buns' },
+    { value: 'pixie', label: 'Pixie cut' },
   ],
   hairColor: [
     { value: 'black', label: 'Black', color: '#25232B' },
@@ -114,37 +123,71 @@ export const AVATAR_OPTIONS = {
     { value: 'grin', label: 'Grin' },
     { value: 'pout', label: 'Pout' },
     { value: 'open', label: 'Open' },
+    { value: 'smirk', label: 'Smirk' },
+    { value: 'frown', label: 'Frown' },
+    { value: 'laugh', label: 'Laugh' },
+    { value: 'kiss', label: 'Kiss' },
+    { value: 'lipstick', label: 'Lipstick' },
+    { value: 'tongue', label: 'Tongue out' },
+  ],
+  glasses: [
+    { value: 'none', label: 'None' },
+    { value: 'round', label: 'Round' },
+    { value: 'square', label: 'Square' },
+    { value: 'cat-eye', label: 'Cat-eye' },
+    { value: 'aviator', label: 'Aviator' },
+    { value: 'sunglasses', label: 'Sunglasses' },
+  ],
+  background: [
+    { value: 'auto', label: 'Automatic', color: '' },
+    { value: 'rose', label: 'Rose', color: '#EBA5BA' },
+    { value: 'lavender', label: 'Lavender', color: '#B5A5E5' },
+    { value: 'sky', label: 'Sky blue', color: '#87C7ED' },
+    { value: 'mint', label: 'Mint', color: '#9BD8BF' },
+    { value: 'peach', label: 'Peach', color: '#F2B291' },
+    { value: 'cream', label: 'Cream', color: '#F0DBA5' },
+    { value: 'slate', label: 'Slate', color: '#61768C' },
+    { value: 'midnight', label: 'Midnight', color: '#252C46' },
   ],
 } as const;
 
 export type AvatarFeature = keyof typeof AVATAR_OPTIONS;
 export type AvatarStyle = { [K in AvatarFeature]: string };
 
-// Keep the version and feature order in sync with avatar_style_handlers.go.
-const STYLE_SEPARATOR = '|player-v1|';
-const FEATURES: AvatarFeature[] = ['hair', 'hairColor', 'skin', 'face', 'eyes', 'nose', 'mouth'];
+// Version 1 stored the original seven features. Version 2 adds glasses and background.
+const STYLE_SEPARATOR = /\|player-v([12])\|/;
+const ORIGINAL_FEATURES: AvatarFeature[] = ['hair', 'hairColor', 'skin', 'face', 'eyes', 'nose', 'mouth'];
+const FEATURES: AvatarFeature[] = [...ORIGINAL_FEATURES, 'glasses', 'background'];
 
 export function baseAvatarSeed(seed: string) {
   return seed.split(STYLE_SEPARATOR)[0];
 }
 
 export function readAvatarStyle(seed: string): AvatarStyle | null {
-  const [, suffix] = seed.split(STYLE_SEPARATOR);
+  const [, version, suffix] = seed.split(STYLE_SEPARATOR);
   if (!suffix) return null;
   const values = suffix.split(',');
-  if (values.length !== FEATURES.length || !FEATURES.every((feature, index) =>
+  const features = version === '1' ? ORIGINAL_FEATURES : FEATURES;
+  if (values.length !== features.length || !features.every((feature, index) =>
     AVATAR_OPTIONS[feature].some((option) => option.value === values[index]),
   )) return null;
-  return Object.fromEntries(FEATURES.map((feature, index) => [feature, values[index]])) as AvatarStyle;
+  return {
+    glasses: 'none',
+    background: 'auto',
+    ...Object.fromEntries(features.map((feature, index) => [feature, values[index]])),
+  } as AvatarStyle;
 }
 
 export function defaultAvatarStyle(seed: string): AvatarStyle {
-  return Object.fromEntries(FEATURES.map((feature) => {
+  const values = Object.fromEntries(ORIGINAL_FEATURES.map((feature) => {
     const options = AVATAR_OPTIONS[feature];
-    return [feature, options[hashString(baseAvatarSeed(seed) + ':' + feature) % options.length].value];
-  })) as AvatarStyle;
+    // Keep the original generated selections stable for existing profiles.
+    const count = feature === 'hair' ? 7 : feature === 'mouth' ? 5 : options.length;
+    return [feature, options[hashString(baseAvatarSeed(seed) + ':' + feature) % count].value];
+  }));
+  return { ...values, glasses: 'none', background: 'auto' } as AvatarStyle;
 }
 
-export function avatarStyleColor(feature: 'skin' | 'hairColor', value: string): string {
+export function avatarStyleColor(feature: 'skin' | 'hairColor' | 'background', value: string): string {
   return AVATAR_OPTIONS[feature].find((option) => option.value === value)?.color ?? AVATAR_OPTIONS[feature][0].color;
 }

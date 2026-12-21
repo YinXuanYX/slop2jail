@@ -13,6 +13,8 @@ const FEATURE_LABELS: Record<AvatarFeature, string> = {
   eyes: 'Eyes',
   nose: 'Nose',
   mouth: 'Mouth',
+  glasses: 'Glasses',
+  background: 'Background',
 };
 
 export function AvatarEditor({ profile, onClose, onRefresh, onToast, returnFocusRef }: {
@@ -90,8 +92,8 @@ export function AvatarEditor({ profile, onClose, onRefresh, onToast, returnFocus
         </div>
         <fieldset disabled={saving} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           {(Object.keys(AVATAR_OPTIONS) as AvatarFeature[]).map((feature) => (
-            <div className="space-y-1.5" key={feature}>
-              {feature === 'skin' || feature === 'hairColor' ? (
+            <div className={`space-y-1.5 ${feature === 'background' ? 'sm:col-span-2' : ''}`} key={feature}>
+              {feature === 'skin' || feature === 'hairColor' || feature === 'background' ? (
                 <>
                   <span id={`${prefix}-${feature}`} className="block text-xs font-semibold">{FEATURE_LABELS[feature]}</span>
                   <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={`${prefix}-${feature}`}>
@@ -103,7 +105,7 @@ export function AvatarEditor({ profile, onClose, onRefresh, onToast, returnFocus
                         aria-label={option.label}
                         aria-pressed={style[feature] === option.value}
                         onClick={() => updateFeature(feature, option.value)}
-                        style={{ backgroundColor: option.color }}
+                        style={{ background: option.color || 'linear-gradient(135deg, #D1FF65 50%, #B29AFF 50%)' }}
                         className={`size-8 rounded-full border-2 border-[var(--app-edge)] ${style[feature] === option.value ? 'ring-2 ring-[var(--app-accent-fg)] ring-offset-2 ring-offset-[var(--facet-bg)]' : ''}`}
                       />
                     ))}

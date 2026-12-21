@@ -12,36 +12,41 @@ import (
 // Store the design as a versioned suffix of the existing avatar seed. All profile
 // representations already carry this seed, so a shared edit reaches every avatar,
 // including collected cards, without changing the original seed or photo.
-const avatarStyleSeparator = "|player-v1|"
+const avatarStyleSeparator = "|player-v2|"
+const avatarStylePrefix = "|player-v"
 
 type avatarStyle struct {
-	Hair      string `json:"hair"`
-	HairColor string `json:"hairColor"`
-	Skin      string `json:"skin"`
-	Face      string `json:"face"`
-	Eyes      string `json:"eyes"`
-	Nose      string `json:"nose"`
-	Mouth     string `json:"mouth"`
+	Hair       string `json:"hair"`
+	HairColor  string `json:"hairColor"`
+	Skin       string `json:"skin"`
+	Face       string `json:"face"`
+	Eyes       string `json:"eyes"`
+	Nose       string `json:"nose"`
+	Mouth      string `json:"mouth"`
+	Glasses    string `json:"glasses"`
+	Background string `json:"background"`
 }
 
 func (a avatarStyle) valid() bool {
-	return slices.Contains([]string{"short", "parted", "curly", "long", "bun", "buzz", "bald"}, a.Hair) &&
+	return slices.Contains([]string{"short", "parted", "curly", "long", "bun", "buzz", "bald", "bob", "bangs", "waves", "ponytail", "pigtails", "braids", "sidebraid", "spacebuns", "pixie"}, a.Hair) &&
 		slices.Contains([]string{"black", "brown", "blond", "auburn", "silver", "pink"}, a.HairColor) &&
 		slices.Contains([]string{"fair", "light", "warm", "tan", "brown", "deep"}, a.Skin) &&
 		slices.Contains([]string{"round", "oval", "square", "heart"}, a.Face) &&
 		slices.Contains([]string{"dot", "round", "almond", "happy", "sleepy"}, a.Eyes) &&
 		slices.Contains([]string{"button", "straight", "wide", "pointed"}, a.Nose) &&
-		slices.Contains([]string{"smile", "neutral", "grin", "pout", "open"}, a.Mouth)
+		slices.Contains([]string{"smile", "neutral", "grin", "pout", "open", "smirk", "frown", "laugh", "kiss", "lipstick", "tongue"}, a.Mouth) &&
+		slices.Contains([]string{"none", "round", "square", "cat-eye", "aviator", "sunglasses"}, a.Glasses) &&
+		slices.Contains([]string{"auto", "rose", "lavender", "sky", "mint", "peach", "cream", "slate", "midnight"}, a.Background)
 }
 
 func (s *Server) handleUpdateAvatarStyle(w http.ResponseWriter, r *http.Request) {
-	var style avatarStyle
+	style := avatarStyle{Glasses: "none", Background: "auto"}
 	if err := decodeJSON(r, &style); err != nil || !style.valid() {
 		writeError(w, http.StatusBadRequest, "invalid avatar style")
 		return
 	}
 	suffix := avatarStyleSeparator + strings.Join([]string{
-		style.Hair, style.HairColor, style.Skin, style.Face, style.Eyes, style.Nose, style.Mouth,
+		style.Hair, style.HairColor, style.Skin, style.Face, style.Eyes, style.Nose, style.Mouth, style.Glasses, style.Background,
 	}, ",")
 	s.saveAvatarStyle(w, r, suffix)
 }
@@ -61,7 +66,7 @@ func (s *Server) saveAvatarStyle(w http.ResponseWriter, r *http.Request, suffix 
 			ELSE avatar_seed END) || ?,
 			updated_at = ?
 		WHERE id = ? AND deleted_at IS NULL
-	`, avatarStyleSeparator, avatarStyleSeparator, suffix, auth.NowUTC(), profileID)
+	`, avatarStylePrefix, avatarStylePrefix, suffix, auth.NowUTC(), profileID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save avatar style")
 		return
