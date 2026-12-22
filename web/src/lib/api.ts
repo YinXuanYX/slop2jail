@@ -79,3 +79,24 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
   }
   return data as T;
 }
+
+/** Sends a form with upload progress from 0 to 1, which fetch cannot report. */
+export function uploadForm(path: string, form: FormData, onProgress: (done: number) => void, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', path);
+    request.setRequestHeader('X-CSRF-Token', getCSRFToken());
+    request.responseType = 'json';
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    request.onload = () => {
+      if (request.status < 400) resolve();
+      else reject(new ApiError(request.response?.error ?? `Upload failed (${request.status})`, request.status, request.response));
+    };
+    request.onerror = () => reject(new ApiError('The connection dropped during the upload. Nothing was sent.', 0, null, true));
+    request.onabort = () => reject(new ApiError('Upload cancelled.', 0));
+    signal.addEventListener('abort', () => request.abort());
+    request.send(form);
+  });
+}

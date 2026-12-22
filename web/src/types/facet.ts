@@ -119,6 +119,7 @@ export interface ChatAttachment {
   id: string;
   url: string;
   name: string;
+  mime: string;
   size: number;
   /** Set only for images that can be shown inline. */
   width?: number;
