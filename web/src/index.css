@@ -363,3 +363,14 @@ input[type="range"].facet-slider.is-unset::-moz-range-thumb {
     --status-fg: var(--app-status-danger-fg);
   }
 }
+
+@keyframes portrait-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(1.5625%); } /* One pixel on the 64px portrait grid. */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-portrait-preview] > :is(canvas[data-plane="head"], canvas[data-plane="backHair"]) {
+    animation: portrait-bob 5s ease-in-out infinite;
+  }
+}

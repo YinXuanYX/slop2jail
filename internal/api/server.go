@@ -106,6 +106,8 @@ func (s *Server) buildRouter() chi.Router {
 		r.Post("/api/profiles/{id}/avatar", s.handleUploadAvatar)
 		r.Delete("/api/profiles/{id}/avatar", s.handleDeleteAvatar)
 		r.Get("/api/profiles/{id}/avatar", s.handleServeAvatar)
+		r.Put("/api/profiles/{id}/portrait", s.handlePortrait)
+		r.Get("/api/portraits/{version}", s.servePortrait)
 		r.Put("/api/profiles/{id}/avatar-style", s.handleUpdateAvatarStyle)
 		r.Delete("/api/profiles/{id}/avatar-style", s.handleResetAvatarStyle)
 

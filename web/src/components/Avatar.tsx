@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { baseAvatarSeed, buildAvatarSpec, defaultAvatarStyle, readAvatarStyle, type AvatarStyle } from '../lib/avatar';
+import { baseAvatarSeed, buildAvatarSpec, readAvatarStyle, type AvatarStyle } from '../lib/avatar';
 import { PlayerPortrait } from './PlayerPortrait';
 
 interface AvatarProps {
@@ -26,8 +26,10 @@ export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', classNam
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const spec = useMemo(() => buildAvatarSpec(baseAvatarSeed(seed), name), [seed, name]);
   const savedAppearance = useMemo(() => readAvatarStyle(seed), [seed]);
-  const style = appearance ?? savedAppearance ?? defaultAvatarStyle(seed || name);
-  const showImage = !appearance && !savedAppearance && hasAvatar && avatarUrl && avatarUrl !== failedUrl;
+  const style = appearance ?? savedAppearance;
+  const portrait = seed?.split('|player-v5|')[1];
+  const imageUrl = portrait ? '/api/portraits/' + encodeURIComponent(portrait) : hasAvatar ? avatarUrl : undefined;
+  const showImage = !style && imageUrl && imageUrl !== failedUrl;
 
   return (
     <div
@@ -37,14 +39,24 @@ export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', classNam
     >
       {showImage ? (
         <img
-          key={avatarUrl}
-          src={avatarUrl}
+          key={imageUrl}
+          style={portrait ? { imageRendering: 'pixelated' } : undefined}
+          src={imageUrl}
           alt={decorative ? '' : name}
           loading="lazy"
-          onError={() => setFailedUrl(avatarUrl)}
+          onError={() => setFailedUrl(imageUrl)}
           className="h-full w-full object-cover"
         />
-      ) : !emblem ? (
+      ) : !emblem && !style ? (
+        <svg viewBox="0 0 32 32" shapeRendering="crispEdges" className="h-full w-full"
+          role="img" aria-label={decorative ? undefined : name + ' has no avatar yet'}>
+          <rect width="32" height="32" fill="#ACA8D6" />
+          <path fill="#CCC8EC" d="M3 4h2v2H3zM26 7h2v2h-2zM4 19h2v2H4zM27 22h2v2h-2z" />
+          <path fill="#302A49" d="M2 32v-3h2v-2h3v-2h5v-2h-2v-2H8v-4H7v-7h1V7h2V5h3V4h6v1h3v2h2v3h1v7h-1v4h-2v2h-2v2h5v2h3v2h2v3z" />
+          <path fill="#4A4268" d="M9 11h1V8h2V7h8v1h2v3h1v6h-1v3h-2v2h-8v-2h-2v-3H9zM5 32v-2h2v-2h5v-1h8v1h5v2h2v2z" />
+          <path fill="#FFF2D4" d="M11 10h2V9h6v1h2v5h-2v1h-2v1h-3v-3h2v-1h2v-2h-4v2h-3zM14 18h3v3h-3z" />
+        </svg>
+      ) : !emblem && style ? (
         <PlayerPortrait style={style} palette={spec} name={name} decorative={decorative} />
       ) : (
         <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={decorative ? undefined : name}>
