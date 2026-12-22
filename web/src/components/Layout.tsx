@@ -101,9 +101,12 @@ function MemberIdentity({ member, connected }: { member: Member | null; connecte
 
 function StudioLayout({ children }: { children: ReactNode }) {
   const { member, isOnline, sseConnected, setQuickAddOpen, logout, effectiveMotion } = useApp();
+  const { pathname } = useLocation();
+  // Chat scrolls inside itself, so it gets the whole screen between the top bar and the navigation.
+  const fillsScreen = pathname === '/chat';
 
   return (
-    <div data-motion={effectiveMotion} className="studio flex min-h-[100dvh] flex-col">
+    <div data-motion={effectiveMotion} className={`studio flex flex-col ${fillsScreen ? 'h-[100dvh]' : 'min-h-[100dvh]'}`}>
       <header className="timber sticky top-0 z-30 lg:static">
         <div className="mx-auto flex h-14 w-full max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-6 lg:h-[72px] lg:px-10">
           <NavLink to="/" aria-label="Back to the desk" className="flex min-w-0 items-center rounded-lg">
@@ -134,7 +137,13 @@ function StudioLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mat min-w-0 flex-1 pb-[calc(5.5rem+max(0.75rem,env(safe-area-inset-bottom)))] lg:pb-32">
+      <main
+        className={`mat min-w-0 flex-1 ${
+          fillsScreen
+            ? 'flex min-h-0 flex-col pb-[calc(57px+max(0.75rem,env(safe-area-inset-bottom)))] lg:pb-[100px]'
+            : 'pb-[calc(5.5rem+max(0.75rem,env(safe-area-inset-bottom)))] lg:pb-32'
+        }`}
+      >
         {!isOnline && (
           <StatusBanner tone="warning" compact className="rounded-none border-x-0 border-t-0">
             <div className="flex items-center justify-center gap-2">
@@ -143,15 +152,19 @@ function StudioLayout({ children }: { children: ReactNode }) {
             </div>
           </StatusBanner>
         )}
-        <div className="mx-auto w-full max-w-[1320px] px-4 pt-6 sm:px-6 sm:pt-9 lg:px-10">
-          {children}
-          <div aria-hidden="true" className="mt-16 hidden items-end gap-5 lg:flex">
-            <span className="ruler flex-1" />
-            <span className="text-xs font-semibold tracking-[0.08em] text-[var(--print)]">
-              FACET // STUDIO 05
-            </span>
+        {fillsScreen ? (
+          <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:px-6 lg:pt-4">{children}</div>
+        ) : (
+          <div className="mx-auto w-full max-w-[1320px] px-4 pt-6 sm:px-6 sm:pt-9 lg:px-10">
+            {children}
+            <div aria-hidden="true" className="mt-16 hidden items-end gap-5 lg:flex">
+              <span className="ruler flex-1" />
+              <span className="text-xs font-semibold tracking-[0.08em] text-[var(--print)]">
+                FACET // STUDIO 05
+              </span>
+            </div>
           </div>
-        </div>
+        )}
       </main>
 
       <Dock />

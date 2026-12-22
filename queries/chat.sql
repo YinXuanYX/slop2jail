@@ -16,3 +16,16 @@ SELECT id, member_id, body, created_at FROM chat_messages WHERE id = ?;
 
 -- name: DeleteChatMessage :exec
 DELETE FROM chat_messages WHERE id = ?;
+
+-- name: CreateChatAttachment :exec
+INSERT INTO chat_attachments (id, message_id, name, mime, size, width, height)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- name: GetChatAttachment :one
+SELECT id, message_id, name, mime, size, width, height FROM chat_attachments WHERE id = ?;
+
+-- name: ListChatAttachments :many
+SELECT id, message_id, name, mime, size, width, height
+FROM chat_attachments
+WHERE message_id IN (sqlc.slice(message_ids))
+ORDER BY message_id, rowid;
