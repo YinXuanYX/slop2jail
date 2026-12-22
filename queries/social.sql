@@ -50,31 +50,34 @@ SET status = ?, resolution_note = ?, resolved_by = ?, resolved_at = ?
 WHERE id = ?
 RETURNING id, reporter_id, target_type, target_id, profile_id, reason, details, status, resolution_note, resolved_by, resolved_at, created_at;
 
--- name: ListTierPlacementsForMember :many
-SELECT tp.member_id, tp.profile_id, tp.tier, tp.position, tp.updated_at,
+-- name: ListGroupTiers :many
+SELECT gt.profile_id, gt.tier, gt.position,
        p.display_name, p.nickname, p.gender, p.avatar_seed, p.avatar_path,
        COALESCE(c.name, '') AS category_name,
        COALESCE(ps.rating_count, 0) AS rating_count
-FROM tier_placements tp
-JOIN profiles p ON p.id = tp.profile_id
+FROM group_tiers gt
+JOIN profiles p ON p.id = gt.profile_id
 LEFT JOIN categories c ON c.id = p.category_id
 LEFT JOIN profile_stats ps ON ps.profile_id = p.id
-WHERE tp.member_id = ? AND p.deleted_at IS NULL
-ORDER BY tp.tier ASC, tp.position ASC;
+WHERE p.deleted_at IS NULL
+ORDER BY gt.tier ASC, gt.position ASC;
 
--- name: ClearTierPlacementsForMember :exec
-DELETE FROM tier_placements WHERE member_id = ?;
+-- name: ListProfileIDsInTier :many
+SELECT gt.profile_id
+FROM group_tiers gt
+JOIN profiles p ON p.id = gt.profile_id
+WHERE gt.tier = ? AND p.deleted_at IS NULL
+ORDER BY gt.position ASC;
 
--- name: UpsertTierPlacement :exec
-INSERT INTO tier_placements (member_id, profile_id, tier, position, updated_at)
-VALUES (?, ?, ?, ?, ?)
-ON CONFLICT(member_id, profile_id) DO UPDATE SET
+-- name: UpsertGroupTier :exec
+INSERT INTO group_tiers (profile_id, tier, position)
+VALUES (?, ?, ?)
+ON CONFLICT(profile_id) DO UPDATE SET
     tier = excluded.tier,
-    position = excluded.position,
-    updated_at = excluded.updated_at;
+    position = excluded.position;
 
--- name: DeleteTierPlacement :exec
-DELETE FROM tier_placements WHERE member_id = ? AND profile_id = ?;
+-- name: DeleteGroupTier :exec
+DELETE FROM group_tiers WHERE profile_id = ?;
 
 -- name: ListAchievementDefinitions :many
 SELECT key, scope, title, description, rule_type, threshold, min_sample_size, icon, gated_by_formula, enabled, updated_at

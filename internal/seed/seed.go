@@ -229,7 +229,7 @@ func SeedDemo(ctx context.Context, store *db.Store) error {
 		})
 	}
 
-	// Seed a few personal tier placements for Aria
+	// Seed a few placements on the shared tier list
 	tierOrder := []struct {
 		idx  int
 		tier string
@@ -238,9 +238,8 @@ func SeedDemo(ctx context.Context, store *db.Store) error {
 		{0, "S", 0}, {1, "S", 1}, {3, "A", 0}, {9, "A", 1}, {2, "B", 0}, {5, "B", 1}, {6, "C", 0},
 	}
 	for _, tp := range tierOrder {
-		_ = q.UpsertTierPlacement(ctx, sqlcdb.UpsertTierPlacementParams{
-			MemberID: memberIDs[0], ProfileID: profileIDs[tp.idx],
-			Tier: tp.tier, Position: tp.pos, UpdatedAt: now.Format(time.RFC3339Nano),
+		_ = q.UpsertGroupTier(ctx, sqlcdb.UpsertGroupTierParams{
+			ProfileID: profileIDs[tp.idx], Tier: tp.tier, Position: tp.pos,
 		})
 	}
 

@@ -11,6 +11,7 @@ import (
 type Event struct {
 	Type      string `json:"type"`
 	ProfileID string `json:"profileId,omitempty"`
+	ChatID    int64  `json:"chatId,omitempty"`
 	At        string `json:"at"`
 }
 
@@ -51,11 +52,15 @@ func (h *Hub) Subscribe(memberID string) (<-chan Event, func()) {
 }
 
 func (h *Hub) Broadcast(eventType, profileID string) {
-	ev := Event{
-		Type:      eventType,
-		ProfileID: profileID,
-		At:        time.Now().UTC().Format(time.RFC3339),
-	}
+	h.send(Event{Type: eventType, ProfileID: profileID})
+}
+
+func (h *Hub) BroadcastChat(eventType string, messageID int64) {
+	h.send(Event{Type: eventType, ChatID: messageID})
+}
+
+func (h *Hub) send(ev Event) {
+	ev.At = time.Now().UTC().Format(time.RFC3339)
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for c := range h.clients {

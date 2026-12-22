@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Compass, LogOut, MoreHorizontal, PackageOpen, Plus, WifiOff, X } from 'lucide-react';
+import { Compass, LogOut, MessagesSquare, MoreHorizontal, PackageOpen, Plus, WifiOff, X, type LucideIcon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Member } from '../types/facet';
 import { FacetLogo } from './FacetLogo';
@@ -10,12 +10,13 @@ import { destinations, type Route } from './tabletop/tabletopConfig';
 import { Dialog } from './ui/Dialog';
 import { StatusBanner } from './ui/StatusBanner';
 
-type NavRoute = '/' | '/gacha' | Route;
+type NavRoute = '/' | '/chat' | '/gacha' | Route;
 
 /** Same order as the dock on the desk, so nothing moves when an object is opened. */
 const NAV_ROUTES: readonly NavRoute[] = [
   '/',
   '/dashboard',
+  '/chat',
   '/people',
   '/random',
   '/gacha',
@@ -29,18 +30,38 @@ const NAV_ROUTES: readonly NavRoute[] = [
 
 function navItem(to: NavRoute) {
   if (to === '/') return { to, label: 'Desk', icon: Compass, adminOnly: false };
+  if (to === '/chat') return { to, label: 'Chat', icon: MessagesSquare, adminOnly: false };
   if (to === '/gacha') return { to, label: 'Gacha', icon: PackageOpen, adminOnly: false };
   const destination = destinations.find((item) => item.to === to)!;
   return { ...destination, adminOnly: to === '/admin' };
 }
 
 const NAV = NAV_ROUTES.map(navItem);
-const MOBILE_PRIMARY_ROUTES: readonly NavRoute[] = ['/', '/dashboard', '/people', '/leaderboard'];
+const MOBILE_PRIMARY_ROUTES: readonly NavRoute[] = ['/', '/dashboard', '/chat', '/people'];
 const MOBILE_PRIMARY = MOBILE_PRIMARY_ROUTES.map(navItem);
 const MOBILE_MORE = NAV.filter((item) => !MOBILE_PRIMARY_ROUTES.includes(item.to));
 
 const mobileLinkClass =
   'app-nav-link flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-xs leading-none font-semibold focus-visible:outline-offset-0';
+
+export function UnreadDot() {
+  return (
+    <span className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-[#ff6b6b] shadow-[0_0_0_2px_var(--facet-surface)]">
+      <span className="sr-only">Unread messages</span>
+    </span>
+  );
+}
+
+function NavIcon({ to, icon: Icon, size }: { to: NavRoute; icon: LucideIcon; size: number }) {
+  const { chatUnread } = useApp();
+  const { pathname } = useLocation();
+  return (
+    <span className="relative">
+      <Icon aria-hidden="true" size={size} />
+      {to === '/chat' && chatUnread && pathname !== '/chat' && <UnreadDot />}
+    </span>
+  );
+}
 
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -148,7 +169,7 @@ function Dock() {
       aria-label="Primary navigation"
       className="dock fixed bottom-[22px] left-1/2 z-30 max-w-[calc(100%-24px)] -translate-x-1/2 max-lg:hidden"
     >
-      {items.map(({ to, label, icon: Icon }) => (
+      {items.map(({ to, label, icon }) => (
         <NavLink key={to} to={to} end={to === '/'}>
           {({ isActive }) => (
             <>
@@ -164,7 +185,7 @@ function Dock() {
                   }
                 />
               )}
-              <Icon aria-hidden="true" size={17} />
+              <NavIcon to={to} icon={icon} size={17} />
               <span>{label}</span>
             </>
           )}
@@ -199,9 +220,9 @@ function MobileNavigation() {
     <>
       <nav aria-label="Mobile navigation" className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-[var(--app-edge)] bg-[var(--facet-surface)] shadow-[0_-10px_24px_-12px_rgb(0_0_0/0.6)] lg:hidden">
         <div className="mx-auto grid min-h-14 max-w-lg grid-cols-5 gap-0.5 px-2 pt-1">
-          {MOBILE_PRIMARY.map(({ to, label, icon: Icon }) => (
+          {MOBILE_PRIMARY.map(({ to, label, icon }) => (
             <NavLink key={to} to={to} end={to === '/'} className={mobileLinkClass}>
-              <Icon aria-hidden="true" size={19} /> <span>{label}</span>
+              <NavIcon to={to} icon={icon} size={19} /> <span>{label}</span>
             </NavLink>
           ))}
           <button

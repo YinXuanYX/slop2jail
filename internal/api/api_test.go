@@ -494,18 +494,6 @@ func TestUploadsModerationMergeTiesTiersAndBackup(t *testing.T) {
 		t.Fatalf("expected two tied rank-1 entries, got %v", entries)
 	}
 
-	// Personal tier list privacy
-	resp, _ = c1.doJSON(http.MethodPut, "/api/tiers", map[string]any{
-		"placements": []map[string]any{{"profileId": idA, "tier": "S", "position": 0}},
-	})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("save tiers failed: %d", resp.StatusCode)
-	}
-	_, u2Tiers := c2.doJSON(http.MethodGet, "/api/tiers", nil)
-	if len(u2Tiers["tiers"].(map[string]any)["S"].([]any)) != 0 {
-		t.Fatalf("tier list leaked across members: %v", u2Tiers)
-	}
-
 	// Random draw exhaustion test
 	resp, draw := c1.doJSON(http.MethodGet, "/api/random?exclude="+idA+","+idB+","+idC, nil)
 	if resp.StatusCode != http.StatusOK || draw["exhausted"] != true {

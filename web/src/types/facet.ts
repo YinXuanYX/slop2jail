@@ -115,6 +115,19 @@ export interface CommentItem {
   updatedAt: string;
 }
 
+export interface ChatMessage {
+  id: number;
+  body: string;
+  author: AuthorView;
+  createdAt: string;
+}
+
+export interface ChatPage {
+  /** Oldest first. */
+  messages: ChatMessage[];
+  hasMore: boolean;
+}
+
 export interface ProfileBadge {
   key: string;
   title: string;

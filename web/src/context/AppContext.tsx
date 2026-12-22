@@ -4,6 +4,7 @@ import { applyTheme } from '../lib/theme';
 import type {
   AppSettings,
   AuthMeResponse,
+  ChatPage,
   Category,
   Member,
   MotionMode,
@@ -13,7 +14,13 @@ import type {
 export interface LiveEvent {
   type: string;
   profileId?: string;
+  chatId?: number;
   at: string;
+}
+
+/** False for chat and tier list events, which leave profiles, ratings and achievements untouched. */
+export function changesRoster(ev: LiveEvent): boolean {
+  return !ev.type.startsWith('chat_') && ev.type !== 'tiers_updated';
 }
 
 export interface ToastItem {
@@ -42,6 +49,8 @@ interface AppContextValue {
   toasts: ToastItem[];
   dismissToast: (id: string) => void;
   subscribeLive: (fn: (ev: LiveEvent) => void) => () => void;
+  chatUnread: boolean;
+  markChatRead: () => void;
 }
 
 const DEFAULT_PREFS: Preferences = {
@@ -82,6 +91,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [osReducedMotion, setOsReducedMotion] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
+
+  const [latestChatId, setLatestChatId] = useState(0);
+  const [readChatId, setReadChatId] = useState(0);
 
   const listenersRef = useRef<Set<(ev: LiveEvent) => void>>(new Set());
   const committedPrefsRef = useRef<Preferences>(preferences);
@@ -232,6 +244,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authenticated, isOnline, refreshAuth]);
 
+  const chatReadKey = member ? `facet_chat_read_${member.id}` : null;
+
+  useEffect(() => {
+    if (!chatReadKey) return;
+    try {
+      setReadChatId(Number(localStorage.getItem(chatReadKey)) || 0);
+    } catch {
+      // Without storage, everything counts as unread once per visit.
+    }
+  }, [chatReadKey]);
+
+  // Runs on every reconnect too, so messages sent while this device was away still show as unread.
+  useEffect(() => {
+    if (!sseConnected) return;
+    void apiFetch<ChatPage>('/api/chat?limit=1')
+      .then((page) => setLatestChatId((prev) => Math.max(prev, page.messages.at(-1)?.id ?? 0)))
+      .catch(() => undefined);
+    return subscribeLive((ev) => {
+      const id = ev.chatId;
+      if (ev.type === 'chat_message' && id) setLatestChatId((prev) => Math.max(prev, id));
+    });
+  }, [sseConnected, subscribeLive]);
+
+  const markChatRead = useCallback(() => {
+    if (!chatReadKey || latestChatId <= readChatId) return;
+    setReadChatId(latestChatId);
+    try {
+      localStorage.setItem(chatReadKey, String(latestChatId));
+    } catch {
+      // ignore
+    }
+  }, [chatReadKey, latestChatId, readChatId]);
+
   // Drains the latest-pending preference target so only one PUT is ever in flight.
   const drainPreferenceWrites = useCallback(async () => {
     while (pendingPrefsRef.current) {
@@ -304,6 +349,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAuthenticated(false);
     setMember(null);
     setCategories([]);
+    setLatestChatId(0);
+    setReadChatId(0);
     try {
       sessionStorage.clear();
       localStorage.removeItem('facet_people_state');
@@ -343,6 +390,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toasts,
       dismissToast,
       subscribeLive,
+      chatUnread: latestChatId > readChatId,
+      markChatRead,
     }),
     [
       loading,
@@ -363,6 +412,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toasts,
       dismissToast,
       subscribeLive,
+      latestChatId,
+      readChatId,
+      markChatRead,
     ],
   );
 

@@ -77,6 +77,7 @@
 .desk-action:not(.facet-btn-primary) { background: var(--glass); }
 .desk-action:hover { border-color: var(--facet-accent); }
 .desk-action svg { width: 16px; height: 16px; }
+.desk-icon { position: relative; }
 .desk-account { padding: 0 13px 0 6px; gap: 14px; }
 .desk-avatar {
   display: grid;
@@ -210,7 +211,7 @@
 }
 @media (max-width: 810px), (max-height: 540px) {
   .desk-action { padding: 0; width: 40px; }
-  .desk-action:not(.desk-account) span { display: none; }
+  .desk-action:not(.desk-account) > span:not(.desk-icon) { display: none; }
   .desk-account { width: 68px; gap: 9px; }
   .desk-header { padding-top: max(12px, env(safe-area-inset-top)); }
   .desk-dock { margin-bottom: max(12px, env(safe-area-inset-bottom)); }
@@ -224,6 +225,8 @@
   .desk-summary { flex-shrink: 0; }
   .desk-meter { display: none; }
   .desk-actions { gap: 6px; }
+  /* The dock below already has it, and the logo needs the room. */
+  .desk-action[href='/dashboard'] { display: none; }
   .desk-dock { padding: 5px; flex-wrap: wrap; justify-content: center; }
   .desk-dock button { flex: 1 0 20%; min-width: 0; font-size: 10px; padding: 0 2px; height: 46px; }
   .desk-dock:has(button:first-of-type:nth-last-of-type(8)) button { flex-basis: 25%; }

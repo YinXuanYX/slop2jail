@@ -515,12 +515,12 @@ func (s *Server) handleMergeExecute(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Move score revisions, comments, tags, and non-conflicting tier placements
+	// Move score revisions, comments, tags, and the tier placement unless the target already has one
 	_, _ = tx.ExecContext(r.Context(), `UPDATE score_revisions SET profile_id = ? WHERE profile_id = ?`, target.ID, source.ID)
 	_, _ = tx.ExecContext(r.Context(), `UPDATE discussion_comments SET profile_id = ? WHERE profile_id = ?`, target.ID, source.ID)
 	_, _ = tx.ExecContext(r.Context(), `INSERT OR IGNORE INTO profile_tags (profile_id, tag_id) SELECT ?, tag_id FROM profile_tags WHERE profile_id = ?`, target.ID, source.ID)
-	_, _ = tx.ExecContext(r.Context(), `INSERT OR IGNORE INTO tier_placements (member_id, profile_id, tier, position, updated_at) SELECT member_id, ?, tier, position, updated_at FROM tier_placements WHERE profile_id = ?`, target.ID, source.ID)
-	_, _ = tx.ExecContext(r.Context(), `DELETE FROM tier_placements WHERE profile_id = ?`, source.ID)
+	_, _ = tx.ExecContext(r.Context(), `UPDATE OR IGNORE group_tiers SET profile_id = ? WHERE profile_id = ?`, target.ID, source.ID)
+	_ = q.DeleteGroupTier(r.Context(), source.ID)
 
 	// Soft-delete source first (releases UNIQUE linked_member_id constraint cleanly)
 	if err := q.SoftDeleteProfile(r.Context(), sqlcdb.SoftDeleteProfileParams{

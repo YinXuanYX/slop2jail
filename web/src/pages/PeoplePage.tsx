@@ -500,7 +500,7 @@ export function PeoplePage() {
   const rangeEnd = Math.min(total, page * PAGE_SIZE);
   const reducedMotion = effectiveMotion === 'reduced';
   const skeletonPulse = reducedMotion ? '' : 'animate-pulse';
-  const objectStats = useMemo<StudioStats>(
+  const objectStats = useMemo<Partial<StudioStats>>(
     () => ({
       summary: {
         totalProfiles: total,
@@ -509,9 +509,9 @@ export function PeoplePage() {
         trendWindowDays: 0,
         overallFormulaStatus: '',
       },
-      achievements: [],
+      people: profiles.filter((p) => p.stats.ratingCount > 0).slice(0, 1),
     }),
-    [total],
+    [total, profiles],
   );
   const pageScrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
 

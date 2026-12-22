@@ -35,6 +35,13 @@ type Category struct {
 	CreatedAt string `json:"created_at"`
 }
 
+type ChatMessage struct {
+	ID        int64  `json:"id"`
+	MemberID  string `json:"member_id"`
+	Body      string `json:"body"`
+	CreatedAt string `json:"created_at"`
+}
+
 type DiscussionComment struct {
 	ID               string         `json:"id"`
 	ProfileID        string         `json:"profile_id"`
@@ -46,6 +53,53 @@ type DiscussionComment struct {
 	ModeratedBy      sql.NullString `json:"moderated_by"`
 	CreatedAt        string         `json:"created_at"`
 	UpdatedAt        string         `json:"updated_at"`
+}
+
+type GachaCollection struct {
+	MemberID      string `json:"member_id"`
+	ProfileID     string `json:"profile_id"`
+	Copies        int64  `json:"copies"`
+	HighestRarity int64  `json:"highest_rarity"`
+	FirstPulledAt string `json:"first_pulled_at"`
+	LastPulledAt  string `json:"last_pulled_at"`
+}
+
+type GachaPityState struct {
+	MemberID    string `json:"member_id"`
+	BannerKey   string `json:"banner_key"`
+	Pity5       int64  `json:"pity_5"`
+	Pity4       int64  `json:"pity_4"`
+	Guaranteed5 int64  `json:"guaranteed_5"`
+	Guaranteed4 int64  `json:"guaranteed_4"`
+	TotalPulls  int64  `json:"total_pulls"`
+	Total5Stars int64  `json:"total_5_stars"`
+	Total4Stars int64  `json:"total_4_stars"`
+	UpdatedAt   string `json:"updated_at"`
+}
+
+type GachaPull struct {
+	ID            string          `json:"id"`
+	MemberID      string          `json:"member_id"`
+	BannerKey     string          `json:"banner_key"`
+	BatchID       string          `json:"batch_id"`
+	Rarity        int64           `json:"rarity"`
+	ItemKind      string          `json:"item_kind"`
+	ProfileID     sql.NullString  `json:"profile_id"`
+	KeepsakeKey   string          `json:"keepsake_key"`
+	ItemName      string          `json:"item_name"`
+	OverallScore  sql.NullFloat64 `json:"overall_score"`
+	IsFeatured    int64           `json:"is_featured"`
+	WasGuaranteed int64           `json:"was_guaranteed"`
+	Constellation int64           `json:"constellation"`
+	Pity5AtPull   int64           `json:"pity_5_at_pull"`
+	Pity4AtPull   int64           `json:"pity_4_at_pull"`
+	CreatedAt     string          `json:"created_at"`
+}
+
+type GroupTier struct {
+	ProfileID string `json:"profile_id"`
+	Tier      string `json:"tier"`
+	Position  int64  `json:"position"`
 }
 
 type Invitation struct {
