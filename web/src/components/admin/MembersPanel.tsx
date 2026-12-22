@@ -120,7 +120,7 @@ export function MembersPanel() {
                 if (members.length === 0) setLoading(true);
                 void loadMembers();
               }}
-              className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+              className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
             >
               <RefreshCw aria-hidden="true" className="size-3.5" />
               Retry
@@ -131,12 +131,12 @@ export function MembersPanel() {
         </StatusBanner>
       )}
 
-      <section aria-label="Group members" className="app-panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-edge)] px-5 py-3.5">
+      <section aria-label="Group members" className="paper sheet overflow-hidden px-2 pt-1 pb-3 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mx-3 border-b-[3px] border-[var(--facet-text)] py-3 sm:mx-4">
           <div className="flex items-baseline gap-2.5">
-            <h2 className="font-display text-sm font-bold">Member Accounts</h2>
+            <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">Member Accounts</h2>
             {!loading && (
-              <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
+              <span className="text-[15px] text-[var(--facet-text-muted)]">
                 {activeCount} active · {members.length} total
               </span>
             )}
@@ -144,7 +144,7 @@ export function MembersPanel() {
           <button
             type="button"
             onClick={() => void loadMembers()}
-            className="app-btn-ghost inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+            className="app-btn-ghost inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
           >
             <RefreshCw aria-hidden="true" className="size-3.5" />
             Refresh
@@ -167,7 +167,7 @@ export function MembersPanel() {
             ))}
           </div>
         ) : members.length === 0 ? (
-          <div className="px-5 py-8 text-sm text-[var(--facet-text-muted)]">
+          <div className="px-5 py-8 text-[15px] text-[var(--facet-text-muted)]">
             No member accounts found.
           </div>
         ) : (
@@ -179,14 +179,14 @@ export function MembersPanel() {
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-display text-sm font-bold text-[var(--facet-text)]">
+                      <span className="font-display text-[15px] font-bold text-[var(--facet-text)]">
                         {item.displayName}
                       </span>
-                      <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
+                      <span className="text-[15px] text-[var(--facet-text-muted)]">
                         @{item.username}
                       </span>
                       {isSelf && (
-                        <span className="font-mono-score rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--facet-text-muted)]">
+                        <span className="rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-sm font-medium text-[var(--facet-text-muted)]">
                           You
                         </span>
                       )}
@@ -194,21 +194,21 @@ export function MembersPanel() {
                         data-tone={item.role === 'admin' ? 'info' : undefined}
                         className={
                           item.role === 'admin'
-                            ? 'app-status-colors font-mono-score rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase'
-                            : 'font-mono-score rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-[11px] uppercase text-[var(--facet-text-muted)]'
+                            ? 'app-status-colors rounded-md border px-2 py-0.5 text-sm font-semibold uppercase'
+                            : 'rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-sm uppercase text-[var(--facet-text-muted)]'
                         }
                       >
                         {item.role}
                       </span>
                       <span
                         data-tone={item.isActive ? 'success' : 'danger'}
-                        className="app-status-colors font-mono-score rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                        className="app-status-colors rounded-md border px-2 py-0.5 text-sm font-semibold"
                       >
                         {item.isActive ? 'Active' : 'Disabled'}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--facet-text-muted)]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--facet-text-muted)]">
                       {item.linkedProfileId ? (
                         <>
                           <Link2 aria-hidden="true" className="size-3.5 text-[var(--app-secondary-fg)]" />
@@ -233,7 +233,7 @@ export function MembersPanel() {
                         setRevokeError(null);
                         setRevokeTarget(item);
                       }}
-                      className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+                      className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
                     >
                       <LogOut aria-hidden="true" className="size-3.5" />
                       Revoke Sessions
@@ -244,7 +244,7 @@ export function MembersPanel() {
                       disabled={isSelf || busy}
                       title={isSelf ? 'You cannot deactivate your own admin account' : undefined}
                       onClick={() => void handleToggleActive(item)}
-                      className={`inline-flex min-h-9 items-center gap-1.5 px-3 text-xs ${
+                      className={`inline-flex min-h-9 items-center gap-1.5 px-3 text-sm ${
                         item.isActive ? 'app-btn-danger' : 'app-btn-secondary'
                       }`}
                     >
@@ -280,7 +280,7 @@ export function MembersPanel() {
               type="button"
               disabled={revokingSessions}
               onClick={handleCloseRevokeDialog}
-              className="app-btn-secondary min-h-10 px-4 text-sm"
+              className="app-btn-secondary min-h-10 px-4 text-[15px]"
             >
               Cancel
             </button>
@@ -288,7 +288,7 @@ export function MembersPanel() {
               type="button"
               disabled={revokingSessions}
               onClick={() => void handleConfirmRevokeSessions()}
-              className="app-btn-danger min-h-10 px-4 text-sm"
+              className="app-btn-danger min-h-10 px-4 text-[15px]"
             >
               {revokingSessions ? 'Revoking...' : 'Revoke Sessions'}
             </button>
@@ -296,8 +296,8 @@ export function MembersPanel() {
         )}
       >
         {revokeTarget && (
-          <div className="space-y-3 text-sm">
-            <div className="app-panel-subtle space-y-1 p-3.5 text-xs">
+          <div className="space-y-3 text-[15px]">
+            <div className="app-panel-subtle space-y-1 p-3.5 text-sm">
               <div className="font-semibold text-[var(--facet-text)]">
                 {revokeTarget.displayName}{' '}
                 <span className="font-mono-score font-normal text-[var(--facet-text-muted)]">

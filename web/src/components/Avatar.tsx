@@ -15,11 +15,11 @@ interface AvatarProps {
 }
 
 const SIZE_CLASSES: Record<NonNullable<AvatarProps['size']>, string> = {
-  xs: 'w-8 h-8 text-xs rounded-lg',
-  sm: 'w-10 h-10 text-xs rounded-[10px]',
-  md: 'w-14 h-14 text-base rounded-xl',
-  lg: 'w-20 h-20 text-xl rounded-2xl',
-  xl: 'w-28 h-28 text-2xl rounded-2xl',
+  xs: 'w-9 h-9 text-xs',
+  sm: 'w-11 h-11 text-xs',
+  md: 'w-16 h-16 text-base',
+  lg: 'w-24 h-24 text-xl',
+  xl: 'w-32 h-32 text-2xl',
 };
 
 export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', className = '', decorative = false, appearance, emblem = false }: AvatarProps) {
@@ -31,7 +31,7 @@ export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', classNam
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] ${SIZE_CLASSES[size]} ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-[4px] shadow-[0_0_0_1px_rgb(0_0_0/0.28)] bg-[var(--facet-surface-elevated)] ${SIZE_CLASSES[size]} ${className}`}
       aria-label={decorative ? undefined : `${name} avatar`}
       aria-hidden={decorative || undefined}
     >

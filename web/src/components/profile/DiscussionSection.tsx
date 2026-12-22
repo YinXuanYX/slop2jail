@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { MessageSquare, Send, Shield } from 'lucide-react';
+import { Send, Shield } from 'lucide-react';
 import { apiFetch, ApiError } from '../../lib/api';
 import { StatusBanner } from '../ui/StatusBanner';
 import type { CommentItem } from '../../types/facet';
@@ -99,20 +99,15 @@ export function DiscussionSection({
   };
 
   return (
-    <section className={`app-panel flex flex-col overflow-hidden ${className}`}>
-      <header className="flex items-center justify-between gap-2 border-b border-[var(--app-edge)] px-5 py-3.5">
-        <h2 className="font-display flex items-center gap-2 text-base font-bold">
-          <MessageSquare aria-hidden="true" className="size-4 text-[var(--app-secondary-fg)]" />
-          Discussion
-        </h2>
-        <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-          {comments.length}
-        </span>
+    <section className={`paper sheet flex flex-col px-5 pt-4 pb-5 sm:px-7 sm:pt-6 sm:pb-7 ${className}`}>
+      <header className="flex items-center justify-between gap-2 border-b-[3px] border-[var(--facet-text)] pb-3">
+        <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">Discussion</h2>
+        <span className="font-mono-score text-xl font-bold">{comments.length}</span>
       </header>
 
-      <div className="max-h-[420px] flex-1 divide-y divide-[var(--app-edge)] overflow-y-auto">
+      <div className="max-h-[460px] flex-1 divide-y divide-[var(--app-edge)] overflow-y-auto">
         {comments.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-[var(--facet-text-muted)]">
+          <p className="py-6 text-[15px] text-[var(--facet-text-muted)]">
             Start the conversation about {profileName}.
           </p>
         ) : (
@@ -121,25 +116,25 @@ export function DiscussionSection({
             const editTextareaId = `${idPrefix}-edit-${comment.id}`;
 
             return (
-              <div key={comment.id} className="space-y-2 px-5 py-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div key={comment.id} className="space-y-1.5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[15px]">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-semibold text-[var(--facet-text)]">
                       {comment.author.isAnonymous ? 'Anonymous' : comment.author.displayName}
                     </span>
                     {comment.author.isAnonymous && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[var(--app-edge)] bg-[var(--app-status-info-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--app-secondary-fg)]">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[var(--app-edge)] bg-[var(--app-status-info-bg)] px-1.5 py-0.5 text-xs font-medium text-[var(--app-secondary-fg)]">
                         <Shield aria-hidden="true" className="size-2.5" />
                         Hidden
                       </span>
                     )}
                     {comment.author.isMine && (
-                      <span className="rounded-md bg-[var(--app-accent-tint)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-accent-tint-fg)]">
+                      <span className="rounded-md bg-[var(--app-accent-tint)] px-1.5 py-0.5 text-xs font-semibold text-[var(--app-accent-tint-fg)]">
                         You
                       </span>
                     )}
                   </div>
-                  <time className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
+                  <time className="text-sm text-[var(--facet-text-muted)]">
                     {new Date(comment.createdAt).toLocaleString()}
                   </time>
                 </div>
@@ -165,7 +160,7 @@ export function DiscussionSection({
                     )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--facet-text-muted)]">
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--facet-text-muted)]">
                         <input
                           type="checkbox"
                           checked={editingCommentAnon}
@@ -198,7 +193,7 @@ export function DiscussionSection({
                 ) : (
                   <>
                     <p
-                      className={`text-sm leading-relaxed [overflow-wrap:anywhere] ${
+                      className={`text-[17px] leading-relaxed [overflow-wrap:anywhere] ${
                         comment.moderatedRemoved ? 'italic text-[var(--facet-text-muted)]' : 'text-[var(--facet-text)]'
                       }`}
                     >
@@ -220,14 +215,14 @@ export function DiscussionSection({
                         <button
                           type="button"
                           onClick={() => startEditing(comment)}
-                          className="app-btn-ghost min-h-8 px-2 text-xs font-medium"
+                          className="app-btn-ghost min-h-9 px-2 text-sm font-medium"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => onRequestDelete(comment)}
-                          className="app-btn-ghost min-h-8 px-2 text-xs font-medium text-[var(--app-status-danger-fg)] hover:text-[var(--app-status-danger-fg)]"
+                          className="app-btn-ghost min-h-9 px-2 text-sm font-medium text-[var(--app-status-danger-fg)] hover:text-[var(--app-status-danger-fg)]"
                         >
                           Delete
                         </button>
@@ -236,7 +231,7 @@ export function DiscussionSection({
                     <button
                       type="button"
                       onClick={() => onReportComment(comment.id)}
-                      className="app-btn-ghost min-h-8 px-2 text-xs font-medium"
+                      className="app-btn-ghost min-h-9 px-2 text-sm font-medium"
                     >
                       Report
                     </button>
@@ -244,7 +239,7 @@ export function DiscussionSection({
                       <button
                         type="button"
                         onClick={() => onModerateComment(comment.id)}
-                        className="app-btn-ghost min-h-8 px-2 text-xs font-medium text-[var(--app-status-danger-fg)] hover:text-[var(--app-status-danger-fg)]"
+                        className="app-btn-ghost min-h-9 px-2 text-sm font-medium text-[var(--app-status-danger-fg)] hover:text-[var(--app-status-danger-fg)]"
                       >
                         Moderate
                       </button>
@@ -259,7 +254,7 @@ export function DiscussionSection({
 
       <form
         onSubmit={handlePostComment}
-        className="space-y-2.5 border-t border-[var(--app-edge)] bg-[var(--facet-bg)]/45 px-5 py-4"
+        className="space-y-3 border-t border-[var(--app-edge-strong)] pt-4"
       >
         <label htmlFor={`${idPrefix}-new-comment`} className="sr-only">
           Write a comment about {profileName}
@@ -271,7 +266,7 @@ export function DiscussionSection({
           value={commentBody}
           onChange={(e) => setCommentBody(e.target.value)}
           placeholder="Write a comment..."
-          className="app-input w-full resize-y p-3 text-sm placeholder:text-[var(--facet-text-muted)]"
+          className="app-input w-full resize-y p-3 text-[15px] placeholder:text-[var(--facet-text-muted)]"
         />
 
         {postError && (
@@ -281,7 +276,7 @@ export function DiscussionSection({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--facet-text-muted)]">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--facet-text-muted)]">
             <input
               type="checkbox"
               checked={commentAnon}
@@ -293,7 +288,7 @@ export function DiscussionSection({
           <button
             type="submit"
             disabled={posting || !commentBody.trim()}
-            className="app-btn-primary inline-flex min-h-10 items-center gap-1.5 px-4 text-xs"
+            className="app-btn-primary inline-flex min-h-11 items-center gap-1.5 px-5 text-[15px]"
           >
             <Send aria-hidden="true" className="size-3.5" />
             {posting ? 'Posting...' : 'Post'}

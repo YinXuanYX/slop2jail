@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
@@ -14,16 +13,16 @@ import { GroupConfigPanel } from '../components/admin/GroupConfigPanel';
 type AdminSection = 'invites' | 'members' | 'reports' | 'merge' | 'config';
 
 export function AdminPage() {
-  const { member, effectiveMotion } = useApp();
+  const { member } = useApp();
   const [section, setSection] = useState<AdminSection>('invites');
   const [openReportsCount, setOpenReportsCount] = useState<number | undefined>(undefined);
   const [latestInvite, setLatestInvite] = useState<LatestInvite | null>(null);
 
   if (member?.role !== 'admin') {
     return (
-      <div className="mx-auto w-full max-w-[1120px] space-y-6">
+      <div className="space-y-8">
         <PageHeader
-          title="Admin Console"
+          title="Admin"
           description="Restricted to group administrators."
         />
         <StatusBanner
@@ -45,18 +44,12 @@ export function AdminPage() {
     );
   }
 
-  const reducedMotion = effectiveMotion === 'reduced';
-
   return (
-    <motion.div
-      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16, ease: 'easeOut' }}
-      className="mx-auto w-full max-w-[1120px] space-y-6"
-    >
+    <div className="space-y-8">
       <PageHeader
-        title="Admin Console"
-        description="Manage single-use invites, member access, moderation reports, duplicate profile merges, and group settings."
+        title="Admin"
+        object="/admin"
+        description="Who gets in, what stays up, and how the group is set up."
       />
 
       <SegmentedControl<AdminSection>
@@ -86,6 +79,6 @@ export function AdminPage() {
         {section === 'merge' && <MergePanel />}
         {section === 'config' && <GroupConfigPanel />}
       </div>
-    </motion.div>
+    </div>
   );
 }

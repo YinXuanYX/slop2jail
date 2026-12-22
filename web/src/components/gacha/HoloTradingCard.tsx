@@ -240,11 +240,11 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
               ))}
             </div>
             {card.isNew ? (
-              <span className="rounded-full bg-[var(--facet-accent)] px-1.5 py-0.5 text-[9px] font-extrabold text-[#0b0b10] leading-none">
+              <span className="rounded-full bg-[var(--facet-accent)] px-1.5 py-0.5 text-[11px] font-extrabold text-[#0b0b10] leading-none">
                 NEW
               </span>
             ) : card.constellation !== undefined ? (
-              <span className="rounded-full bg-white/15 border border-white/20 px-1.5 py-0.5 text-[9px] font-mono-score font-bold text-white leading-none">
+              <span className="rounded-full bg-white/15 border border-white/20 px-1.5 py-0.5 text-[11px] font-mono-score font-bold text-white leading-none">
                 C{card.constellation}
               </span>
             ) : null}
@@ -257,7 +257,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
               emblem={card.itemType === 'keepsake'}
               avatarUrl={card.avatarUrl}
               hasAvatar={Boolean(card.avatarUrl)}
-              size="md"
+              className="!aspect-square !h-auto !w-[78%]"
             />
           </div>
 
@@ -265,7 +265,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
             <div className="truncate font-display text-xs font-bold text-white leading-tight">
               {card.name}{' '}<GenderIcon gender={card.gender} />
             </div>
-            <div className={`font-mono-score text-[10px] font-bold leading-tight ${theme.ptsText}`}>
+            <div className={`font-mono-score text-xs font-bold leading-tight ${theme.ptsText}`}>
               {card.overallMarks !== undefined ? `${card.overallMarks.toFixed(1)} PTS` : 'KEEPSAKE'}
             </div>
           </div>
@@ -310,12 +310,12 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
                 <Star key={i} className={`h-3.5 w-3.5 ${theme.starColor}`} />
               ))}
               {card.wasRateUp && (
-                <span className="ml-1.5 rounded bg-amber-400/25 border border-amber-300/50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200">
+                <span className="ml-1.5 rounded bg-amber-400/25 border border-amber-300/50 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-200">
                   Rate-Up
                 </span>
               )}
               {card.wasGuaranteed && (
-                <span className="ml-1 rounded bg-emerald-400/20 border border-emerald-300/45 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-200">
+                <span className="ml-1 rounded bg-emerald-400/20 border border-emerald-300/45 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-200">
                   Guaranteed
                 </span>
               )}
@@ -327,7 +327,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
 
           {card.overallMarks !== undefined ? (
             <div className={`shrink-0 rounded-xl px-2.5 py-1 border text-right ${theme.ptsPill}`}>
-              <div className="text-[8px] font-mono-score uppercase tracking-widest opacity-80 leading-none">
+              <div className="text-[11px] font-mono-score uppercase tracking-widest opacity-80 leading-none">
                 PTS
               </div>
               <div className="font-mono-score text-lg font-extrabold leading-tight">
@@ -335,7 +335,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
               </div>
             </div>
           ) : (
-            <span className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-mono-score font-bold ${theme.badgeBg}`}>
+            <span className={`shrink-0 rounded-lg border px-2 py-1 text-xs font-mono-score font-bold ${theme.badgeBg}`}>
               {card.rarity}★ ITEM
             </span>
           )}
@@ -355,13 +355,13 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
 
           <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1">
             {card.isNew && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--facet-accent)] px-2 py-0.5 text-[10px] font-extrabold text-[#0b0b10] shadow">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--facet-accent)] px-2 py-0.5 text-xs font-extrabold text-[#0b0b10] shadow">
                 <Sparkles className="h-2.5 w-2.5" />
                 NEW
               </span>
             )}
             {card.constellation !== undefined && (
-              <span className="rounded-full bg-black/65 border border-white/25 px-2 py-0.5 text-[10px] font-mono-score font-bold text-white backdrop-blur-sm">
+              <span className="rounded-full bg-black/65 border border-white/25 px-2 py-0.5 text-xs font-mono-score font-bold text-white backdrop-blur-sm">
                 C{card.constellation}
               </span>
             )}
@@ -382,7 +382,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
               emblem={card.itemType === 'keepsake'}
               avatarUrl={card.avatarUrl}
               hasAvatar={Boolean(card.avatarUrl)}
-              size="xl"
+              className="!size-44 sm:!size-52"
             />
           </div>
         </div>
@@ -393,7 +393,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
               <div className="flex-1 space-y-1.5 min-w-0">
                 {topAttrs.map((attr) => (
                   <div key={attr.label} className="space-y-0.5">
-                    <div className="flex items-center justify-between text-[10px] font-mono-score">
+                    <div className="flex items-center justify-between text-xs font-mono-score">
                       <span className="text-white/70 font-semibold">{attr.label}</span>
                       <span className={`${theme.ptsText} font-bold`}>{attr.val.toFixed(1)}</span>
                     </div>
@@ -415,7 +415,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
           )}
         </div>
 
-        <div className="relative z-10 mt-2 flex items-center justify-between text-[10px] font-mono-score text-white/55">
+        <div className="relative z-10 mt-2 flex items-center justify-between text-xs font-mono-score text-white/55">
           <span>
             {card.serialCode || (card.itemType === 'profile' ? 'FACET · PROFILE' : 'FACET · KEEPSAKE')}
           </span>
