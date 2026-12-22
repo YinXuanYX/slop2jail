@@ -12,7 +12,8 @@ import { StatusBanner } from './ui/StatusBanner';
 
 type NavRoute = '/' | '/gacha' | Route;
 
-const PRIMARY_ROUTES: readonly NavRoute[] = [
+/** Same order as the dock on the desk, so nothing moves when an object is opened. */
+const NAV_ROUTES: readonly NavRoute[] = [
   '/',
   '/dashboard',
   '/people',
@@ -22,9 +23,9 @@ const PRIMARY_ROUTES: readonly NavRoute[] = [
   '/versus',
   '/tiers',
   '/achievements',
+  '/settings',
+  '/admin',
 ];
-
-const UTILITY_ROUTES: readonly NavRoute[] = ['/settings', '/admin'];
 
 function navItem(to: NavRoute) {
   if (to === '/') return { to, label: 'Desk', icon: Compass, adminOnly: false };
@@ -33,23 +34,19 @@ function navItem(to: NavRoute) {
   return { ...destination, adminOnly: to === '/admin' };
 }
 
-const PRIMARY_NAV = PRIMARY_ROUTES.map(navItem);
-const UTILITY_NAV = UTILITY_ROUTES.map(navItem);
-const ALL_NAV = [...PRIMARY_NAV, ...UTILITY_NAV];
+const NAV = NAV_ROUTES.map(navItem);
 const MOBILE_PRIMARY_ROUTES: readonly NavRoute[] = ['/', '/dashboard', '/people', '/leaderboard'];
 const MOBILE_PRIMARY = MOBILE_PRIMARY_ROUTES.map(navItem);
-const MOBILE_MORE = ALL_NAV.filter((item) => !MOBILE_PRIMARY_ROUTES.includes(item.to));
+const MOBILE_MORE = NAV.filter((item) => !MOBILE_PRIMARY_ROUTES.includes(item.to));
 
-const railLinkClass =
-  'app-nav-link flex min-h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium aria-[current=page]:font-semibold';
 const mobileLinkClass =
-  'app-nav-link flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] leading-none font-medium focus-visible:outline-offset-0';
+  'app-nav-link flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-xs leading-none font-semibold focus-visible:outline-offset-0';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   return (
     <>
-      {pathname === '/' ? children : <DashboardLayout>{children}</DashboardLayout>}
+      {pathname === '/' ? children : <StudioLayout>{children}</StudioLayout>}
       <GlobalOverlays />
     </>
   );
@@ -63,7 +60,7 @@ function MemberIdentity({ member, connected }: { member: Member | null; connecte
     <div className="flex min-w-0 items-center gap-2.5">
       <span
         aria-hidden="true"
-        className="relative grid size-8 shrink-0 place-items-center rounded-full border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] text-xs font-semibold text-[var(--app-secondary-fg)]"
+        className="relative grid size-9 shrink-0 place-items-center rounded-full border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] text-sm font-bold text-[var(--app-secondary-fg)]"
       >
         {initial}
         <span
@@ -73,111 +70,50 @@ function MemberIdentity({ member, connected }: { member: Member | null; connecte
         />
       </span>
       <div className="min-w-0" title={connected ? 'Live updates connected' : 'Reconnecting live updates'}>
-        <div className="truncate text-[13px] font-semibold">{member.displayName}</div>
-        <div className="truncate text-[11px] text-[var(--facet-text-muted)]">@{member.username}</div>
+        <div className="truncate text-sm font-semibold">{member.displayName}</div>
+        <div className="truncate text-xs text-[var(--facet-text-muted)]">@{member.username}</div>
         <span className="sr-only">{connected ? 'Live updates connected' : 'Reconnecting live updates'}</span>
       </div>
     </div>
   );
 }
 
-function DashboardLayout({ children }: { children: ReactNode }) {
-  const { member, isOnline, sseConnected, setQuickAddOpen, logout } = useApp();
-  const isAdmin = member?.role === 'admin';
-  const visibleUtility = UTILITY_NAV.filter((item) => isAdmin || !item.adminOnly);
+function StudioLayout({ children }: { children: ReactNode }) {
+  const { member, isOnline, sseConnected, setQuickAddOpen, logout, effectiveMotion } = useApp();
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[var(--facet-bg)] text-[var(--facet-text)]">
-      <aside className="hidden border-r border-[var(--app-edge)] bg-[var(--facet-surface)] px-3 py-4 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[220px] lg:flex-col">
-        <div className="px-2 pb-4">
-          <NavLink
-            to="/"
-            className="flex min-h-8 min-w-0 items-center rounded-[10px] focus-visible:outline-[var(--app-accent-fg)]"
-          >
+    <div data-motion={effectiveMotion} className="studio flex min-h-[100dvh] flex-col">
+      <header className="timber sticky top-0 z-30 lg:static">
+        <div className="mx-auto flex h-14 w-full max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-6 lg:h-[72px] lg:px-10">
+          <NavLink to="/" aria-label="Back to the desk" className="flex min-w-0 items-center rounded-lg">
             <FacetLogo size="sm" variant="rail" animate={false} />
           </NavLink>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setQuickAddOpen(true)}
-          className="app-btn-secondary flex min-h-9 w-full shrink-0 items-center justify-center gap-2 border-[var(--app-edge-strong)] bg-[var(--facet-surface-elevated)] px-3 text-[13px] transition-colors hover:border-[var(--app-accent-fg)]"
-        >
-          <Plus aria-hidden="true" className="size-4 text-[var(--app-accent-fg)]" />
-          <span>Quick Add</span>
-        </button>
-
-        <nav aria-label="Primary navigation" className="mt-4 min-h-0 flex-1 overflow-y-auto py-0.5">
-          <div className="space-y-0.5">
-            {PRIMARY_NAV.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} end={to === '/'} className={railLinkClass}>
-                {({ isActive }) => (
-                  <>
-                    <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    <span className="truncate">{label}</span>
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="ml-auto size-1.5 shrink-0 rounded-full bg-[var(--app-accent-fg)]"
-                      />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
+          <div className="flex items-center gap-3 sm:gap-5">
+            <button
+              type="button"
+              onClick={() => setQuickAddOpen(true)}
+              className="app-btn-primary inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3.5 text-sm"
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              <span>Quick Add</span>
+            </button>
+            <div className="hidden items-center gap-1.5 lg:flex">
+              <MemberIdentity member={member} connected={sseConnected} />
+              <button
+                type="button"
+                onClick={() => void logout()}
+                aria-label="Sign Out"
+                title="Sign Out"
+                className="app-btn-ghost grid size-9 shrink-0 place-items-center"
+              >
+                <LogOut aria-hidden="true" size={16} />
+              </button>
+            </div>
           </div>
-
-          <div className="my-3 border-t border-[var(--app-edge)]" />
-
-          <div className="space-y-0.5">
-            {visibleUtility.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} className={railLinkClass}>
-                {({ isActive }) => (
-                  <>
-                    <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    <span className="truncate">{label}</span>
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="ml-auto size-1.5 shrink-0 rounded-full bg-[var(--app-accent-fg)]"
-                      />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
-          </div>
-        </nav>
-
-        <div className="mt-3 flex shrink-0 items-center justify-between gap-2 border-t border-[var(--app-edge)] px-1 pt-3">
-          <MemberIdentity member={member} connected={sseConnected} />
-          <button
-            type="button"
-            onClick={() => void logout()}
-            aria-label="Sign Out"
-            title="Sign Out"
-            className="app-btn-ghost grid size-9 shrink-0 place-items-center"
-          >
-            <LogOut aria-hidden="true" size={15} />
-          </button>
         </div>
-      </aside>
-
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--app-edge)] bg-[var(--facet-surface)] px-4 lg:hidden">
-        <NavLink to="/" className="flex min-w-0 items-center rounded-[10px] focus-visible:outline-[var(--app-accent-fg)]">
-          <FacetLogo size="sm" variant="rail" animate={false} />
-        </NavLink>
-        <button
-          type="button"
-          onClick={() => setQuickAddOpen(true)}
-          className="app-btn-secondary inline-flex min-h-9 shrink-0 items-center gap-1.5 border-[var(--app-edge-strong)] bg-[var(--facet-surface-elevated)] px-3 text-xs transition-colors hover:border-[var(--app-accent-fg)]"
-        >
-          <Plus aria-hidden="true" className="size-3.5 text-[var(--app-accent-fg)]" />
-          <span>Quick Add</span>
-        </button>
       </header>
 
-      <main className="min-w-0 flex-1 pb-[calc(5rem+max(0.75rem,env(safe-area-inset-bottom)))] lg:pb-12 lg:pl-[220px]">
+      <main className="mat min-w-0 flex-1 pb-[calc(5.5rem+max(0.75rem,env(safe-area-inset-bottom)))] lg:pb-32">
         {!isOnline && (
           <StatusBanner tone="warning" compact className="rounded-none border-x-0 border-t-0">
             <div className="flex items-center justify-center gap-2">
@@ -186,13 +122,55 @@ function DashboardLayout({ children }: { children: ReactNode }) {
             </div>
           </StatusBanner>
         )}
-        <div className="mx-auto w-full max-w-[1380px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+        <div className="mx-auto w-full max-w-[1320px] px-4 pt-6 sm:px-6 sm:pt-9 lg:px-10">
           {children}
+          <div aria-hidden="true" className="mt-16 hidden items-end gap-5 lg:flex">
+            <span className="ruler flex-1" />
+            <span className="text-xs font-semibold tracking-[0.08em] text-[var(--print)]">
+              FACET // STUDIO 05
+            </span>
+          </div>
         </div>
       </main>
 
+      <Dock />
       <MobileNavigation />
     </div>
+  );
+}
+
+function Dock() {
+  const { member, effectiveMotion } = useApp();
+  const items = NAV.filter((item) => !item.adminOnly || member?.role === 'admin');
+
+  return (
+    <nav
+      aria-label="Primary navigation"
+      className="dock fixed bottom-[22px] left-1/2 z-30 max-w-[calc(100%-24px)] -translate-x-1/2 max-lg:hidden"
+    >
+      {items.map(({ to, label, icon: Icon }) => (
+        <NavLink key={to} to={to} end={to === '/'}>
+          {({ isActive }) => (
+            <>
+              {isActive && (
+                <motion.span
+                  aria-hidden="true"
+                  layoutId="dock-active"
+                  className="dock-active"
+                  transition={
+                    effectiveMotion === 'reduced'
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 420, damping: 36 }
+                  }
+                />
+              )}
+              <Icon aria-hidden="true" size={17} />
+              <span>{label}</span>
+            </>
+          )}
+        </NavLink>
+      ))}
+    </nav>
   );
 }
 
@@ -219,7 +197,7 @@ function MobileNavigation() {
 
   return (
     <>
-      <nav aria-label="Mobile navigation" className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-[var(--app-edge)] bg-[var(--facet-surface)] lg:hidden">
+      <nav aria-label="Mobile navigation" className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-[var(--app-edge)] bg-[var(--facet-surface)] shadow-[0_-10px_24px_-12px_rgb(0_0_0/0.6)] lg:hidden">
         <div className="mx-auto grid min-h-14 max-w-lg grid-cols-5 gap-0.5 px-2 pt-1">
           {MOBILE_PRIMARY.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === '/'} className={mobileLinkClass}>
@@ -260,21 +238,11 @@ function MobileNavigation() {
         <div className="border-b border-[var(--app-edge)] px-2.5 pb-3">
           <MemberIdentity member={member} connected={sseConnected} />
         </div>
-        <nav aria-label="More destinations" className="space-y-0.5 pt-2">
+        <nav aria-label="More destinations" className="grid grid-cols-2 gap-1 pt-3">
           {MOBILE_MORE.filter((item) => !item.adminOnly || member?.role === 'admin').map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} onClick={() => setMoreOpen(false)} className={`${railLinkClass} min-h-11`}>
-              {({ isActive }) => (
-                <>
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="truncate">{label}</span>
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="ml-auto size-1.5 shrink-0 rounded-full bg-[var(--app-accent-fg)]"
-                    />
-                  )}
-                </>
-              )}
+            <NavLink key={to} to={to} onClick={() => setMoreOpen(false)} className="app-nav-link flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-semibold">
+              <Icon aria-hidden="true" className="size-5 shrink-0" />
+              <span className="truncate">{label}</span>
             </NavLink>
           ))}
         </nav>
@@ -289,7 +257,7 @@ function GlobalOverlays() {
   return (
     <>
       <QuickAddModal />
-      <div aria-live="polite" className="pointer-events-none fixed right-4 bottom-20 left-4 z-50 ml-auto flex max-w-sm flex-col items-end gap-2 lg:bottom-6">
+      <div aria-live="polite" className="pointer-events-none fixed right-4 bottom-20 left-4 z-50 ml-auto flex max-w-sm flex-col items-end gap-2 lg:bottom-28">
         <AnimatePresence>
           {toasts.map(({ id, tone, message }) => (
             <motion.div
@@ -298,7 +266,7 @@ function GlobalOverlays() {
               initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.96 }}
-              className="app-status-colors pointer-events-auto flex min-w-0 items-center justify-between gap-3 rounded-xl border py-1.5 pr-1.5 pl-3 text-xs font-medium shadow-[var(--app-shadow-floating)]"
+              className="app-status-colors pointer-events-auto flex min-w-0 items-center justify-between gap-3 rounded-xl border py-1.5 pr-1.5 pl-3 text-sm font-medium shadow-[var(--app-shadow-floating)]"
             >
               <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
               <button

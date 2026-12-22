@@ -36,21 +36,19 @@ export function ProfileAnalytics({
 
   if (blindMode) {
     return (
-      <section className="app-panel flex flex-col items-center px-6 py-10 text-center">
-        <div className="mb-3 grid size-11 place-items-center rounded-xl border border-[var(--app-edge)] bg-[var(--app-status-info-bg)] text-[var(--app-secondary-fg)]">
-          <EyeOff aria-hidden="true" className="size-5" />
-        </div>
-        <h2 className="font-display text-lg font-bold tracking-[-0.015em]">
+      <section className="tray flex flex-col items-center px-6 py-14 text-center">
+        <EyeOff aria-hidden="true" className="mb-4 size-9 text-[var(--app-secondary-fg)]" />
+        <h2 className="font-display text-2xl font-extrabold tracking-[-0.03em]">
           Group Results Hidden in Blind Mode
         </h2>
-        <p className="mt-1.5 max-w-md text-sm leading-relaxed text-[var(--facet-text-muted)]">
+        <p className="mt-1.5 max-w-lg text-base leading-relaxed text-[var(--facet-text-muted)]">
           Save your rating above or exit Blind Mode to reveal group attribute means, score distributions, history,
           reviews, and discussion.
         </p>
         <button
           type="button"
           onClick={onExitBlindMode}
-          className="app-btn-secondary mt-5 min-h-10 px-4 text-sm"
+          className="app-btn-secondary mt-6 min-h-11 px-5 text-[15px]"
         >
           Exit Blind Mode &amp; Reveal
         </button>
@@ -63,11 +61,13 @@ export function ProfileAnalytics({
   const showGroup = compareView !== 'personal' && hasGroupStats;
   const showPersonal = compareView !== 'group' && Boolean(myRating);
 
+  const peakKey = extremes?.highest?.key;
+
   return (
-    <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      <div className="app-panel flex flex-col justify-between lg:col-span-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-edge)] px-5 py-3.5">
-          <h2 className="font-display text-base font-bold">Attribute Radar</h2>
+    <section className="paper sheet grid grid-cols-1 gap-x-12 gap-y-8 p-5 sm:p-8 lg:grid-cols-12">
+      <div className="lg:col-span-5">
+        <div className="rule flex min-h-12 flex-wrap items-center justify-between gap-2 pb-3">
+          <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">Shape</h2>
           <SegmentedControl
             size="sm"
             mode="radio"
@@ -78,52 +78,41 @@ export function ProfileAnalytics({
           />
         </div>
 
-        <div className="facet-grid-bg flex flex-1 flex-col items-center justify-center px-4 py-5">
-          <RadarChart
-            groupScores={showGroup ? stats : null}
-            draftScores={showPersonal ? myRating : null}
-          />
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[var(--facet-text-muted)]">
-            {showGroup && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-0.5 w-3.5 border-t-2 border-dashed border-[var(--app-chart-2)]" />
-                Group mean
-              </span>
-            )}
-            {showPersonal && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-[var(--app-accent-fg)]" />
-                Your rating
-              </span>
-            )}
-            {compareView === 'personal' && !myRating && (
-              <span>You have not rated this profile yet.</span>
-            )}
-          </div>
+        <RadarChart
+          className="mt-3"
+          groupScores={showGroup ? stats : null}
+          draftScores={showPersonal ? myRating : null}
+        />
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[15px]">
+          {showGroup && (
+            <span className="inline-flex items-center gap-2">
+              <span className="w-5 border-t-2 border-dashed border-[var(--app-chart-2)]" />
+              Group mean
+            </span>
+          )}
+          {showPersonal && (
+            <span className="inline-flex items-center gap-2">
+              <span className="size-3 rounded-full bg-[var(--app-accent-fg)]" />
+              Your rating
+            </span>
+          )}
+          {compareView === 'personal' && !myRating && <span>You have not rated this profile yet.</span>}
         </div>
-
-        <footer className="border-t border-[var(--app-edge)] px-5 py-3 text-xs text-[var(--facet-text-muted)]">
-          Separate arithmetic means across{' '}
-          <span className="font-mono-score text-[var(--facet-text)]">
-            {ratingCount} active {ratingCount === 1 ? 'rating' : 'ratings'}
-          </span>
-          . No combined overall score.
-        </footer>
       </div>
 
-      <div className="app-panel overflow-hidden lg:col-span-7">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-edge)] px-5 py-3.5">
-          <h2 className="font-display text-base font-bold">Five Attributes Breakdown</h2>
-          {extremes?.highest && extremes?.lowest && (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="font-mono-score rounded-md border border-[var(--app-edge)] bg-[var(--app-accent-tint)] px-2 py-0.5 font-semibold text-[var(--app-accent-tint-fg)]">
-                High: {extremes.highest.label} {extremes.highest.value.toFixed(1)}
+      <div className="lg:col-span-7">
+        <div className="rule flex min-h-12 flex-wrap items-center justify-between gap-2 pb-3">
+          <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">How the group scored</h2>
+          <div className="flex items-center gap-4 text-sm text-[var(--facet-text-muted)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-[2px] bg-[var(--app-chart-2)]" /> one rating
+            </span>
+            {myRating && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3.5 w-1 bg-[var(--app-accent-fg)]" /> you
               </span>
-              <span className="font-mono-score rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 font-semibold text-[var(--app-secondary-fg)]">
-                Low: {extremes.lowest.label} {extremes.lowest.value.toFixed(1)}
-              </span>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         <div className="divide-y divide-[var(--app-edge)]">
@@ -131,85 +120,111 @@ export function ProfileAnalytics({
             const gVal = hasGroupStats && stats ? stats[attr.key] : null;
             const pVal = myRating ? myRating[attr.key] : null;
             const hasGroup = gVal !== null && gVal !== undefined;
-            const barWidth = hasGroup ? Math.max(0, Math.min(100, gVal)) : 0;
             const delta = hasGroup && pVal !== null ? pVal - gVal : null;
-            const buckets = distributions?.[attr.key] || [];
-            const maxBucket = Math.max(1, ...buckets);
 
             return (
-              <div key={attr.key} className="space-y-2 px-5 py-3.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <div className="min-w-0 flex-1">
-                    <span className="font-display text-sm font-semibold">{attr.label}</span>
-                    <span className="ml-2 hidden text-xs text-[var(--facet-text-muted)] sm:inline">
-                      {getAttributeDescription(attr.key, normalityDescription)}
-                    </span>
-                  </div>
-
-                  <div className="font-mono-score flex shrink-0 items-baseline gap-2.5 text-xs">
-                    {pVal !== null && (
-                      <span className="font-semibold text-[var(--app-accent-fg)]">
-                        You {pVal}
-                        {delta !== null && (
-                          <span className="ml-1 text-[11px] font-normal text-[var(--facet-text-muted)]">
-                            ({delta > 0 ? `+${delta.toFixed(1)}` : delta.toFixed(1)})
-                          </span>
-                        )}
-                      </span>
-                    )}
-                    <span className="font-semibold text-[var(--app-chart-2)]">
-                      {hasGroup ? gVal.toFixed(1) : 'Unrated'}
-                    </span>
-                  </div>
+              <div
+                key={attr.key}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-5 gap-y-2 py-4 sm:grid-cols-[150px_minmax(0,1fr)_92px]"
+              >
+                <div className="self-center">
+                  <h3 className="text-[17px] font-bold">{attr.label}</h3>
+                  <p className="text-sm leading-snug text-[var(--facet-text-muted)]">
+                    {delta === null
+                      ? getAttributeDescription(attr.key, normalityDescription)
+                      : Math.abs(delta) < 0.05
+                        ? `You agree at ${pVal}`
+                        : `You gave ${pVal}, ${Math.abs(delta).toFixed(1)} ${delta > 0 ? 'above' : 'below'}`}
+                  </p>
                 </div>
 
-                <div className="relative h-2 w-full overflow-hidden rounded-full bg-[var(--facet-surface-elevated)]">
-                  {hasGroup && (
-                    <div
-                      className="absolute inset-y-0 left-0 rounded-full transition-all duration-300"
-                      style={{
-                        width: `${barWidth}%`,
-                        backgroundColor: barWidth > 0 ? 'var(--app-chart-2)' : 'transparent',
-                      }}
-                    />
-                  )}
-                  {pVal !== null && (
-                    <div
-                      className="absolute inset-y-0 w-1.5 rounded-full bg-[var(--app-accent-fg)]"
-                      style={{ left: `clamp(0%, calc(${pVal}% - 3px), calc(100% - 6px))` }}
-                      title={`Your score: ${pVal}`}
-                    />
-                  )}
-                </div>
+                <DotPlot
+                  label={attr.label}
+                  buckets={hasGroupStats ? (distributions?.[attr.key] ?? []) : []}
+                  mean={hasGroup ? gVal : null}
+                  mine={pVal}
+                />
 
-                {hasGroupStats && buckets.length > 0 && (
-                  <div
-                    className="flex h-4 items-end gap-1 pt-0.5"
-                    aria-label={`${attr.label} score distribution`}
-                  >
-                    {buckets.map((count, bucketIdx) => {
-                      const rangeLabel = `${bucketIdx * 10}–${bucketIdx === 9 ? 100 : bucketIdx * 10 + 9}`;
-                      return (
-                        <div
-                          key={bucketIdx}
-                          title={`${rangeLabel}: ${count} ${count === 1 ? 'rating' : 'ratings'}`}
-                          className="flex-1 rounded-t-[2px]"
-                          style={{
-                            height: count > 0 ? `${Math.max(24, (count / maxBucket) * 100)}%` : '2px',
-                            backgroundColor:
-                              count > 0 ? 'var(--app-chart-2)' : 'var(--app-edge)',
-                            opacity: count > 0 ? 0.72 : 0.6,
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                )}
+                <div className="font-mono-score col-start-2 row-start-1 text-right text-[44px] leading-none font-extrabold tracking-[-0.02em] sm:col-start-3">
+                  <span className={peakKey === attr.key ? 'marker' : undefined}>
+                    {hasGroup ? gVal.toFixed(1) : '—'}
+                  </span>
+                </div>
               </div>
             );
           })}
         </div>
       </div>
     </section>
+  );
+}
+
+const DOT = 9;
+const PLOT_HEIGHT = 46;
+
+/** Every rating is one square on a 0-100 scale, stacked in bands of ten. */
+function DotPlot({
+  label,
+  buckets,
+  mean,
+  mine,
+}: {
+  label: string;
+  buckets: number[];
+  mean: number | null;
+  mine: number | null;
+}) {
+  const tallest = Math.max(1, ...buckets);
+  const step = Math.min(DOT + 2, PLOT_HEIGHT / tallest);
+
+  return (
+    <div className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
+      <div
+        role="img"
+        aria-label={`${label} score distribution: ${
+          buckets
+            .map((count, index) => (count > 0 ? `${count} between ${index * 10} and ${index === 9 ? 100 : index * 10 + 9}` : ''))
+            .filter(Boolean)
+            .join(', ') || 'no ratings yet'
+        }`}
+        className="scale !h-[52px]"
+        style={{ backgroundSize: 'calc((100% - 1px) / 10) 7px', backgroundRepeat: 'repeat-x', backgroundPosition: '0 100%' }}
+      >
+        {buckets.map((count, index) => (
+          <div
+            key={index}
+            title={`${index * 10}–${index === 9 ? 100 : index * 10 + 9}: ${count} ${count === 1 ? 'rating' : 'ratings'}`}
+            className="absolute inset-y-0"
+            style={{ left: `${index * 10}%`, width: '10%' }}
+          >
+            {Array.from({ length: count }, (_, dot) => (
+              <span
+                key={dot}
+                className="absolute left-1/2 -translate-x-1/2 rounded-[2px] bg-[var(--app-chart-2)]"
+                style={{ width: DOT * 1.7, height: Math.max(2, step - 2), bottom: 2 + dot * step }}
+              />
+            ))}
+          </div>
+        ))}
+        {mine !== null && (
+          <span
+            title={`Your score: ${mine}`}
+            className="absolute bottom-0 h-full w-1 -translate-x-1/2 bg-[var(--app-accent-fg)]"
+            style={{ left: `${mine}%` }}
+          />
+        )}
+        {mean !== null && (
+          <span
+            title={`Group mean: ${mean.toFixed(1)}`}
+            className="absolute -bottom-[9px] -translate-x-1/2 border-x-[6px] border-b-[8px] border-x-transparent border-b-[var(--facet-text)]"
+            style={{ left: `${mean}%` }}
+          />
+        )}
+      </div>
+      <div aria-hidden="true" className="mt-2.5 flex justify-between text-xs text-[var(--facet-text-muted)]">
+        <span>0</span>
+        <span>100</span>
+      </div>
+    </div>
   );
 }

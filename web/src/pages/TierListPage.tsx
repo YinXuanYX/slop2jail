@@ -1,11 +1,10 @@
 import { GenderIcon } from '../components/GenderIcon';
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
-  GripVertical,
   Layers,
   Loader2,
   RotateCcw,
@@ -15,7 +14,6 @@ import {
 import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { Avatar } from '../components/Avatar';
-import { GatedNotice } from '../components/GatedNotice';
 import { Dialog } from '../components/ui/Dialog';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatusBanner } from '../components/ui/StatusBanner';
@@ -23,19 +21,24 @@ import type { TierCardItem, TierLetter } from '../types/facet';
 
 interface TierSpec {
   letter: TierLetter;
-  bgVar: string;
-  borderVar: string;
-  fgVar: string;
+  /** Foam colour. S to C are the four blocks stacked on the desk. */
+  foam: string;
 }
 
 const TIER_SPECS: readonly TierSpec[] = [
-  { letter: 'S', bgVar: '--app-tier-s-bg', borderVar: '--app-tier-s-border', fgVar: '--app-tier-s-fg' },
-  { letter: 'A', bgVar: '--app-tier-a-bg', borderVar: '--app-tier-a-border', fgVar: '--app-tier-a-fg' },
-  { letter: 'B', bgVar: '--app-tier-b-bg', borderVar: '--app-tier-b-border', fgVar: '--app-tier-b-fg' },
-  { letter: 'C', bgVar: '--app-tier-c-bg', borderVar: '--app-tier-c-border', fgVar: '--app-tier-c-fg' },
-  { letter: 'D', bgVar: '--app-tier-d-bg', borderVar: '--app-tier-d-border', fgVar: '--app-tier-d-fg' },
-  { letter: 'F', bgVar: '--app-tier-f-bg', borderVar: '--app-tier-f-border', fgVar: '--app-tier-f-fg' },
+  { letter: 'S', foam: '#d7fc68' },
+  { letter: 'A', foam: '#b49bff' },
+  { letter: 'B', foam: '#72c5ff' },
+  { letter: 'C', foam: '#6be1b0' },
+  { letter: 'D', foam: '#ffb86b' },
+  { letter: 'F', foam: '#ff8f8f' },
 ];
+
+/** Hover and keyboard only. Touch reorders from the move dialog, where the targets are bigger. */
+const nudgeClass =
+  'absolute top-1/3 z-10 grid size-6 cursor-pointer place-items-center rounded-full bg-[var(--facet-text)] text-[var(--facet-bg)] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden';
+
+const foamStyle = (foam: string) => ({ '--foam': foam }) as CSSProperties;
 
 type TierMap = Record<TierLetter, TierCardItem[]>;
 type DropTarget = TierLetter | 'unplaced';
@@ -205,7 +208,7 @@ function UnplacedPoolContent({
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Search unplaced..."
-          className="app-input h-10 w-full pr-9 pl-9 text-sm placeholder:text-[var(--facet-text-muted)]"
+          className="app-input h-11 w-full pr-9 pl-9 text-[15px] placeholder:text-[var(--facet-text-muted)]"
         />
         {query && (
           <button
@@ -239,14 +242,14 @@ function UnplacedPoolContent({
 
       {items.length === 0 && !searching ? (
         <div className="rounded-xl border border-dashed border-[var(--app-edge)] px-4 py-6 text-center">
-          <p className="text-sm font-medium text-[var(--facet-text)]">
+          <p className="text-base font-bold">
             {query.trim()
               ? 'No matching unplaced profiles'
               : refilling
                 ? 'Checking for more unplaced profiles...'
                 : 'Everyone is placed'}
           </p>
-          <p className="mt-1 text-xs text-[var(--facet-text-muted)]">
+          <p className="mt-1 text-sm text-[var(--facet-text-muted)]">
             {query.trim()
               ? 'Try another name or clear your search filter.'
               : refilling
@@ -257,7 +260,7 @@ function UnplacedPoolContent({
             <button
               type="button"
               onClick={() => onQueryChange('')}
-              className="app-btn-secondary mt-3 min-h-9 px-3 text-xs"
+              className="app-btn-secondary mt-3 min-h-9 px-3 text-sm"
             >
               Clear search
             </button>
@@ -266,7 +269,7 @@ function UnplacedPoolContent({
       ) : (
         <div
           aria-busy={searching || undefined}
-          className={`divide-y divide-[var(--app-edge)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--app-edge)] bg-[var(--facet-bg)]/55 ${listMaxHeightClass} ${
+          className={`divide-y divide-[var(--app-edge)] overflow-y-auto overscroll-contain ${listMaxHeightClass} ${
             searching ? 'opacity-65 transition-opacity' : ''
           }`}
         >
@@ -276,28 +279,28 @@ function UnplacedPoolContent({
               draggable
               onDragStart={(e) => onDragStartItem(e, item.profileId)}
               onDragEnd={onDragEndItem}
-              className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-[var(--facet-surface-elevated)]/65"
+              className="flex items-center cursor-grab gap-3 py-2.5"
             >
               <Avatar
                 decorative
-                size="xs"
+                size="sm"
                 seed={item.avatarSeed}
                 name={item.displayName}
                 avatarUrl={item.avatarUrl}
                 hasAvatar={item.hasAvatar}
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-[var(--facet-text)]">
+                <p className="truncate text-[15px] font-bold">
                   {item.displayName}{' '}<GenderIcon gender={item.gender} />
                 </p>
-                <p className="truncate text-xs text-[var(--facet-text-muted)]">
+                <p className="truncate text-sm text-[var(--facet-text-muted)]">
                   {item.categoryName || 'Uncategorized'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onPlace(item)}
-                className="app-btn-secondary min-h-9 shrink-0 px-3 text-xs"
+                className="app-btn-secondary min-h-9 shrink-0 px-3 text-sm"
               >
                 Place
               </button>
@@ -678,13 +681,13 @@ export function TierListPage() {
     <div className="flex flex-wrap items-center gap-2">
       <div aria-live="polite" className="flex items-center">
         {saveStatus.kind === 'saving' && (
-          <span className="font-mono-score inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[var(--app-edge)] bg-[var(--facet-surface)] px-3 text-xs text-[var(--facet-text-muted)]">
+          <span className="inline-flex min-h-9 items-center gap-1.5 px-1 text-sm text-[var(--facet-text-muted)]">
             <Loader2 aria-hidden="true" className={`size-3.5 ${reducedMotion ? '' : 'animate-spin'}`} />
             Saving...
           </span>
         )}
         {saveStatus.kind === 'saved' && (
-          <span className="font-mono-score inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[var(--app-status-success-border)] bg-[var(--app-status-success-bg)] px-3 text-xs text-[var(--app-status-success-fg)]">
+          <span className="inline-flex min-h-9 items-center gap-1.5 px-1 text-sm text-[var(--app-status-success-fg)]">
             <Check aria-hidden="true" className="size-3.5" />
             Saved
           </span>
@@ -693,7 +696,7 @@ export function TierListPage() {
           <button
             type="button"
             onClick={retrySave}
-            className="app-btn-danger inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+            className="app-btn-danger inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
           >
             <RotateCcw aria-hidden="true" className="size-3.5" />
             Retry save
@@ -705,20 +708,21 @@ export function TierListPage() {
         <button
           type="button"
           onClick={() => setMobilePoolOpen(true)}
-          className="app-btn-secondary inline-flex min-h-10 items-center gap-2 px-3.5 text-xs lg:hidden"
+          className="app-btn-secondary inline-flex min-h-10 items-center gap-2 px-3.5 text-sm lg:hidden"
         >
           <Layers aria-hidden="true" className="size-3.5 text-[var(--app-accent-fg)]" />
-          <span>Unplaced Pool ({unplaced.length})</span>
+          <span>Waiting ({unplaced.length})</span>
         </button>
       )}
     </div>
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1120px] space-y-6">
+    <div className="space-y-10">
       <PageHeader
-        title="Personal Tier List"
-        description="Private to your account. Drag cards between tiers or tap any card to place, move, or reorder."
+        title="Tier List"
+        object="/tiers"
+        description="Yours alone, nobody else sees it. Drag people between blocks, or tap one to place it."
         actions={headerActions}
       />
 
@@ -731,14 +735,14 @@ export function TierListPage() {
               <button
                 type="button"
                 onClick={retrySave}
-                className="app-btn-secondary min-h-9 px-3 text-xs"
+                className="app-btn-secondary min-h-9 px-3 text-sm"
               >
                 Retry save
               </button>
               <button
                 type="button"
                 onClick={discardChanges}
-                className="app-btn-ghost min-h-9 px-3 text-xs text-[var(--app-status-danger-fg)]"
+                className="app-btn-ghost min-h-9 px-3 text-sm text-[var(--app-status-danger-fg)]"
               >
                 Discard changes
               </button>
@@ -755,12 +759,9 @@ export function TierListPage() {
           aria-label="Loading tier list"
           className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12"
         >
-          <div className="app-panel divide-y divide-[var(--app-edge)] overflow-hidden lg:col-span-8">
+          <div className="space-y-4 lg:col-span-8">
             {TIER_SPECS.map((spec) => (
-              <div
-                key={spec.letter}
-                className={`h-[72px] bg-[var(--facet-surface)] ${reducedMotion ? '' : 'animate-pulse'}`}
-              />
+              <div key={spec.letter} className={`tray h-[104px] ${reducedMotion ? '' : 'animate-pulse'}`} />
             ))}
           </div>
           <div
@@ -775,7 +776,7 @@ export function TierListPage() {
             <button
               type="button"
               onClick={() => void fetchBoard(poolQuery, 'initial')}
-              className="app-btn-secondary min-h-9 shrink-0 px-3.5 text-xs"
+              className="app-btn-secondary min-h-9 shrink-0 px-3.5 text-sm"
             >
               Retry
             </button>
@@ -784,18 +785,9 @@ export function TierListPage() {
           {initialError}
         </StatusBanner>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <section aria-label="Tier board" className="space-y-2.5 lg:col-span-8">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="font-display text-sm font-semibold tracking-[-0.01em] text-[var(--facet-text)]">
-                Tiers S–F
-              </h2>
-              <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-                {totalPlaced} placed
-              </span>
-            </div>
-
-            <div className="app-panel divide-y divide-[var(--app-edge)] overflow-hidden">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+          <section aria-label="Tier board" className="lg:col-span-8">
+            <div className="space-y-4">
               {TIER_SPECS.map((spec) => {
                 const items = tiers[spec.letter];
                 const isDropActive = dragOverDest === spec.letter;
@@ -814,37 +806,28 @@ export function TierListPage() {
                       }
                     }}
                     onDrop={(e) => handleDropOnDest(e, spec.letter)}
-                    className={`flex min-h-[68px] flex-col transition-colors sm:flex-row ${
-                      isDropActive
-                        ? 'bg-[var(--app-accent-tint)] ring-2 ring-[var(--app-accent-fg)] ring-inset'
-                        : ''
+                    className={`flex min-h-[104px] gap-2 rounded-xl transition-shadow sm:gap-3 ${
+                      isDropActive ? 'shadow-[0_0_0_3px_var(--app-accent-fg)]' : ''
                     }`}
                   >
                     <div
                       aria-label={`Tier ${spec.letter}`}
-                      className="font-display flex shrink-0 items-center justify-between border-b px-3.5 py-2 text-lg font-bold select-none sm:w-16 sm:flex-col sm:justify-center sm:gap-0.5 sm:border-r sm:border-b-0 sm:px-2 sm:py-3 sm:text-xl"
-                      style={{
-                        backgroundColor: `var(${spec.bgVar})`,
-                        color: `var(${spec.fgVar})`,
-                        borderColor: `var(${spec.borderVar})`,
-                      }}
+                      style={foamStyle(spec.foam)}
+                      className="foam mb-[7px] grid w-16 shrink-0 place-items-center select-none sm:w-28"
                     >
-                      <span>{spec.letter}</span>
-                      <span className="font-mono-score text-[11px] font-medium opacity-80">
-                        {items.length}
+                      <span className="font-display text-[44px] leading-none font-black tracking-[-0.04em] sm:text-[64px]">
+                        {spec.letter}
                       </span>
                     </div>
 
-                    <div className="flex flex-1 flex-wrap items-center gap-2 px-3 py-2.5">
+                    <div className="tray flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-3 px-3 py-3 sm:px-4">
                       {items.length === 0 ? (
                         <span
-                          className={`px-1 text-xs ${
-                            draggingId
-                              ? 'font-medium text-[var(--app-accent-fg)]'
-                              : 'text-[var(--facet-text-muted)]'
+                          className={`px-1 text-[15px] ${
+                            draggingId ? 'font-semibold text-[var(--app-accent-fg)]' : 'text-[var(--facet-text-muted)]'
                           }`}
                         >
-                          {draggingId ? 'Drop here' : 'Empty'}
+                          {draggingId ? 'Drop here' : 'Nobody here yet'}
                         </span>
                       ) : (
                         items.map((item, idx) => (
@@ -858,11 +841,7 @@ export function TierListPage() {
                               draggable
                               onDragStart={(e) => handleDragStart(e, item.profileId)}
                               onDragEnd={handleDragEnd}
-                              className={`flex max-w-full items-center gap-0.5 rounded-xl border bg-[var(--facet-bg)] p-1 transition-colors ${
-                                draggingId === item.profileId
-                                  ? 'border-[var(--app-accent-fg)] opacity-60'
-                                  : 'border-[var(--app-edge)] hover:border-[var(--app-edge-strong)]'
-                              }`}
+                              className={`group relative w-[76px] sm:w-[84px] ${draggingId === item.profileId ? 'opacity-40' : ''}`}
                             >
                               <button
                                 type="button"
@@ -877,45 +856,41 @@ export function TierListPage() {
                                   }
                                 }}
                                 aria-label={`Move ${item.displayName}, currently in Tier ${spec.letter}`}
-                                className="flex min-h-9 min-w-0 cursor-grab items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[var(--facet-surface-elevated)] active:cursor-grabbing"
+                                title={`${item.displayName}. Click to move, arrow keys to reorder.`}
+                                className="paper sheet block w-full cursor-grab p-1.5 pb-1 transition-transform duration-150 hover:-translate-y-1 hover:rotate-[-1.5deg] active:cursor-grabbing"
                               >
-                                <GripVertical
-                                  aria-hidden="true"
-                                  className="hidden size-3.5 shrink-0 text-[var(--facet-text-muted)]/60 sm:block"
-                                />
                                 <Avatar
                                   decorative
-                                  size="xs"
                                   seed={item.avatarSeed}
                                   name={item.displayName}
                                   avatarUrl={item.avatarUrl}
                                   hasAvatar={item.hasAvatar}
+                                  className="!aspect-square !h-auto !w-full"
                                 />
-                                <span className="max-w-[132px] truncate text-xs font-semibold text-[var(--facet-text)]">
-                                  {item.displayName}{' '}<GenderIcon gender={item.gender} />
+                                <span className="mt-1 block truncate text-center text-[13px] leading-tight font-bold">
+                                  {item.displayName.split(' ')[0]}
                                 </span>
                               </button>
-
-                              <div className="flex shrink-0 items-center">
+                              {idx > 0 && (
                                 <button
                                   type="button"
-                                  disabled={idx === 0}
                                   onClick={() => nudgeWithinTier(spec.letter, item.profileId, -1)}
                                   aria-label={`Move ${item.displayName} left in Tier ${spec.letter}`}
-                                  className="app-btn-ghost grid h-9 w-9 place-items-center"
+                                  className={`${nudgeClass} -left-2.5`}
                                 >
                                   <ArrowLeft aria-hidden="true" className="size-3.5" />
                                 </button>
+                              )}
+                              {idx < items.length - 1 && (
                                 <button
                                   type="button"
-                                  disabled={idx === items.length - 1}
                                   onClick={() => nudgeWithinTier(spec.letter, item.profileId, 1)}
                                   aria-label={`Move ${item.displayName} right in Tier ${spec.letter}`}
-                                  className="app-btn-ghost grid h-9 w-9 place-items-center"
+                                  className={`${nudgeClass} -right-2.5`}
                                 >
                                   <ArrowRight aria-hidden="true" className="size-3.5" />
                                 </button>
-                              </div>
+                              )}
                             </div>
                           </motion.div>
                         ))
@@ -940,24 +915,19 @@ export function TierListPage() {
               }
             }}
             onDrop={(e) => handleDropOnDest(e, 'unplaced')}
-            className="hidden space-y-2.5 lg:sticky lg:top-6 lg:col-span-4 lg:block"
+            className="hidden lg:sticky lg:top-6 lg:col-span-4 lg:block"
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="font-display text-sm font-semibold tracking-[-0.01em] text-[var(--facet-text)]">
-                Unplaced Pool
-              </h2>
-              <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-                {unplaced.length} shown
-              </span>
-            </div>
-
             <div
-              className={`app-panel p-4 transition-colors ${
-                dragOverDest === 'unplaced'
-                  ? 'bg-[var(--app-accent-tint)] ring-2 ring-[var(--app-accent-fg)]'
-                  : ''
+              className={`paper sheet p-5 ${
+                dragOverDest === 'unplaced' ? 'shadow-[0_0_0_3px_var(--facet-accent)]' : ''
               }`}
             >
+              <div className="rule mb-4 flex items-baseline justify-between gap-2 pb-2.5">
+                <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">Waiting</h2>
+                <span className="text-[15px]">
+                  {unplaced.length} left, {totalPlaced} placed
+                </span>
+              </div>
               <UnplacedPoolContent
                 items={unplaced}
                 query={poolQuery}
@@ -975,15 +945,13 @@ export function TierListPage() {
         </div>
       )}
 
-      <GatedNotice compact title="Automatic Group Tiers" />
-
       {isCompactViewport && (
         <Dialog
           open={mobilePoolOpen}
           onClose={() => setMobilePoolOpen(false)}
           variant="sheet"
           size="md"
-          title="Unplaced Pool"
+          title="Waiting"
           description="Select any profile to assign it to a tier."
         >
           <UnplacedPoolContent
@@ -1026,7 +994,7 @@ export function TierListPage() {
                   <p className="font-display truncate text-sm font-bold text-[var(--facet-text)]">
                     {activeMoveLocation.item.displayName}{' '}<GenderIcon gender={activeMoveLocation.item.gender} />
                   </p>
-                  <p className="truncate text-xs text-[var(--facet-text-muted)]">
+                  <p className="truncate text-sm text-[var(--facet-text-muted)]">
                     {currentTier === null
                       ? activeMoveLocation.item.categoryName || 'Unplaced'
                       : `Tier ${currentTier} · #${activeMoveLocation.index + 1} of ${activeMoveLocation.siblingCount}`}
@@ -1034,7 +1002,7 @@ export function TierListPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-x-2.5 gap-y-4 pb-2">
                 {TIER_SPECS.map((spec) => {
                   const isCurrent = currentTier === spec.letter;
                   return (
@@ -1043,16 +1011,12 @@ export function TierListPage() {
                       type="button"
                       aria-pressed={isCurrent}
                       onClick={() => moveCardTo(activeMoveLocation.item.profileId, spec.letter)}
-                      className={`font-display flex min-h-[46px] cursor-pointer items-center justify-center rounded-xl border text-sm font-bold transition-transform active:translate-y-px ${
+                      className={`foam font-display flex min-h-14 cursor-pointer items-center justify-center text-lg font-extrabold transition-transform active:translate-y-1 ${
                         isCurrent
-                          ? 'ring-2 ring-[var(--app-accent-fg)] ring-offset-1 ring-offset-[var(--facet-surface)]'
+                          ? 'outline-3 outline-offset-2 outline-[var(--facet-text)]'
                           : ''
                       }`}
-                      style={{
-                        backgroundColor: `var(${spec.bgVar})`,
-                        color: `var(${spec.fgVar})`,
-                        borderColor: `var(${spec.borderVar})`,
-                      }}
+                      style={foamStyle(spec.foam)}
                     >
                       Tier {spec.letter}
                     </button>
@@ -1069,7 +1033,7 @@ export function TierListPage() {
                       onClick={() =>
                         nudgeWithinTier(currentTier, activeMoveLocation.item.profileId, -1)
                       }
-                      className="app-btn-secondary inline-flex min-h-10 items-center justify-center gap-1.5 px-3 text-xs"
+                      className="app-btn-secondary inline-flex min-h-10 items-center justify-center gap-1.5 px-3 text-sm"
                     >
                       <ArrowLeft aria-hidden="true" className="size-3.5" />
                       Move earlier
@@ -1080,7 +1044,7 @@ export function TierListPage() {
                       onClick={() =>
                         nudgeWithinTier(currentTier, activeMoveLocation.item.profileId, 1)
                       }
-                      className="app-btn-secondary inline-flex min-h-10 items-center justify-center gap-1.5 px-3 text-xs"
+                      className="app-btn-secondary inline-flex min-h-10 items-center justify-center gap-1.5 px-3 text-sm"
                     >
                       Move later
                       <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -1090,7 +1054,7 @@ export function TierListPage() {
                   <button
                     type="button"
                     onClick={() => moveCardTo(activeMoveLocation.item.profileId, 'unplaced')}
-                    className="app-btn-secondary min-h-10 w-full px-3 text-xs"
+                    className="app-btn-secondary min-h-10 w-full px-3 text-sm"
                   >
                     Remove to unplaced
                   </button>

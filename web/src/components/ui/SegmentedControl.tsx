@@ -55,7 +55,7 @@ export function SegmentedControl<T extends string>({
   }
 
   return (
-    <div role={tabs ? 'tablist' : 'radiogroup'} aria-label={ariaLabel} className={`inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-[var(--app-edge)] bg-[var(--facet-surface)] p-1 ${className}`}>
+    <div role={tabs ? 'tablist' : 'radiogroup'} aria-label={ariaLabel} className={`inline-flex max-w-full flex-wrap items-center gap-1 rounded-[11px] bg-[var(--facet-bg)] p-1 shadow-[inset_0_1px_4px_rgb(0_0_0/0.32),0_0_0_1px_var(--app-edge)] ${className}`}>
       {options.map(option => {
         const selected = value === option.value;
         return (
@@ -76,7 +76,7 @@ export function SegmentedControl<T extends string>({
             disabled={option.disabled}
             onClick={() => { if (!selected) onChange(option.value); }}
             onKeyDown={event => handleKeyDown(event, option.value)}
-            className={`app-segment flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-transparent font-medium hover:border-[var(--app-edge)] disabled:cursor-not-allowed disabled:opacity-50 ${size === 'sm' ? 'min-h-9 px-2.5 text-xs' : 'min-h-10 px-3 text-sm'}`}
+            className={`app-segment flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg font-semibold hover:text-[var(--facet-text)] data-[active=true]:hover:text-[var(--facet-bg)] disabled:cursor-not-allowed disabled:opacity-50 ${size === 'sm' ? 'min-h-9 px-3 text-sm' : 'min-h-10 px-4 text-[15px]'}`}
           >
             <span>{option.label}</span>
             {option.count != null && <span className="font-mono-score text-[0.85em]">{option.count}</span>}

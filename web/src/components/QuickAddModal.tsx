@@ -136,7 +136,7 @@ export function QuickAddModal() {
             type="button"
             disabled={submitting}
             onClick={handleClose}
-            className="app-btn-secondary min-h-10 px-4 text-sm"
+            className="app-btn-secondary min-h-10 px-4 text-[15px]"
           >
             Cancel
           </button>
@@ -144,7 +144,7 @@ export function QuickAddModal() {
             type="submit"
             form="quick-add-form"
             disabled={submitting || !displayName.trim()}
-            className="app-btn-primary inline-flex min-h-10 items-center gap-2 px-4 text-sm"
+            className="app-btn-primary inline-flex min-h-10 items-center gap-2 px-4 text-[15px]"
           >
             <Plus aria-hidden="true" className="size-4" />
             {submitting
@@ -158,7 +158,7 @@ export function QuickAddModal() {
     >
       <form id="quick-add-form" onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="quick-add-name" className="block text-xs font-semibold">
+          <label htmlFor="quick-add-name" className="block text-sm font-semibold">
             Name or Nickname <span className="text-[var(--app-accent-fg)]">*</span>
           </label>
           <div className="relative">
@@ -175,14 +175,14 @@ export function QuickAddModal() {
               placeholder="e.g. Julian Reyes"
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
-              className="app-input h-11 w-full pr-4 pl-10 text-sm placeholder:text-[var(--facet-text-muted)]"
+              className="app-input h-11 w-full pr-4 pl-10 text-[15px] placeholder:text-[var(--facet-text-muted)]"
             />
           </div>
         </div>
 
         {matches.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-[var(--app-status-info-border)] bg-[var(--facet-bg)]">
-            <div className="border-b border-[var(--app-status-info-border)] bg-[var(--app-status-info-bg)] px-3 py-2 text-xs font-medium text-[var(--app-status-info-fg)]">
+            <div className="border-b border-[var(--app-status-info-border)] bg-[var(--app-status-info-bg)] px-3 py-2 text-sm font-medium text-[var(--app-status-info-fg)]">
               Similar profiles already exist. Open one or continue to create a new person.
             </div>
             <div className="max-h-40 divide-y divide-[var(--app-edge)] overflow-y-auto">
@@ -198,17 +198,17 @@ export function QuickAddModal() {
                 >
                   <Avatar decorative seed={match.avatarSeed} name={match.displayName} size="xs" />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
+                    <div className="truncate text-[15px] font-semibold text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
                       {match.displayName}{' '}<GenderIcon gender={match.gender} />
                     </div>
-                    <div className="truncate text-xs text-[var(--facet-text-muted)]">
+                    <div className="truncate text-sm text-[var(--facet-text-muted)]">
                       {match.categoryName || 'Uncategorized'} ·{' '}
                       <span className="font-mono-score">
                         {match.ratingCount} {match.ratingCount === 1 ? 'rating' : 'ratings'}
                       </span>
                     </div>
                   </div>
-                  <span className="font-mono-score shrink-0 text-xs font-semibold text-[var(--app-accent-fg)]">
+                  <span className="font-mono-score shrink-0 text-sm font-semibold text-[var(--app-accent-fg)]">
                     Open
                   </span>
                 </button>
@@ -218,14 +218,14 @@ export function QuickAddModal() {
         )}
 
         <div className="space-y-1.5">
-          <label htmlFor="qa-gender" className="block text-xs font-semibold">
+          <label htmlFor="qa-gender" className="block text-sm font-semibold">
             Gender
           </label>
           <select
             id="qa-gender"
             value={gender}
             onChange={(event) => setGender(event.target.value)}
-            className="app-input h-10 w-full px-3 text-sm"
+            className="app-input h-11 w-full px-3 text-[15px]"
           >
             {GENDERS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -241,7 +241,7 @@ export function QuickAddModal() {
             aria-expanded={showOptional}
             aria-controls="quick-add-optional"
             onClick={() => setShowOptional((open) => !open)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded text-xs font-semibold text-[var(--facet-text-muted)] transition-colors hover:text-[var(--facet-text)] focus-visible:outline-[var(--app-accent-fg)]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded text-sm font-semibold text-[var(--facet-text-muted)] transition-colors hover:text-[var(--facet-text)] focus-visible:outline-[var(--app-accent-fg)]"
           >
             {showOptional ? (
               <ChevronUp aria-hidden="true" className="size-4" />
@@ -255,7 +255,7 @@ export function QuickAddModal() {
             <div id="quick-add-optional" className="mt-3.5 space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label htmlFor="qa-nick" className="block text-xs font-medium text-[var(--facet-text-muted)]">
+                  <label htmlFor="qa-nick" className="block text-sm font-medium text-[var(--facet-text-muted)]">
                     Nickname
                   </label>
                   <input
@@ -265,18 +265,18 @@ export function QuickAddModal() {
                     value={nickname}
                     onChange={(event) => setNickname(event.target.value)}
                     placeholder="Optional"
-                    className="app-input h-10 w-full px-3 text-sm"
+                    className="app-input h-11 w-full px-3 text-[15px]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="qa-cat" className="block text-xs font-medium text-[var(--facet-text-muted)]">
+                  <label htmlFor="qa-cat" className="block text-sm font-medium text-[var(--facet-text-muted)]">
                     Category
                   </label>
                   <select
                     id="qa-cat"
                     value={categoryId}
                     onChange={(event) => setCategoryId(event.target.value)}
-                    className="app-input h-10 w-full px-3 text-sm"
+                    className="app-input h-11 w-full px-3 text-[15px]"
                   >
                     <option value="">None</option>
                     {categories.map((category) => (
@@ -289,7 +289,7 @@ export function QuickAddModal() {
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="qa-tags" className="block text-xs font-medium text-[var(--facet-text-muted)]">
+                <label htmlFor="qa-tags" className="block text-sm font-medium text-[var(--facet-text-muted)]">
                   Tags (comma-separated)
                 </label>
                 <input
@@ -298,12 +298,12 @@ export function QuickAddModal() {
                   value={tagsRaw}
                   onChange={(event) => setTagsRaw(event.target.value)}
                   placeholder="coffee, reliable, roadtrip"
-                  className="app-input h-10 w-full px-3 text-sm"
+                  className="app-input h-11 w-full px-3 text-[15px]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="qa-desc" className="block text-xs font-medium text-[var(--facet-text-muted)]">
+                <label htmlFor="qa-desc" className="block text-sm font-medium text-[var(--facet-text-muted)]">
                   Short Bio / Context
                 </label>
                 <textarea
@@ -313,7 +313,7 @@ export function QuickAddModal() {
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                   placeholder="How the group knows them..."
-                  className="app-input w-full p-2.5 text-sm"
+                  className="app-input w-full p-2.5 text-[15px]"
                 />
               </div>
             </div>

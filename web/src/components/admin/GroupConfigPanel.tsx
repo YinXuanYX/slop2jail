@@ -59,19 +59,19 @@ export function GroupConfigPanel() {
 
   return (
     <div className="max-w-2xl space-y-5">
-      <form onSubmit={handleSave} className="app-panel space-y-5 p-5">
+      <form onSubmit={handleSave} className="paper sheet space-y-6 p-5 sm:p-8">
         <div className="space-y-1">
-          <h2 className="font-display flex items-center gap-2 text-base font-bold">
+          <h2 className="font-display flex items-center gap-2 text-xl font-extrabold tracking-[-0.03em]">
             <Settings2 aria-hidden="true" className="size-4 text-[var(--app-accent-fg)]" />
             Group Configuration
           </h2>
-          <p className="text-xs text-[var(--facet-text-muted)]">
+          <p className="text-sm text-[var(--facet-text-muted)]">
             Shared labels and windows applied across every signed-in member&apos;s workspace.
           </p>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="group-config-title" className="block text-xs font-semibold text-[var(--facet-text)]">
+          <label htmlFor="group-config-title" className="block text-sm font-semibold text-[var(--facet-text)]">
             App Title
           </label>
           <input
@@ -84,16 +84,16 @@ export function GroupConfigPanel() {
               setAppTitle(event.target.value);
               if (feedback) setFeedback(null);
             }}
-            className="app-input h-11 w-full px-3.5 text-sm"
+            className="app-input h-11 w-full px-3.5 text-[15px]"
           />
         </div>
 
         <div className="space-y-1.5">
           <div className="flex items-baseline justify-between gap-2">
-            <label htmlFor="group-config-normality" className="block text-xs font-semibold text-[var(--facet-text)]">
+            <label htmlFor="group-config-normality" className="block text-sm font-semibold text-[var(--facet-text)]">
               Normality Helper Description
             </label>
-            <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
+            <span className="text-[15px] text-[var(--facet-text-muted)]">
               {normDesc.length} / 300
             </span>
           </div>
@@ -107,16 +107,16 @@ export function GroupConfigPanel() {
               setNormDesc(event.target.value);
               if (feedback) setFeedback(null);
             }}
-            className="app-input w-full p-3 text-sm"
+            className="app-input w-full p-3 text-[15px]"
           />
-          <p id="group-config-normality-hint" className="text-xs text-[var(--facet-text-muted)]">
+          <p id="group-config-normality-hint" className="text-sm text-[var(--facet-text-muted)]">
             The attribute label &quot;Normality&quot; stays fixed; edit this helper text once the group agrees on how it
             is scored.
           </p>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="group-config-trend-days" className="block text-xs font-semibold text-[var(--facet-text)]">
+          <label htmlFor="group-config-trend-days" className="block text-sm font-semibold text-[var(--facet-text)]">
             Trend Window (days)
           </label>
           <input
@@ -131,9 +131,9 @@ export function GroupConfigPanel() {
               setTrendDays(event.target.value);
               if (feedback) setFeedback(null);
             }}
-            className="app-input font-mono-score h-11 w-36 px-3.5 text-sm"
+            className="app-input font-mono-score h-11 w-36 px-3.5 text-[15px]"
           />
-          <p id="group-config-trend-hint" className="text-xs text-[var(--facet-text-muted)]">
+          <p id="group-config-trend-hint" className="text-sm text-[var(--facet-text-muted)]">
             Number of recent days counted for distinct raters on the Trending roster strip (1 to 365).
           </p>
         </div>
@@ -148,14 +148,14 @@ export function GroupConfigPanel() {
           <button
             type="submit"
             disabled={saving || !appTitle.trim()}
-            className="app-btn-primary min-h-11 px-5 text-sm"
+            className="app-btn-primary min-h-11 px-5 text-[15px]"
           >
             {saving ? 'Saving...' : 'Save Group Config'}
           </button>
         </div>
       </form>
 
-      <aside className="app-panel-subtle flex items-start gap-3 p-4 text-xs leading-relaxed text-[var(--facet-text-muted)]">
+      <aside className="app-panel-subtle flex items-start gap-3 p-4 text-sm leading-relaxed text-[var(--facet-text-muted)]">
         <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--app-secondary-fg)]" />
         <p>
           Per-profile member account linking and review or comment moderation are managed directly on each profile page

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -11,13 +11,11 @@ import {
   Shuffle,
   Trash2,
   WifiOff,
-  X,
 } from 'lucide-react';
 import { ATTRIBUTES, getAttributeDescription } from '../lib/attributes';
 import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { RadarChart, type ScoreMap } from './RadarChart';
-import { RollingNumber } from './RollingNumber';
 import { Dialog } from './ui/Dialog';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { StatusBanner } from './ui/StatusBanner';
@@ -341,7 +339,7 @@ export function RatingEditor({
         <div className="flex items-start gap-3">
           <Shield aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-[var(--app-secondary-fg)]" />
           <div className="space-y-1">
-            <h2 className="font-display text-base font-bold">Self-rating is blocked</h2>
+            <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">Self-rating is blocked</h2>
             <p className="text-sm leading-relaxed text-[var(--facet-text-muted)]">
               This profile is linked to your signed-in account, so you cannot rate it. You can still view group
               results and join the discussion below.
@@ -357,13 +355,13 @@ export function RatingEditor({
 
   return (
     <section className="app-panel">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--app-edge)] px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-5 pb-4 sm:px-8 sm:pt-7">
         <div className="min-w-0">
-          <h2 className="font-display text-lg font-bold tracking-[-0.02em] sm:text-xl">
+          <h2 className="font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
             {hasSavedRating ? `Edit Rating · ${profileName}` : `Rate ${profileName}`}
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--facet-text-muted)]">
-            Score each attribute as a whole integer from 0 to 100. Unset axes stay empty until chosen.
+          <p className="mt-1.5 text-[15px] text-[var(--facet-text-muted)]">
+            Push the faders or type a number, 0 to 100. Nothing is set until you set it.
           </p>
         </div>
 
@@ -372,7 +370,7 @@ export function RatingEditor({
           onClick={() => onToggleBlindMode(!blindMode)}
           aria-pressed={blindMode}
           disabled={busy}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-[10px] border px-3.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[9px] border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
             blindMode
               ? 'border-[var(--app-secondary-fg)] bg-[var(--app-status-info-bg)] text-[var(--app-secondary-fg)]'
               : 'app-btn-secondary'
@@ -384,7 +382,7 @@ export function RatingEditor({
       </div>
 
       {blindMode && (
-        <div className="border-b border-[var(--app-edge)] px-4 py-3 sm:px-6">
+        <div className="px-4 pb-3 sm:px-8">
           <StatusBanner tone="info" compact>
             <div className="flex items-center gap-2">
               <EyeOff aria-hidden="true" className="size-3.5 shrink-0" />
@@ -397,7 +395,7 @@ export function RatingEditor({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12">
-        <div className="divide-y divide-[var(--app-edge)] lg:col-span-7">
+        <div className="divide-y divide-[var(--app-edge)] border-t border-[var(--app-edge)] lg:col-span-8">
           {ATTRIBUTES.map((attr) => {
             const val = draft.scores[attr.key];
             const raw = draft.rawInputs[attr.key];
@@ -413,116 +411,85 @@ export function RatingEditor({
             return (
               <div
                 key={attr.key}
-                className={`px-4 py-3.5 sm:px-6 ${isInvalid ? 'bg-[var(--app-status-danger-bg)]/45' : ''}`}
+                className={`px-4 py-4 sm:px-8 ${isInvalid ? 'bg-[var(--app-status-danger-bg)]/45' : ''}`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                      <label
-                        htmlFor={`score-num-${attr.key}`}
-                        className="font-display text-sm font-semibold text-[var(--facet-text)]"
-                      >
-                        {attr.label}
-                      </label>
-                      {isUnset ? (
-                        <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
-                          unset
-                        </span>
-                      ) : (
-                        <RollingNumber
-                          value={val}
-                          immediate
-                          className="text-xs font-bold text-[var(--app-accent-fg)]"
-                        />
-                      )}
-                      {groupVal !== null && groupVal !== undefined && (
-                        <span className="font-mono-score text-[11px] text-[var(--app-chart-2)]">
-                          group {groupVal.toFixed(1)}
-                        </span>
-                      )}
-                    </div>
-                    <p id={descId} className="mt-0.5 text-xs leading-snug text-[var(--facet-text-muted)]">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 sm:grid-cols-[190px_minmax(0,1fr)_auto]">
+                  <div className="min-w-0">
+                    <label htmlFor={`score-num-${attr.key}`} className="text-lg font-bold">
+                      {attr.label}
+                    </label>
+                    <p id={descId} className="text-sm leading-snug text-[var(--facet-text-muted)]">
                       {desc}
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {isUnset ? (
-                      <button
-                        type="button"
-                        onClick={() => setAxisScore(attr.key, 0)}
-                        disabled={busy}
-                        title={`Set ${attr.label} deliberately to 0`}
-                        className="app-btn-secondary font-mono-score h-9 min-w-9 px-2 text-xs disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        0
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setAxisScore(attr.key, null, '')}
-                        disabled={busy}
-                        aria-label={`Clear ${attr.label}`}
-                        title={`Clear ${attr.label} back to unset`}
-                        className="app-btn-ghost grid size-9 place-items-center disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <X aria-hidden="true" className="size-3.5" />
-                      </button>
-                    )}
-
+                  <div className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
                     <input
-                      id={`score-num-${attr.key}`}
-                      type="text"
-                      inputMode="numeric"
-                      aria-label={`${attr.label} numeric score (0 to 100)`}
-                      aria-invalid={isInvalid || undefined}
-                      aria-describedby={isInvalid ? `${descId} ${errId}` : descId}
-                      placeholder="—"
-                      value={raw}
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={1}
+                      aria-label={`${attr.label} slider`}
+                      aria-valuetext={isUnset ? 'Unset' : `${val} out of 100`}
+                      value={val ?? 50}
                       disabled={busy}
-                      onChange={(e) => handleNumericInput(attr.key, e.target.value)}
-                      className={`app-input font-mono-score h-9 w-16 px-2.5 text-right text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50 ${
-                        isInvalid ? 'border-[var(--app-status-danger-border)]' : ''
-                      }`}
+                      onChange={(e) => setAxisScore(attr.key, parseInt(e.target.value, 10))}
+                      onPointerDown={(e) => {
+                        if (isUnset) {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                          setAxisScore(attr.key, Math.round(ratio * 100));
+                        }
+                      }}
+                      className={`facet-slider block w-full disabled:cursor-not-allowed disabled:opacity-50 ${isUnset ? 'is-unset' : ''}`}
+                      style={{ '--value': `${val ?? 0}%` } as CSSProperties}
                     />
+                    <div className="mt-1 flex min-h-5 items-center justify-between gap-2 text-sm text-[var(--facet-text-muted)]">
+                      <span>
+                        {groupVal !== null && groupVal !== undefined ? `Group mean ${groupVal.toFixed(1)}` : ''}
+                      </span>
+                      {isUnset ? (
+                        <button
+                          type="button"
+                          onClick={() => setAxisScore(attr.key, 0)}
+                          disabled={busy}
+                          className="cursor-pointer rounded underline-offset-3 hover:text-[var(--facet-text)] hover:underline disabled:cursor-not-allowed"
+                        >
+                          Set to 0
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setAxisScore(attr.key, null, '')}
+                          disabled={busy}
+                          aria-label={`Clear ${attr.label}`}
+                          className="cursor-pointer rounded underline-offset-3 hover:text-[var(--facet-text)] hover:underline disabled:cursor-not-allowed"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <div className="mt-2 flex min-h-[40px] items-center gap-2.5">
-                  <span className="font-mono-score w-4 text-[11px] text-[var(--facet-text-muted)]">0</span>
                   <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={1}
-                    aria-label={`${attr.label} slider`}
-                    aria-valuetext={isUnset ? 'Unset' : `${val} out of 100`}
-                    value={val ?? 50}
+                    id={`score-num-${attr.key}`}
+                    type="text"
+                    inputMode="numeric"
+                    aria-label={`${attr.label} numeric score (0 to 100)`}
+                    aria-invalid={isInvalid || undefined}
+                    aria-describedby={isInvalid ? `${descId} ${errId}` : descId}
+                    placeholder="—"
+                    value={raw}
                     disabled={busy}
-                    onChange={(e) => setAxisScore(attr.key, parseInt(e.target.value, 10))}
-                    onPointerDown={(e) => {
-                      if (isUnset) {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                        setAxisScore(attr.key, Math.round(ratio * 100));
-                      }
-                    }}
-                    className={`facet-slider flex-1 disabled:cursor-not-allowed disabled:opacity-50 ${isUnset ? 'is-unset' : ''}`}
-                    style={
-                      !isUnset
-                        ? {
-                            background: `linear-gradient(to right, var(--app-accent-fg) 0%, var(--app-accent-fg) ${val}%, var(--facet-surface-elevated) ${val}%, var(--facet-surface-elevated) 100%)`,
-                          }
-                        : undefined
-                    }
+                    onChange={(e) => handleNumericInput(attr.key, e.target.value)}
+                    className={`tray font-mono-score col-start-2 row-start-1 h-[68px] w-[96px] px-2 text-center text-[44px] leading-none font-extrabold tracking-[-0.02em] placeholder:text-[var(--facet-text-muted)]/50 disabled:cursor-not-allowed disabled:opacity-50 sm:col-start-3 ${
+                      isInvalid ? 'text-[var(--app-status-danger-fg)]' : 'text-[var(--app-accent-fg)]'
+                    }`}
                   />
-                  <span className="font-mono-score w-6 text-right text-[11px] text-[var(--facet-text-muted)]">
-                    100
-                  </span>
                 </div>
 
                 {isInvalid && (
-                  <p id={errId} className="mt-1 text-xs font-medium text-[var(--app-status-danger-fg)]">
+                  <p id={errId} className="mt-1 text-sm font-medium text-[var(--app-status-danger-fg)]">
                     Enter a whole integer from 0 through 100.
                   </p>
                 )}
@@ -531,16 +498,16 @@ export function RatingEditor({
           })}
         </div>
 
-        <div className="border-t border-[var(--app-edge)] lg:col-span-5 lg:border-t-0 lg:border-l">
+        <div className="border-t border-[var(--app-edge)] lg:col-span-4 lg:border-l">
           <button
             type="button"
             onClick={() => setMobileRadarOpen((open) => !open)}
             aria-expanded={mobileRadarOpen}
-            className="flex min-h-11 w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-[var(--facet-text)] lg:hidden"
+            className="flex min-h-11 w-full items-center justify-between px-4 py-3 text-left text-[15px] font-semibold lg:hidden"
           >
             <span>Live Radar Preview</span>
-            <span className="inline-flex items-center gap-2 font-mono-score text-[var(--facet-text-muted)]">
-              <span>{setCount}/5 set</span>
+            <span className="inline-flex items-center gap-2 text-[var(--facet-text-muted)]">
+              <span>{setCount} of 5 set</span>
               {mobileRadarOpen ? (
                 <ChevronUp aria-hidden="true" className="size-4" />
               ) : (
@@ -552,13 +519,11 @@ export function RatingEditor({
           <div
             className={`${mobileRadarOpen ? 'block' : 'hidden'} px-4 pb-4 lg:sticky lg:top-6 lg:block lg:p-5`}
           >
-            <div className="app-panel-subtle flex flex-col items-center p-4">
-              <div className="mb-1 flex w-full items-center justify-between text-xs">
-                <span className="font-display font-semibold">Live Radar</span>
-                <span className="font-mono-score text-[var(--facet-text-muted)]">
-                  {setCount}/5 set
-                </span>
-              </div>
+            <div className="flex flex-col items-center">
+              <p className="mb-1 hidden w-full items-center justify-between text-[15px] font-semibold lg:flex">
+                Live shape
+                <span className="font-normal text-[var(--facet-text-muted)]">{setCount} of 5 set</span>
+              </p>
 
               <RadarChart
                 draftScores={draft.scores}
@@ -567,7 +532,7 @@ export function RatingEditor({
                 celebrateKey={celebrateKey}
               />
 
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[var(--facet-text-muted)]">
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-[var(--facet-text-muted)]">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2.5 rounded-full bg-[var(--app-accent-fg)]" />
                   Your draft
@@ -581,7 +546,7 @@ export function RatingEditor({
               </div>
 
               {missingAxes.length > 0 && (
-                <p className="mt-2 text-center text-[11px] text-[var(--facet-text-muted)]">
+                <p className="mt-2 text-center text-sm text-[var(--facet-text-muted)]">
                   Unset: {missingAxes.map((a) => a.label).join(', ')}
                 </p>
               )}
@@ -590,14 +555,14 @@ export function RatingEditor({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 border-t border-[var(--app-edge)] px-4 py-4 sm:px-6 md:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 border-t border-[var(--app-edge)] px-4 py-6 sm:px-8 md:grid-cols-12">
         <div className="space-y-1.5 md:col-span-7">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor={`review-${profileId}`} className="text-xs font-semibold text-[var(--facet-text)]">
+            <label htmlFor={`review-${profileId}`} className="text-[15px] font-semibold text-[var(--facet-text)]">
               Written Review <span className="font-normal text-[var(--facet-text-muted)]">(optional)</span>
             </label>
             {draft.review.length > 0 && (
-              <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
+              <span className="text-sm text-[var(--facet-text-muted)]">
                 {draft.review.length}/2000
               </span>
             )}
@@ -613,13 +578,13 @@ export function RatingEditor({
               touchDraft();
               setDraft((prev) => ({ ...prev, review: e.target.value }));
             }}
-            className="app-input w-full resize-y p-3 text-sm placeholder:text-[var(--facet-text-muted)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="app-input w-full resize-y p-3 text-[15px] placeholder:text-[var(--facet-text-muted)] disabled:cursor-not-allowed disabled:opacity-50"
           />
         </div>
 
         <div className="flex flex-col justify-between gap-3 md:col-span-5">
           <div className="space-y-2">
-            <span className="block text-xs font-semibold text-[var(--facet-text)]">Attribution</span>
+            <span className="block text-[15px] font-semibold text-[var(--facet-text)]">Attribution</span>
             <SegmentedControl
               mode="radio"
               ariaLabel="Rating identity"
@@ -633,7 +598,7 @@ export function RatingEditor({
             />
           </div>
 
-          <p className="flex items-start gap-1.5 text-[11px] leading-snug text-[var(--facet-text-muted)]">
+          <p className="flex items-start gap-1.5 text-sm leading-snug text-[var(--facet-text-muted)]">
             <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>
               Anonymous hides your name from other members while keeping edit ownership. Operators can still identify
@@ -678,14 +643,16 @@ export function RatingEditor({
         </div>
       )}
 
-      <div className="sticky bottom-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-b-[15px] border-t border-[var(--app-edge)] bg-[var(--facet-surface)]/95 px-4 py-3 backdrop-blur-xs sm:px-6 lg:bottom-0">
+      <div
+        className={`${canSubmit ? 'max-lg:sticky max-lg:bottom-[72px]' : ''} z-20 flex flex-wrap items-center justify-between gap-3 rounded-b-[13px] border-t border-[var(--app-edge)] bg-[var(--facet-surface)] px-4 py-3.5 sm:px-8`}
+      >
         <div className="flex items-center gap-2.5">
           {hasSavedRating && (
             <button
               type="button"
               onClick={() => setDeleteDialogOpen(true)}
               disabled={deleting || saving}
-              className="app-btn-ghost inline-flex min-h-10 items-center gap-1.5 px-3 text-xs text-[var(--app-status-danger-fg)] hover:border-[var(--app-status-danger-border)] hover:bg-[var(--app-status-danger-bg)] hover:text-[var(--app-status-danger-fg)]"
+              className="app-btn-ghost inline-flex min-h-10 items-center gap-1.5 px-3 text-sm text-[var(--app-status-danger-fg)] hover:border-[var(--app-status-danger-border)] hover:bg-[var(--app-status-danger-bg)] hover:text-[var(--app-status-danger-fg)]"
             >
               <Trash2 aria-hidden="true" className="size-3.5" />
               {deleting ? 'Removing...' : 'Delete Rating'}
@@ -699,13 +666,13 @@ export function RatingEditor({
           )}
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center max-sm:[&>button]:px-3 max-sm:[&>button]:text-[15px]">
           {onSaveAndDrawNext && (
             <button
               type="button"
               disabled={!canSubmit}
               onClick={() => void submitSave(true)}
-              className="app-btn-secondary inline-flex min-h-11 items-center gap-2 px-4 text-sm whitespace-nowrap"
+              className="app-btn-secondary inline-flex min-h-12 items-center gap-2 px-5 text-base whitespace-nowrap"
             >
               <Shuffle aria-hidden="true" className="size-4" />
               Save &amp; Draw Next
@@ -715,7 +682,7 @@ export function RatingEditor({
             type="button"
             disabled={!canSubmit}
             onClick={() => void submitSave(false)}
-            className="app-btn-primary inline-flex min-h-11 items-center gap-2 px-5 text-sm whitespace-nowrap"
+            className="app-btn-primary inline-flex min-h-12 items-center gap-2 px-6 text-base whitespace-nowrap"
           >
             {saving ? 'Saving...' : hasSavedRating ? 'Update Rating' : 'Save Rating'}
           </button>

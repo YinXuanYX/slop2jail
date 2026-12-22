@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { motion } from 'motion/react';
-import { Check, EyeOff, KeyRound, Palette, RotateCcw, Shield, Sparkles, User } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { Check, RotateCcw } from 'lucide-react';
+import maple from '../assets/maple.webp';
+import walnut from '../assets/walnut.webp';
 import { apiFetch, ApiError } from '../lib/api';
 import {
   applyTheme,
-  contrastRatio,
   ensureReadableForeground,
-  pickReadableInk,
   THEMES,
-  worstContrast,
+  type ThemePalette,
 } from '../lib/theme';
 import { useApp } from '../context/AppContext';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -33,12 +32,6 @@ type PrefSaveState =
   | { kind: 'error'; message: string };
 
 type FormFeedback = { tone: 'success' | 'danger'; message: string } | null;
-
-function wcagBadge(ratio: number): string {
-  if (ratio >= 7) return 'AAA';
-  if (ratio >= 4.5) return 'AA';
-  return 'Low';
-}
 
 export function SettingsPage() {
   const { member, preferences, effectiveMotion, updatePreferences, refreshAuth, toast } = useApp();
@@ -231,14 +224,11 @@ export function SettingsPage() {
   };
 
   const activePalette = THEMES[preferences.theme] || THEMES.charcoal;
-  const appSurfaces = [activePalette.bg, activePalette.surface, activePalette.surfaceElevated] as const;
+  const appSurfaces = [activePalette.bg, activePalette.surface, activePalette.surfaceElevated, activePalette.mat] as const;
   const effectiveAccent = HEX_COLOR_RE.test(draftAccent)
     ? draftAccent.toUpperCase()
     : activePalette.defaultAccent;
-  const buttonInk = ensureReadableForeground(pickReadableInk(effectiveAccent), effectiveAccent);
-  const buttonContrast = contrastRatio(effectiveAccent, buttonInk);
   const surfaceAccentFg = ensureReadableForeground(effectiveAccent, appSurfaces);
-  const surfaceTextContrast = worstContrast(surfaceAccentFg, appSurfaces);
   const accentAdjustedForSurface = surfaceAccentFg.toUpperCase() !== effectiveAccent.toUpperCase();
   const hasUnsavedAccent =
     draftAccent.toLowerCase() !== preferences.customAccent.toLowerCase();
@@ -248,31 +238,19 @@ export function SettingsPage() {
   const osOverridingMotion = effectiveMotion === 'reduced' && preferences.motionMode !== 'reduced';
   const trimmedName = displayName.trim();
   const nameUnchanged = trimmedName === (member?.displayName || '').trim();
-  const reducedMotion = effectiveMotion === 'reduced';
 
   return (
-    <motion.div
-      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16, ease: 'easeOut' }}
-      className="mx-auto w-full max-w-[1120px] space-y-8"
-    >
+    <div>
       <PageHeader
-        title="Settings & Appearance"
-        description="Configure studio theme, custom accent contrast, motion preference, default Blind Mode, and account credentials."
+        title="Settings"
+        object="/settings"
+        description="How the studio looks, how much it moves, and how you sign in. Everything here is just for you."
         actions={(
-          <div aria-live="polite" className="min-h-8 flex items-center">
-            {prefSaveState.kind === 'saving' && (
-              <span className="font-mono-score rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface)] px-2.5 py-1 text-xs text-[var(--facet-text-muted)]">
-                Saving...
-              </span>
-            )}
+          <div aria-live="polite" className="flex min-h-8 items-center text-[15px]">
+            {prefSaveState.kind === 'saving' && <span className="text-[var(--facet-text-muted)]">Saving…</span>}
             {prefSaveState.kind === 'saved' && (
-              <span
-                data-tone="success"
-                className="app-status-colors font-mono-score inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold"
-              >
-                <Check aria-hidden="true" className="size-3.5" />
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--app-accent-fg)]">
+                <Check aria-hidden="true" className="size-4" />
                 Saved
               </span>
             )}
@@ -281,206 +259,54 @@ export function SettingsPage() {
       />
 
       {prefSaveState.kind === 'error' && (
-        <StatusBanner tone="danger" compact>
+        <StatusBanner tone="danger" compact className="mt-6">
           {prefSaveState.message} Previous preference restored.
         </StatusBanner>
       )}
 
-      <section aria-labelledby="settings-appearance-heading" className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="settings-appearance-heading" className="flex items-baseline gap-2">
-            <span className="font-mono-score text-xs font-semibold text-[var(--app-accent-fg)]">01</span>
-            <span aria-hidden="true" className="font-mono-score text-xs text-[var(--facet-text-muted)]">/</span>
-            <span className="font-display text-sm font-bold tracking-[0.06em] uppercase">
-              Theme &amp; Custom Accent
-            </span>
-          </h2>
-          <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-            {activePalette.name} · {effectiveAccent}
-          </span>
-        </div>
-
-        <div className="app-panel overflow-hidden">
-          <div className="border-b border-[var(--app-edge)] bg-[var(--facet-bg)]/60 p-4 sm:p-5">
-            <div className="app-panel p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-edge)] pb-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono-score rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-[10px] font-semibold tracking-[0.08em] text-[var(--facet-text-muted)] uppercase">
-                    Studio Preview
-                  </span>
-                  <span className="font-display text-sm font-semibold text-[var(--facet-text)]">
-                    {activePalette.name}
-                  </span>
-                </div>
-                <span
-                  data-tone="success"
-                  className="app-status-colors font-mono-score rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-                >
-                  Live
-                </span>
-              </div>
-
-              <div className="mt-3.5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[var(--app-accent-fg)]">Competence</span>
-                    <span className="font-mono-score font-bold text-[var(--facet-text)]">84 / 100</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--facet-surface-elevated)]">
-                    <div
-                      className="h-full w-[84%] rounded-full"
-                      style={{ backgroundColor: 'var(--app-accent-fg)' }}
-                    />
-                  </div>
-                </div>
-
-                <span
-                  aria-hidden="true"
-                  className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--app-edge-strong)] px-3.5 text-xs font-semibold"
-                  style={{
-                    backgroundColor: 'var(--facet-accent)',
-                    color: 'var(--app-accent-ink)',
-                  }}
-                >
-                  Rate Profile
-                </span>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--app-edge)] pt-3 sm:grid-cols-2">
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-bg)] px-2.5 py-1.5 text-xs">
-                  <span className="flex items-center gap-2 text-[var(--facet-text-muted)]">
-                    <span
-                      aria-hidden="true"
-                      className="font-mono-score inline-flex h-5 w-7 items-center justify-center rounded border border-[var(--app-edge-strong)] text-[10px] font-bold"
-                      style={{ backgroundColor: effectiveAccent, color: buttonInk }}
-                    >
-                      Aa
-                    </span>
-                    Button ink
-                  </span>
-                  <span className="font-mono-score font-semibold text-[var(--facet-text)]">
-                    {buttonContrast.toFixed(1)}:1 · {wcagBadge(buttonContrast)}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-bg)] px-2.5 py-1.5 text-xs">
-                  <span className="flex items-center gap-2 text-[var(--facet-text-muted)]">
-                    <span
-                      aria-hidden="true"
-                      className="font-mono-score inline-flex h-5 w-7 items-center justify-center rounded border border-[var(--app-edge)] text-[10px] font-bold"
-                      style={{ backgroundColor: activePalette.surface, color: surfaceAccentFg }}
-                    >
-                      Aa
-                    </span>
-                    <span>
-                      Accent text{accentAdjustedForSurface ? ' (calibrated)' : ''}
-                    </span>
-                  </span>
-                  <span className="font-mono-score font-semibold text-[var(--facet-text)]">
-                    {surfaceTextContrast.toFixed(1)}:1 · {wcagBadge(surfaceTextContrast)}
-                  </span>
-                </div>
-              </div>
-            </div>
+      <div className="mt-10">
+        <SettingsGroup title="Theme" note="Changes the desk too.">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            {(Object.keys(THEMES) as ThemeName[]).map((key) => (
+              <ThemeSwatch
+                key={key}
+                theme={THEMES[key]}
+                active={preferences.theme === key}
+                onSelect={() => handleThemeSelect(key)}
+              />
+            ))}
           </div>
+        </SettingsGroup>
 
-          <div className="divide-y divide-[var(--app-edge)]">
-            <div className="space-y-3 p-4 sm:p-5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--facet-text)]">
-                <Palette aria-hidden="true" className="size-4 text-[var(--app-accent-fg)]" />
-                <span>Studio Theme</span>
-              </div>
+        <SettingsGroup
+          title="Accent"
+          note={
+            accentAdjustedForSurface
+              ? 'Text in this colour is nudged so it stays readable here.'
+              : 'Buttons, highlights, and the lights on the desk.'
+          }
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            {ACCENT_PRESETS.map((hex) => {
+              const selected = effectiveAccent.toLowerCase() === hex.toLowerCase();
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={`Select accent ${hex}`}
+                  aria-pressed={selected}
+                  onClick={() => handlePresetAccent(hex)}
+                  className={`foam grid size-14 cursor-pointer place-items-center transition-transform active:translate-y-1 ${
+                    selected ? 'translate-y-1 !shadow-[0_3px_0_rgb(0_0_0/0.45)]' : ''
+                  }`}
+                  style={{ '--foam': hex } as CSSProperties}
+                >
+                  {selected && <Check aria-hidden="true" className="size-6 stroke-3" />}
+                </button>
+              );
+            })}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {(Object.keys(THEMES) as ThemeName[]).map((key) => {
-                  const theme = THEMES[key];
-                  const active = preferences.theme === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => handleThemeSelect(key)}
-                      className={`flex cursor-pointer items-start gap-3.5 rounded-xl border p-3.5 text-left transition-colors ${
-                        active
-                          ? 'border-[var(--app-accent-fg)] bg-[var(--facet-surface-elevated)]/65 ring-2 ring-[var(--app-accent-fg)]'
-                          : 'border-[var(--app-edge)] bg-[var(--facet-bg)] hover:border-[var(--app-edge-strong)]'
-                      }`}
-                    >
-                      <div
-                        aria-hidden="true"
-                        className="mt-0.5 flex h-11 w-11 shrink-0 flex-col justify-between overflow-hidden rounded-[10px] border border-[var(--app-edge-strong)] p-1.5"
-                        style={{ backgroundColor: theme.bg }}
-                      >
-                        <span
-                          className="block h-2.5 w-full rounded-[3px]"
-                          style={{ backgroundColor: theme.surface }}
-                        />
-                        <span className="flex items-center justify-between">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: theme.defaultAccent }}
-                          />
-                          <span
-                            className="h-1.5 w-4 rounded-full"
-                            style={{ backgroundColor: theme.secondary }}
-                          />
-                        </span>
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-display text-sm font-bold text-[var(--facet-text)]">
-                            {theme.name}
-                          </span>
-                          {active && (
-                            <span className="font-mono-score inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--app-accent-fg)]">
-                              <Check aria-hidden="true" className="size-3.5" />
-                              Active
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs leading-relaxed text-[var(--facet-text-muted)]">
-                          {theme.description}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-3 p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="custom-accent-picker" className="text-xs font-semibold text-[var(--facet-text)]">
-                  Custom Accent Color
-                </label>
-                <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-                  {preferences.customAccent ? 'Custom override' : 'Theme default'}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {ACCENT_PRESETS.map((hex) => {
-                  const selected = effectiveAccent.toLowerCase() === hex.toLowerCase();
-                  return (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-label={`Select accent ${hex}`}
-                      aria-pressed={selected}
-                      onClick={() => handlePresetAccent(hex)}
-                      className={`h-9 w-9 cursor-pointer rounded-[10px] border border-[var(--app-edge-strong)] transition-transform ${
-                        selected
-                          ? 'ring-2 ring-[var(--facet-text)] ring-offset-2 ring-offset-[var(--facet-surface)]'
-                          : 'hover:scale-105'
-                      }`}
-                      style={{ backgroundColor: hex }}
-                    />
-                  );
-                })}
-
-                <div className="flex items-center gap-2 rounded-[10px] border border-[var(--app-edge)] bg-[var(--facet-bg)] px-2 py-1">
+                <div className="flex items-center gap-2 tray h-14 px-3">
                   <input
                     id="custom-accent-picker"
                     type="color"
@@ -490,88 +316,59 @@ export function SettingsPage() {
                     onBlur={() => commitDraftAccent(draftAccent)}
                     className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0"
                   />
-                  <span className="font-mono-score pr-1 text-xs font-medium text-[var(--facet-text)]">
+                  <span className="font-mono-score pr-1 text-base font-semibold text-[var(--facet-text)]">
                     {effectiveAccent}
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={!hasUnsavedAccent || prefSaveState.kind === 'saving'}
-                  onClick={() => commitDraftAccent(draftAccent)}
-                  className="app-btn-primary min-h-9 px-3 text-xs"
-                >
-                  Apply
-                </button>
+            <button
+              type="button"
+              disabled={!hasUnsavedAccent || prefSaveState.kind === 'saving'}
+              onClick={() => commitDraftAccent(draftAccent)}
+              className="app-btn-primary min-h-11 px-5 text-[15px]"
+            >
+              Apply
+            </button>
 
-                {(preferences.customAccent || draftAccent) && (
-                  <button
-                    type="button"
-                    onClick={handleResetAccent}
-                    className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
-                  >
-                    <RotateCcw aria-hidden="true" className="size-3.5" />
-                    Reset to theme default
-                  </button>
-                )}
-              </div>
-            </div>
+            {(preferences.customAccent || draftAccent) && (
+              <button
+                type="button"
+                onClick={handleResetAccent}
+                className="app-btn-secondary inline-flex min-h-11 items-center gap-2 px-4 text-[15px]"
+              >
+                <RotateCcw aria-hidden="true" className="size-4" />
+                Use theme default
+              </button>
+            )}
           </div>
-        </div>
-      </section>
+        </SettingsGroup>
 
-      <section aria-labelledby="settings-motion-heading" className="space-y-4">
-        <h2 id="settings-motion-heading" className="flex items-baseline gap-2">
-          <span className="font-mono-score text-xs font-semibold text-[var(--app-accent-fg)]">02</span>
-          <span aria-hidden="true" className="font-mono-score text-xs text-[var(--facet-text-muted)]">/</span>
-          <span className="font-display text-sm font-bold tracking-[0.06em] uppercase">
-            Motion &amp; Entry Defaults
-          </span>
-        </h2>
+        <SettingsGroup title="Motion" note="Your system's reduced motion setting always wins.">
+          <SegmentedControl
+            mode="radio"
+            ariaLabel="Animation level"
+            value={preferences.motionMode}
+            onChange={handleMotionChange}
+            options={MOTION_OPTIONS.map(({ value, label }) => ({ value, label }))}
+          />
+          <p className="mt-3 text-[15px] text-[var(--facet-text-muted)]">
+            {osOverridingMotion
+              ? 'Your system has reduced motion switched on, so that is what you get.'
+              : activeMotionOption.description}
+          </p>
+        </SettingsGroup>
 
-        <div className="app-panel divide-y divide-[var(--app-edge)]">
-          <div className="space-y-3 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--facet-text)]">
-                <Sparkles aria-hidden="true" className="size-4 text-[var(--app-secondary-fg)]" />
-                <span>Animation Level</span>
-              </div>
-              <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-                Effective: <strong className="text-[var(--facet-text)] uppercase">{effectiveMotion}</strong>
-              </span>
-            </div>
-
-            <SegmentedControl
-              mode="radio"
-              ariaLabel="Animation level"
-              value={preferences.motionMode}
-              onChange={handleMotionChange}
-              options={MOTION_OPTIONS.map(({ value, label }) => ({ value, label }))}
-            />
-
-            <p className="text-xs leading-relaxed text-[var(--facet-text-muted)]">
-              {activeMotionOption.description}{' '}
-              {osOverridingMotion
-                ? 'Your operating system Reduced Motion preference is currently active and takes priority.'
-                : 'Respects your operating system Reduced Motion setting automatically.'}
-            </p>
-          </div>
-
-          <div className="p-4 sm:p-5">
+        <SettingsGroup title="Blind Mode" note="Score first, compare after.">
             <label
               htmlFor="pref-blind-mode"
               className="flex cursor-pointer items-center justify-between gap-4"
             >
               <div className="flex min-w-0 items-start gap-3">
-                <EyeOff
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-[var(--app-secondary-fg)]"
-                />
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-sm font-semibold text-[var(--facet-text)]">
+                <div className="min-w-0 space-y-1">
+                  <div className="text-base font-semibold text-[var(--facet-text)]">
                     Start Ratings in Blind Mode
                   </div>
-                  <p className="text-xs leading-relaxed text-[var(--facet-text-muted)]">
+                  <p className="text-[15px] leading-relaxed text-[var(--facet-text-muted)]">
                     Hide group averages, reviews, and live updates on profile pages until you save or reveal manually.
                   </p>
                 </div>
@@ -600,38 +397,15 @@ export function SettingsPage() {
                 </span>
               </span>
             </label>
-          </div>
-        </div>
-      </section>
+        </SettingsGroup>
 
-      <section aria-labelledby="settings-account-heading" className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="settings-account-heading" className="flex items-baseline gap-2">
-            <span className="font-mono-score text-xs font-semibold text-[var(--app-accent-fg)]">03</span>
-            <span aria-hidden="true" className="font-mono-score text-xs text-[var(--facet-text-muted)]">/</span>
-            <span className="font-display text-sm font-bold tracking-[0.06em] uppercase">
-              Account &amp; Password
-            </span>
-          </h2>
-          {member && (
-            <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
-              @{member.username} · {member.role}
-            </span>
-          )}
-        </div>
-
-        <div className="app-panel divide-y divide-[var(--app-edge)]">
-          <form onSubmit={handleSaveDisplayName} className="space-y-4 p-4 sm:p-5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--facet-text)]">
-              <User aria-hidden="true" className="size-4 text-[var(--app-accent-fg)]" />
-              <span>Public Identity</span>
-            </div>
-
+        <SettingsGroup title="Your name" note={member ? `Signed in as @${member.username}` : undefined}>
+          <form onSubmit={handleSaveDisplayName} className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="min-w-0 flex-1 space-y-1.5">
                 <label
                   htmlFor="account-display-name"
-                  className="block text-xs font-semibold text-[var(--facet-text)]"
+                  className="block text-[15px] font-semibold text-[var(--facet-text)]"
                 >
                   Display Name
                 </label>
@@ -647,14 +421,14 @@ export function SettingsPage() {
                     setDisplayName(event.target.value);
                     if (nameFeedback) setNameFeedback(null);
                   }}
-                  className="app-input h-11 w-full px-3.5 text-sm"
+                  className="app-input h-11 w-full px-3.5 text-base"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={savingName || !trimmedName || nameUnchanged}
-                className="app-btn-primary min-h-11 shrink-0 px-4 text-sm"
+                className="app-btn-primary min-h-11 shrink-0 px-5 text-[15px]"
               >
                 {savingName ? 'Saving...' : 'Save Display Name'}
               </button>
@@ -667,17 +441,15 @@ export function SettingsPage() {
             )}
           </form>
 
-          <form onSubmit={handleChangePassword} className="space-y-4 p-4 sm:p-5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--facet-text)]">
-              <KeyRound aria-hidden="true" className="size-4 text-[var(--app-secondary-fg)]" />
-              <span>Change Password</span>
-            </div>
+        </SettingsGroup>
 
+        <SettingsGroup title="Password">
+          <form onSubmit={handleChangePassword} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label
                   htmlFor="account-current-password"
-                  className="block text-xs font-semibold text-[var(--facet-text)]"
+                  className="block text-[15px] font-semibold text-[var(--facet-text)]"
                 >
                   Current Password
                 </label>
@@ -692,14 +464,14 @@ export function SettingsPage() {
                     setCurrentPassword(event.target.value);
                     if (passwordFeedback) setPasswordFeedback(null);
                   }}
-                  className="app-input h-11 w-full px-3.5 text-sm"
+                  className="app-input h-11 w-full px-3.5 text-base"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="account-new-password"
-                  className="block text-xs font-semibold text-[var(--facet-text)]"
+                  className="block text-[15px] font-semibold text-[var(--facet-text)]"
                 >
                   New Password
                 </label>
@@ -716,9 +488,9 @@ export function SettingsPage() {
                     setNewPassword(event.target.value);
                     if (passwordFeedback) setPasswordFeedback(null);
                   }}
-                  className="app-input h-11 w-full px-3.5 text-sm"
+                  className="app-input h-11 w-full px-3.5 text-base"
                 />
-                <p id="account-new-password-hint" className="text-xs text-[var(--facet-text-muted)]">
+                <p id="account-new-password-hint" className="text-sm text-[var(--facet-text-muted)]">
                   Minimum 8 characters.
                 </p>
               </div>
@@ -734,32 +506,85 @@ export function SettingsPage() {
               <button
                 type="submit"
                 disabled={savingPassword || !currentPassword || newPassword.length < 8}
-                className="app-btn-primary min-h-11 px-4 text-sm"
+                className="app-btn-primary min-h-11 px-5 text-[15px]"
               >
                 {savingPassword ? 'Updating...' : 'Update Password'}
               </button>
             </div>
           </form>
-        </div>
-      </section>
+        </SettingsGroup>
 
-      <section
-        aria-labelledby="settings-privacy-heading"
-        className="app-panel-subtle space-y-2 p-4 text-xs leading-relaxed text-[var(--facet-text-muted)] sm:p-5"
+        <SettingsGroup title="Your data">
+          <p className="max-w-[68ch] text-base leading-relaxed text-[var(--facet-text-muted)]">
+            Deleting a rating removes it from every average and ranking right away. Photos are re-encoded to strip
+            location data and only signed-in members can see them. Encrypted daily backups keep older snapshots for as
+            long as the server is set to hold them, 14 days by default.
+          </p>
+        </SettingsGroup>
+      </div>
+    </div>
+  );
+}
+
+function SettingsGroup({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={title}
+      className="grid grid-cols-1 gap-x-12 gap-y-5 border-t border-[var(--app-edge-strong)] py-8 lg:grid-cols-[250px_minmax(0,1fr)]"
+    >
+      <div>
+        <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">{title}</h2>
+        {note && <p className="mt-1.5 text-[15px] leading-snug text-[var(--facet-text-muted)]">{note}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+/** A thumbnail of the desk in that theme: timber, mat, a card, and the two accent lights. */
+function ThemeSwatch({ theme, active, onSelect }: { theme: ThemePalette; active: boolean; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onSelect}
+      className={`group cursor-pointer overflow-hidden rounded-xl text-left shadow-[var(--lift)] transition-transform active:translate-y-0.5 ${
+        active ? 'outline-3 outline-offset-3 outline-[var(--app-accent-fg)]' : ''
+      }`}
+      style={{ backgroundColor: theme.surface, color: theme.text }}
+    >
+      <span
+        aria-hidden="true"
+        className="relative block h-28 overflow-hidden bg-cover"
+        style={{ backgroundImage: `url(${theme.isLight ? maple : walnut})` }}
       >
-        <h2
-          id="settings-privacy-heading"
-          className="font-display flex items-center gap-2 text-sm font-bold text-[var(--facet-text)]"
-        >
-          <Shield aria-hidden="true" className="size-4 shrink-0 text-[var(--app-secondary-fg)]" />
-          Privacy, Deletion &amp; Backups
-        </h2>
-        <p>
-          Deleting your rating immediately removes its contribution from all live statistics, leaderboards, and views.
-          Uploaded avatars are re-encoded to strip EXIF metadata and served only to signed-in group members. Encrypted
-          daily backups retain historical snapshots according to your Raspberry Pi backup retention policy (default 14 days).
-        </p>
-      </section>
-    </motion.div>
+        <span
+          className="absolute inset-x-[7%] top-[18%] bottom-[-20%] rounded-sm"
+          style={{ backgroundColor: theme.mat, boxShadow: '0 4px 10px rgb(0 0 0 / 0.4)' }}
+        />
+        <span className="absolute top-[36%] left-[15%] h-16 w-12 -rotate-6 rounded-[3px] bg-[#eeeadd] shadow-md" />
+        <span
+          className="absolute top-[30%] left-[27%] h-16 w-12 rotate-6 rounded-[3px] shadow-md transition-transform duration-200 group-hover:rotate-12"
+          style={{ backgroundColor: theme.secondary }}
+        />
+        <span
+          className="absolute top-[44%] left-[52%] size-12 rounded-md shadow-md"
+          style={{ backgroundColor: theme.defaultAccent }}
+        />
+        <span
+          className="absolute top-[44%] right-[14%] h-12 w-16 rounded-md shadow-md"
+          style={{ backgroundColor: theme.bg }}
+        />
+      </span>
+      <span className="flex items-center justify-between gap-3 px-4 py-3">
+        <span>
+          <span className="block text-[17px] font-bold">{theme.name}</span>
+          <span className="block text-sm leading-snug" style={{ color: theme.textMuted }}>
+            {theme.description}
+          </span>
+        </span>
+        {active && <Check aria-hidden="true" className="size-5 shrink-0 stroke-3" />}
+      </span>
+    </button>
   );
 }

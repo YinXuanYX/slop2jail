@@ -48,11 +48,11 @@ function RouteFallback({ fullScreen = false }: { fullScreen?: boolean }) {
       aria-busy="true"
       className={
         fullScreen
-          ? 'min-h-[100dvh] flex items-center justify-center bg-[var(--facet-bg)] text-sm text-[var(--facet-text-muted)]'
-          : 'mx-auto flex min-h-[240px] max-w-[1120px] items-center justify-center text-sm text-[var(--facet-text-muted)]'
+          ? 'min-h-[100dvh] bg-[var(--facet-bg)]'
+          : 'min-h-[60vh]'
       }
     >
-      Loading view...
+      <span className="sr-only">Loading</span>
     </div>
   );
 }

@@ -308,7 +308,7 @@ export function FoilPackStage({
       <div className="pointer-events-none absolute inset-0 facet-grid-bg opacity-25" />
 
       <header className="relative z-30 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-white/10 bg-black/30 backdrop-blur-md">
-        <div className="flex min-w-0 mr-2 flex-col items-start sm:flex-row sm:items-center gap-1 sm:gap-2 text-[11px] sm:text-xs font-mono-score tracking-wider uppercase text-white/80">
+        <div className="flex min-w-0 mr-2 flex-col items-start sm:flex-row sm:items-center gap-1 sm:gap-2 text-[13px] sm:text-xs font-mono-score tracking-wider uppercase text-white/80">
           <Sparkles className="hidden sm:block h-4 w-4 text-[var(--facet-accent)]" />
           <span className="max-w-full truncate">{packArtwork.bannerTitle}</span>
           <span className="hidden sm:inline text-white/35">·</span>
@@ -407,11 +407,11 @@ export function FoilPackStage({
             </div>
             <div className={`mt-2 flex flex-col items-center gap-2 ${phase !== 'sealed' ? 'invisible' : ''}`}>
               <button type="button" onClick={triggerAutoSlice}
-                className="facet-btn-primary inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-bold shadow-lg active:scale-95 transition">
+                className="app-btn-primary inline-flex items-center gap-2 px-7 py-3 text-lg">
                 <Sparkles className="h-4 w-4" />
                 Tear Open Pack
               </button>
-              <span className="text-[11px] font-mono-score text-white/65">Drag across the foil seam or tap to slice</span>
+              <span className="text-[13px] font-mono-score text-white/65">or drag the scissors across the seal</span>
             </div>
           </motion.div>
         )}
@@ -477,7 +477,7 @@ export function FoilPackStage({
                 <span className="font-mono-score text-xs font-bold text-white/85">
                   Card {cardIndex + 1} / {cards.length}
                 </span>
-                <span className="text-[11px] text-white/45">
+                <span className="text-[13px] text-white/65">
                   Swipe or tap for next
                 </span>
               </div>
@@ -485,7 +485,7 @@ export function FoilPackStage({
               <button
                 type="button"
                 onClick={() => handleNextCard()}
-                className="facet-btn-primary inline-flex items-center gap-1.5 rounded-full whitespace-nowrap px-4 py-2.5 text-sm font-bold shadow-lg"
+                className="app-btn-primary inline-flex items-center gap-1.5 whitespace-nowrap px-5 py-2.5 text-base"
               >
                 {cardIndex + 1 < cards.length ? 'Next Card' : 'Pack Results'}
                 <ChevronRight className="h-4 w-4" />
@@ -502,11 +502,11 @@ export function FoilPackStage({
             className="my-auto w-full max-w-5xl flex flex-col items-center gap-6 py-2"
           >
             <div className="text-center space-y-1">
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                {batch.count === 1 ? 'Pack Pull Result' : '10-Pack Pull Summary'}
+              <h2 className="font-display text-3xl sm:text-5xl font-extrabold tracking-[-0.04em] text-white">
+                {batch.count === 1 ? 'Your card' : 'Ten cards richer'}
               </h2>
-              <p className="text-xs sm:text-sm text-white/60">
-                Sorted by rarity (5★ → 1★) — tap any card to inspect its 3D holo foil up close.
+              <p className="text-base text-white/70">
+                {batch.count === 1 ? 'Added to your binder.' : 'Best cards first. Tap one to look closer.'}
               </p>
             </div>
 
@@ -541,7 +541,7 @@ export function FoilPackStage({
               <button
                 type="button"
                 onClick={onClose}
-                className="facet-btn-secondary rounded-full px-6 py-2.5 text-sm font-semibold min-h-[44px]"
+                className="app-btn-secondary px-6 py-2.5 text-base min-h-[44px]"
               >
                 Back to Packs
               </button>
@@ -549,7 +549,7 @@ export function FoilPackStage({
                 type="button"
                 disabled={pulling}
                 onClick={() => onPullAgain(batch.count === 10 ? 10 : 1)}
-                className="facet-btn-primary inline-flex items-center gap-2 rounded-full px-7 py-2.5 text-sm font-bold min-h-[44px] shadow-[0_0_28px_rgba(205,255,77,0.35)] disabled:opacity-60"
+                className="app-btn-primary inline-flex items-center gap-2 px-7 py-2.5 text-base min-h-[44px] disabled:opacity-60"
               >
                 <Sparkles className="h-4 w-4" />
                 {pulling ? 'Preparing Pack...' : `Open ${batch.count}× Pack Again`}

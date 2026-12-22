@@ -202,20 +202,20 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
 
   return (
     <div className="space-y-5">
-      <form onSubmit={handleCreateInvite} className="app-panel space-y-4 p-5">
+      <form onSubmit={handleCreateInvite} className="paper sheet space-y-5 p-5 sm:p-8">
         <div className="space-y-1">
-          <h2 className="font-display flex items-center gap-2 text-base font-bold">
+          <h2 className="font-display flex items-center gap-2 text-xl font-extrabold tracking-[-0.03em]">
             <KeyRound aria-hidden="true" className="size-4 text-[var(--app-accent-fg)]" />
             Generate Single-Use Invitation
           </h2>
-          <p className="text-xs text-[var(--facet-text-muted)]">
+          <p className="text-sm text-[var(--facet-text-muted)]">
             Invite links expire automatically and can only be claimed once.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
           <div className="space-y-1.5 sm:col-span-6">
-            <label htmlFor="invite-note" className="block text-xs font-semibold text-[var(--facet-text)]">
+            <label htmlFor="invite-note" className="block text-sm font-semibold text-[var(--facet-text)]">
               Note
             </label>
             <input
@@ -225,19 +225,19 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder="e.g. For Sam"
-              className="app-input h-11 w-full px-3.5 text-sm"
+              className="app-input h-11 w-full px-3.5 text-[15px]"
             />
           </div>
 
           <div className="space-y-1.5 sm:col-span-3">
-            <label htmlFor="invite-role" className="block text-xs font-semibold text-[var(--facet-text)]">
+            <label htmlFor="invite-role" className="block text-sm font-semibold text-[var(--facet-text)]">
               Role
             </label>
             <select
               id="invite-role"
               value={role}
               onChange={(event) => setRole(event.target.value as 'member' | 'admin')}
-              className="app-input h-11 w-full px-3 text-sm"
+              className="app-input h-11 w-full px-3 text-[15px]"
             >
               <option value="member">Member</option>
               <option value="admin">Admin</option>
@@ -245,7 +245,7 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
           </div>
 
           <div className="space-y-1.5 sm:col-span-3">
-            <label htmlFor="invite-hours" className="block text-xs font-semibold text-[var(--facet-text)]">
+            <label htmlFor="invite-hours" className="block text-sm font-semibold text-[var(--facet-text)]">
               Expiry (hours)
             </label>
             <input
@@ -256,7 +256,7 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
               max={720}
               value={expiresHours}
               onChange={(event) => setExpiresHours(event.target.value)}
-              className="app-input font-mono-score h-11 w-full px-3.5 text-sm"
+              className="app-input font-mono-score h-11 w-full px-3.5 text-[15px]"
             />
           </div>
         </div>
@@ -268,13 +268,13 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-[var(--facet-text-muted)]">
+          <span className="text-sm text-[var(--facet-text-muted)]">
             Allowed window: 1 to 720 hours (up to 30 days).
           </span>
           <button
             type="submit"
             disabled={creating}
-            className="app-btn-primary inline-flex min-h-11 items-center gap-2 px-4 text-sm"
+            className="app-btn-primary inline-flex min-h-11 items-center gap-2 px-4 text-[15px]"
           >
             <Plus aria-hidden="true" className="size-4" />
             {creating ? 'Generating...' : 'Generate Invite'}
@@ -284,11 +284,11 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
         {latestInvite && (
           <div className="app-panel-subtle space-y-2.5 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-[var(--facet-text)]">
+              <div className="text-sm font-semibold text-[var(--facet-text)]">
                 New {latestInvite.role} invitation link
                 {latestInvite.note ? ` · ${latestInvite.note}` : ''}
               </div>
-              <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
+              <span className="text-[15px] text-[var(--facet-text-muted)]">
                 Expires {formatDateTime(latestInvite.expiresAt)}
               </span>
             </div>
@@ -300,12 +300,12 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
                 aria-label="Generated invitation URL"
                 value={latestInvite.url}
                 onFocus={(event) => event.currentTarget.select()}
-                className="app-input font-mono-score h-10 min-w-0 flex-1 px-3 text-xs text-[var(--app-accent-fg)]"
+                className="app-input font-mono-score h-10 min-w-0 flex-1 px-3 text-sm text-[var(--app-accent-fg)]"
               />
               <button
                 type="button"
                 onClick={() => void handleCopyInvite()}
-                className="app-btn-secondary inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 px-3.5 text-xs"
+                className="app-btn-secondary inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 px-3.5 text-sm"
               >
                 {copyState === 'copied' ? (
                   <>
@@ -341,7 +341,7 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
                 if (invitations.length === 0) setLoading(true);
                 void loadInvitations();
               }}
-              className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+              className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
             >
               <RefreshCw aria-hidden="true" className="size-3.5" />
               Retry
@@ -352,12 +352,12 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
         </StatusBanner>
       )}
 
-      <section aria-label="Invitation list" className="app-panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-edge)] px-5 py-3.5">
+      <section aria-label="Invitation list" className="paper sheet overflow-hidden px-2 pt-1 pb-3 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mx-3 border-b-[3px] border-[var(--facet-text)] py-3 sm:mx-4">
           <div className="flex items-baseline gap-2.5">
-            <h3 className="font-display text-sm font-bold">Issued Invitations</h3>
+            <h3 className="font-display text-xl font-extrabold tracking-[-0.03em]">Issued Invitations</h3>
             {!loading && (
-              <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
+              <span className="text-[15px] text-[var(--facet-text-muted)]">
                 {activeCount} active · {invitations.length} total
               </span>
             )}
@@ -365,7 +365,7 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
           <button
             type="button"
             onClick={() => void loadInvitations()}
-            className="app-btn-ghost inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+            className="app-btn-ghost inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
           >
             <RefreshCw aria-hidden="true" className="size-3.5" />
             Refresh
@@ -385,7 +385,7 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
             ))}
           </div>
         ) : invitations.length === 0 ? (
-          <div className="px-5 py-8 text-sm text-[var(--facet-text-muted)]">
+          <div className="px-5 py-8 text-[15px] text-[var(--facet-text-muted)]">
             No invitations have been generated yet.
           </div>
         ) : (
@@ -396,20 +396,20 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
                 <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-[var(--facet-text)]">
+                      <span className="text-[15px] font-semibold text-[var(--facet-text)]">
                         {inv.note || 'Untitled invite'}
                       </span>
                       <span
                         data-tone={statusMeta.tone}
-                        className="app-status-colors font-mono-score rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                        className="app-status-colors rounded-md border px-2 py-0.5 text-sm font-semibold"
                       >
                         {statusMeta.label}
                       </span>
-                      <span className="font-mono-score rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-[11px] uppercase text-[var(--facet-text-muted)]">
+                      <span className="rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-sm uppercase text-[var(--facet-text-muted)]">
                         {inv.role}
                       </span>
                     </div>
-                    <div className="text-xs text-[var(--facet-text-muted)]">
+                    <div className="text-sm text-[var(--facet-text-muted)]">
                       Expires {formatDateTime(inv.expiresAt)}
                       {inv.creatorName ? ` · Created by ${inv.creatorName}` : ''}
                       {inv.usedByName ? ` · Used by ${inv.usedByName}` : ''}
@@ -423,7 +423,7 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
                         setRevokeError(null);
                         setRevokeTarget(inv);
                       }}
-                      className="app-btn-danger min-h-9 shrink-0 px-3.5 text-xs"
+                      className="app-btn-danger min-h-9 shrink-0 px-3.5 text-sm"
                     >
                       Revoke
                     </button>
@@ -448,7 +448,7 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
               type="button"
               disabled={revoking}
               onClick={handleCloseRevokeDialog}
-              className="app-btn-secondary min-h-10 px-4 text-sm"
+              className="app-btn-secondary min-h-10 px-4 text-[15px]"
             >
               Cancel
             </button>
@@ -456,7 +456,7 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
               type="button"
               disabled={revoking}
               onClick={() => void handleConfirmRevoke()}
-              className="app-btn-danger min-h-10 px-4 text-sm"
+              className="app-btn-danger min-h-10 px-4 text-[15px]"
             >
               {revoking ? 'Revoking...' : 'Revoke Invitation'}
             </button>
@@ -464,8 +464,8 @@ export function InvitesPanel({ latestInvite, onLatestInviteChange }: InvitesPane
         )}
       >
         {revokeTarget && (
-          <div className="space-y-3 text-sm">
-            <div className="app-panel-subtle space-y-1 p-3.5 text-xs">
+          <div className="space-y-3 text-[15px]">
+            <div className="app-panel-subtle space-y-1 p-3.5 text-sm">
               <div className="font-semibold text-[var(--facet-text)]">
                 {revokeTarget.note || 'Untitled invite'}
               </div>

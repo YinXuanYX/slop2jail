@@ -9,7 +9,7 @@ export function GenderIcon({ gender }: { gender?: string }) {
       role="img"
       aria-label={label}
       title={label}
-      className={`inline-flex shrink-0 align-[-0.08em] ${gender === 'male' ? 'text-sky-400' : 'text-pink-400'}`}
+      className={`inline-flex shrink-0 align-[-0.08em] ${gender === 'male' ? 'text-[var(--gender-m)]' : 'text-[var(--gender-f)]'}`}
     >
       <Icon aria-hidden="true" className="size-[0.95em]" strokeWidth={2.4} />
     </span>

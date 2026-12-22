@@ -41,13 +41,13 @@ export function FilterPanel({
     <section
       id="people-filter-panel"
       aria-label="Roster filters"
-      className="app-panel-subtle p-4"
+      className="app-panel p-5"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <div className="space-y-1.5">
           <label
             htmlFor="people-filter-category"
-            className="block text-[11px] font-medium text-[var(--facet-text-muted)]"
+            className="block text-sm font-medium text-[var(--facet-text-muted)]"
           >
             Category
           </label>
@@ -55,7 +55,7 @@ export function FilterPanel({
             id="people-filter-category"
             value={categoryId}
             onChange={(e) => onCategoryChange(e.target.value)}
-            className="app-input h-10 w-full px-3 text-xs"
+            className="app-input h-11 w-full px-3 text-sm"
           >
             <option value="">All categories</option>
             {categories.map((cat) => (
@@ -69,7 +69,7 @@ export function FilterPanel({
         <div className="space-y-1.5">
           <label
             htmlFor="people-filter-gender"
-            className="block text-[11px] font-medium text-[var(--facet-text-muted)]"
+            className="block text-sm font-medium text-[var(--facet-text-muted)]"
           >
             Gender
           </label>
@@ -77,7 +77,7 @@ export function FilterPanel({
             id="people-filter-gender"
             value={gender}
             onChange={(e) => onGenderChange(e.target.value)}
-            className="app-input h-10 w-full px-3 text-xs"
+            className="app-input h-11 w-full px-3 text-sm"
           >
             <option value="">All genders</option>
             {GENDERS.map((option) => (
@@ -91,7 +91,7 @@ export function FilterPanel({
         <div className="space-y-1.5">
           <label
             htmlFor="people-filter-rated"
-            className="block text-[11px] font-medium text-[var(--facet-text-muted)]"
+            className="block text-sm font-medium text-[var(--facet-text-muted)]"
           >
             Rating status
           </label>
@@ -99,7 +99,7 @@ export function FilterPanel({
             id="people-filter-rated"
             value={rated}
             onChange={(e) => onRatedChange(e.target.value)}
-            className="app-input h-10 w-full px-3 text-xs"
+            className="app-input h-11 w-full px-3 text-sm"
           >
             <option value="all">All</option>
             <option value="unrated">Unrated by me</option>
@@ -112,7 +112,7 @@ export function FilterPanel({
         <div className="space-y-1.5">
           <label
             htmlFor="people-filter-score-attr"
-            className="block text-[11px] font-medium text-[var(--facet-text-muted)]"
+            className="block text-sm font-medium text-[var(--facet-text-muted)]"
           >
             Attribute score
           </label>
@@ -120,7 +120,7 @@ export function FilterPanel({
             id="people-filter-score-attr"
             value={scoreAttr}
             onChange={(e) => onScoreAttrChange(e.target.value)}
-            className="app-input h-10 w-full px-3 text-xs"
+            className="app-input h-11 w-full px-3 text-sm"
           >
             <option value="">Any attribute</option>
             {ATTRIBUTES.map((attr) => (
@@ -134,7 +134,7 @@ export function FilterPanel({
         <div className="space-y-1.5">
           <label
             htmlFor="people-filter-score-min"
-            className="block text-[11px] font-medium text-[var(--facet-text-muted)]"
+            className="block text-sm font-medium text-[var(--facet-text-muted)]"
           >
             Min (0–100)
           </label>
@@ -148,14 +148,14 @@ export function FilterPanel({
             placeholder="0"
             value={scoreMin}
             onChange={(e) => onScoreMinChange(e.target.value)}
-            className="app-input font-mono-score h-10 w-full px-3 text-xs disabled:cursor-not-allowed disabled:opacity-45"
+            className="app-input font-mono-score h-10 w-full px-3 text-sm disabled:cursor-not-allowed disabled:opacity-45"
           />
         </div>
 
         <div className="space-y-1.5">
           <label
             htmlFor="people-filter-score-max"
-            className="block text-[11px] font-medium text-[var(--facet-text-muted)]"
+            className="block text-sm font-medium text-[var(--facet-text-muted)]"
           >
             Max (0–100)
           </label>
@@ -169,20 +169,20 @@ export function FilterPanel({
             placeholder="100"
             value={scoreMax}
             onChange={(e) => onScoreMaxChange(e.target.value)}
-            className="app-input font-mono-score h-10 w-full px-3 text-xs disabled:cursor-not-allowed disabled:opacity-45"
+            className="app-input font-mono-score h-10 w-full px-3 text-sm disabled:cursor-not-allowed disabled:opacity-45"
           />
         </div>
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--app-edge)] pt-3">
-        <p className="text-[11px] text-[var(--facet-text-muted)]">
+        <p className="text-sm text-[var(--facet-text-muted)]">
           Score range filters use group averages across rated profiles.
         </p>
         <button
           type="button"
           onClick={onClearFilters}
           disabled={!hasActiveFilters}
-          className="app-btn-secondary h-8 shrink-0 px-3 text-xs"
+          className="app-btn-secondary h-8 shrink-0 px-3 text-sm"
         >
           Clear filters
         </button>

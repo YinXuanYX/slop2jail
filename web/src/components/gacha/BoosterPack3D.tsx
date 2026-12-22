@@ -90,6 +90,8 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
         const [THREE, { createBoosterPackTextures }] = await Promise.all([
           import('three'),
           import('./packTextures'),
+          // Canvas text does not trigger font loading, and nothing else on the page uses this one.
+          document.fonts.load('700 17px "JetBrains Mono"'),
         ]);
         if (cancelled || !host) return;
 
@@ -496,8 +498,8 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
     >
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       {mode === 'showcase' && allowFlip && (
-        <span className="pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 border border-white/15 px-3 py-0.5 text-[10px] font-mono-score text-white/75 backdrop-blur-sm">
-          {flipped ? 'Tap to show front' : 'Move to tilt · Tap to flip'}
+        <span className="pointer-events-none absolute -bottom-7 left-1/2 -translate-x-1/2 text-sm whitespace-nowrap text-[var(--facet-text-muted)]">
+          {flipped ? 'Tap to show front' : 'Tap to flip it over'}
         </span>
       )}
     </div>

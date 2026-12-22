@@ -76,7 +76,7 @@ function axisLabelPlacement(
   const outer = polarPoint(cx, cy, radius, idx, 100);
   switch (idx) {
     case 0:
-      return { x: cx, y: hasSubvalue ? 26 : 42, anchor: 'middle' };
+      return { x: cx, y: hasSubvalue ? 32 : 46, anchor: 'middle' };
     case 1:
       return { x: outer.x + 12, y: outer.y + (hasSubvalue ? -3 : 4), anchor: 'start' };
     case 2:
@@ -100,10 +100,10 @@ export function RadarChart({
 }: RadarChartProps) {
   const { effectiveMotion } = useApp();
   const vbW = compact ? 180 : 392;
-  const vbH = compact ? 180 : 308;
+  const vbH = compact ? 180 : 322;
   const cx = vbW / 2;
-  const cy = compact ? 92 : 162;
-  const radius = compact ? 64 : 96;
+  const cy = compact ? 92 : 170;
+  const radius = compact ? 78 : 106;
 
   const computedSeries = useMemo<RadarSeries[]>(() => {
     if (series && series.length > 0) return series;
@@ -156,7 +156,7 @@ export function RadarChart({
         viewBox={`0 0 ${vbW} ${vbH}`}
         width={compact ? size : undefined}
         height={compact ? size : undefined}
-        className={compact ? 'block' : 'block h-auto w-full max-w-[392px]'}
+        className={compact ? 'block' : 'block h-auto w-full max-w-[480px]'}
         role="img"
         aria-label={accessibleSummary}
       >
@@ -193,24 +193,6 @@ export function RadarChart({
             />
           );
         })}
-
-        {!compact &&
-          [40, 80, 100].map((ring) => {
-            const pt = polarPoint(cx, cy, radius, 0, ring);
-            return (
-              <text
-                key={ring}
-                x={pt.x + 5}
-                y={pt.y + 3}
-                fill="var(--facet-text-muted)"
-                fontSize="8.5"
-                fontFamily="JetBrains Mono, monospace"
-                opacity="0.72"
-              >
-                {ring}
-              </text>
-            );
-          })}
 
         <AnimatePresence>
           {showPulse && (
@@ -302,6 +284,23 @@ export function RadarChart({
         })}
 
         {!compact &&
+          [80, 100].map((ring) => {
+            const pt = polarPoint(cx, cy, radius, 0, ring);
+            return (
+              <text
+                key={ring}
+                x={pt.x + 5}
+                y={pt.y + 3}
+                fill="var(--facet-text-muted)"
+                fontSize="8.5"
+                fontWeight="600"
+              >
+                {ring}
+              </text>
+            );
+          })}
+
+        {!compact &&
           ATTRIBUTES.map((attr, idx) => {
             const place = axisLabelPlacement(cx, cy, radius, idx, showReadouts);
             const primaryVal = draftScores ? draftScores[attr.key] : groupScores?.[attr.key];
@@ -314,8 +313,7 @@ export function RadarChart({
                   y={place.y}
                   textAnchor={place.anchor}
                   fill="var(--facet-text)"
-                  fontFamily="Space Grotesk, sans-serif"
-                  fontSize="11"
+                  fontSize="13"
                   fontWeight="600"
                 >
                   {attr.label}
@@ -323,7 +321,7 @@ export function RadarChart({
                 {showReadouts && (
                   <text
                     x={place.x}
-                    y={place.y + 14}
+                    y={place.y + 16}
                     textAnchor={place.anchor}
                     fill={
                       isMissing
@@ -332,9 +330,9 @@ export function RadarChart({
                           ? 'var(--app-accent-fg)'
                           : 'var(--app-chart-2)'
                     }
-                    fontFamily="JetBrains Mono, monospace"
-                    fontSize="10.5"
-                    fontWeight="600"
+                    className="font-mono-score"
+                    fontSize="16"
+                    fontWeight="750"
                   >
                     {isMissing
                       ? draftScores

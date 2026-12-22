@@ -1,19 +1,18 @@
 import { GenderIcon } from '../components/GenderIcon';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   ExternalLink,
   FastForward,
-  Loader2,
   RotateCcw,
   Shuffle,
   SkipForward,
-  Sparkles,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { Avatar } from '../components/Avatar';
+import { DeskObject } from '../components/studio/DeskObject';
 import { RatingEditor } from '../components/RatingEditor';
 import { Dialog } from '../components/ui/Dialog';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -188,7 +187,7 @@ export function RandomPage() {
         }
 
         const motionMode = motionRef.current;
-        const animDelay = motionMode === 'reduced' ? 0 : motionMode === 'balanced' ? 360 : 580;
+        const animDelay = motionMode === 'reduced' ? 0 : motionMode === 'balanced' ? 480 : 900;
 
         if (animDelay === 0) {
           setStage({ kind: 'ready', profile: picked });
@@ -442,6 +441,8 @@ export function RandomPage() {
   );
 
   const reducedMotion = effectiveMotion === 'reduced';
+  const rolling = stage.kind === 'fetching' || stage.kind === 'revealing';
+  const onTable = stage.kind === 'idle' || rolling;
   // Snapshot of the draw generation / card this render belongs to. Callbacks handed to
   // RatingEditor compare against it so a stale completion can never touch a newer card.
   const boundGen = drawGenRef.current;
@@ -450,9 +451,9 @@ export function RandomPage() {
   const headerActions = (
     <div className="flex flex-wrap items-center gap-2">
       {remaining !== null && (
-        <span className="font-mono-score inline-flex min-h-9 items-center gap-1 rounded-[10px] border border-[var(--app-edge)] bg-[var(--facet-surface)] px-3 text-xs text-[var(--facet-text-muted)]">
-          <span className="font-bold text-[var(--app-accent-fg)]">{remaining}</span>
-          <span>left</span>
+        <span className="inline-flex min-h-11 items-baseline gap-1.5 px-2 text-[15px] text-[var(--facet-text-muted)]">
+          <span className="font-mono-score text-3xl font-extrabold text-[var(--app-accent-fg)]">{remaining}</span>
+          <span>left to draw</span>
         </span>
       )}
       {seenIds.length > 0 && (
@@ -460,7 +461,7 @@ export function RandomPage() {
           type="button"
           disabled={editorBusy}
           onClick={() => runOrConfirm({ kind: 'resetSession' })}
-          className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+          className="app-btn-secondary inline-flex min-h-11 items-center gap-1.5 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RotateCcw aria-hidden="true" className="size-3.5" />
           Reset session
@@ -470,14 +471,14 @@ export function RandomPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1120px] space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Random Draw"
-        description="Draw an eligible profile, score all five attributes, and chain straight into the next card."
+        description="Roll the die, rate whoever it lands on, roll again."
         actions={headerActions}
       />
 
-      <div className="app-panel flex flex-wrap items-center gap-3 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl
           mode="radio"
           size="sm"
@@ -492,7 +493,7 @@ export function RandomPage() {
           value={filter === 'category' ? categoryId : ''}
           disabled={editorBusy}
           onChange={(e) => runOrConfirm({ kind: 'setCategory', categoryId: e.target.value })}
-          className="app-input h-9 max-w-full min-w-0 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+          className="app-input h-11 max-w-full min-w-0 px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
         >
           <option value="">All categories</option>
           {categories.map((cat) => (
@@ -502,7 +503,7 @@ export function RandomPage() {
           ))}
         </select>
 
-        <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-[var(--facet-text-muted)] sm:ml-auto">
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-[15px] text-[var(--facet-text-muted)] sm:ml-auto">
           <input
             type="checkbox"
             checked={excludeSeen}
@@ -522,99 +523,61 @@ export function RandomPage() {
         </label>
       </div>
 
-      {stage.kind === 'idle' && (
-        <section className="app-panel flex min-h-[260px] flex-col items-center justify-center gap-5 px-6 py-10 text-center">
-          <div className="relative flex h-28 w-22 items-center justify-center" aria-hidden="true">
-            <div className="absolute inset-0 -rotate-6 rounded-xl border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)]" />
-            <div className="absolute inset-0 rotate-6 rounded-xl border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)]" />
-            <div className="relative flex h-full w-full flex-col items-center justify-center rounded-xl border border-[var(--app-edge-strong)] bg-[var(--facet-surface)]">
-              <Sparkles className="size-6 text-[var(--app-accent-fg)]" />
-              <span className="font-mono-score mt-1.5 text-[10px] tracking-[0.14em] text-[var(--facet-text-muted)] uppercase">
-                Deck
-              </span>
-            </div>
-          </div>
-
-          <div className="max-w-md space-y-1">
-            <h2 className="font-display text-lg font-bold tracking-[-0.02em]">Ready to draw</h2>
-            <p className="text-sm text-[var(--facet-text-muted)]">
-              Self-linked profiles are automatically excluded. Draw a card to score immediately.
-            </p>
-          </div>
-
+      {onTable && (
+        <section
+          aria-busy={rolling || undefined}
+          className="velvet brass-edge relative flex min-h-[450px] flex-col items-center justify-end overflow-hidden rounded-2xl px-6 pb-8 text-center text-[#f4eefb]"
+        >
           <button
             type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            disabled={rolling}
             onClick={() => runOrConfirm({ kind: 'draw' })}
-            className="app-btn-primary inline-flex min-h-11 items-center gap-2 px-6 text-sm"
+            className="absolute inset-x-0 top-0 mx-auto h-[270px] w-full max-w-xl sm:h-[300px] cursor-pointer disabled:cursor-default"
           >
-            <Shuffle aria-hidden="true" className="size-4" />
-            Draw a Card
+            <DeskObject id="/random" rolling={rolling} className="size-full" />
           </button>
-        </section>
-      )}
 
-      {stage.kind === 'fetching' && (
-        <section
-          role="status"
-          aria-live="polite"
-          className="app-panel flex min-h-[260px] flex-col items-center justify-center gap-3 px-6 py-10 text-center"
-        >
-          <div className="grid size-12 place-items-center rounded-xl border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)]">
-            <Loader2
-              aria-hidden="true"
-              className={`size-5 text-[var(--app-accent-fg)] ${reducedMotion ? '' : 'animate-spin'}`}
-            />
-          </div>
-          <div className="space-y-1">
-            <p className="font-display text-base font-semibold">Drawing next card...</p>
-            <p className="text-xs text-[var(--facet-text-muted)]">
-              Selecting an eligible profile from your active filter.
+          <div role="status" aria-live="polite" className="relative mb-5 min-h-[64px]">
+            <h2 className="font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
+              {rolling ? 'Rolling…' : 'Who is it going to be?'}
+            </h2>
+            <p className="mt-1.5 text-base text-[#cbbfda]">
+              {rolling ? 'Someone is coming up.' : 'Your own profile never comes up.'}
             </p>
           </div>
-        </section>
-      )}
 
-      {stage.kind === 'revealing' && (
-        <section
-          role="status"
-          aria-live="polite"
-          className="app-panel flex min-h-[260px] flex-col items-center justify-center gap-5 px-6 py-10 text-center"
-        >
-          <div className="relative flex h-28 w-22 items-center justify-center" aria-hidden="true">
-            {[-1, 0, 1].map((offset) => (
-              <motion.div
-                key={offset}
-                animate={{
-                  x: [offset * 28, -offset * 14, 0],
-                  rotate: [offset * 10, -offset * 5, 0],
-                  scale: [0.95, 1.02, 1],
-                }}
-                transition={{ duration: 0.5, ease: 'easeInOut' }}
-                className="absolute inset-0 flex items-center justify-center rounded-xl border border-[var(--app-accent-fg)] bg-[var(--facet-surface-elevated)]"
-              >
-                <Sparkles className="size-5 text-[var(--app-accent-fg)]" />
-              </motion.div>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={skipReveal}
-            className="app-btn-secondary inline-flex min-h-10 items-center gap-1.5 px-4 text-xs"
-          >
-            <FastForward aria-hidden="true" className="size-3.5" />
-            Skip Reveal
-          </button>
+          {stage.kind === 'revealing' ? (
+            <button
+              type="button"
+              onClick={skipReveal}
+              className="app-btn-secondary relative inline-flex min-h-12 items-center gap-2 px-5 text-base"
+            >
+              <FastForward aria-hidden="true" className="size-4" />
+              Skip Reveal
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={rolling}
+              onClick={() => runOrConfirm({ kind: 'draw' })}
+              className="app-btn-primary relative inline-flex min-h-12 items-center gap-2 px-7 text-base"
+            >
+              <Shuffle aria-hidden="true" className="size-4" />
+              Draw a Card
+            </button>
+          )}
         </section>
       )}
 
       {stage.kind === 'empty' && (
-        <section className="app-panel flex min-h-[260px] flex-col items-center justify-center gap-4 px-6 py-10 text-center">
+        <section className="tray flex min-h-[340px] flex-col items-center justify-center gap-6 px-6 py-10 text-center">
           <div className="max-w-md space-y-1">
-            <h2 className="font-display text-lg font-bold tracking-[-0.02em]">
+            <h2 className="font-display text-2xl font-extrabold tracking-[-0.03em]">
               No eligible profiles match these filters
             </h2>
-            <p className="text-sm text-[var(--facet-text-muted)]">
+            <p className="text-base text-[var(--facet-text-muted)]">
               {filter === 'unrated'
                 ? 'Every eligible profile in the roster already has your rating, or none are available yet.'
                 : 'Try resetting your active filters to draw from the full roster.'}
@@ -636,9 +599,9 @@ export function RandomPage() {
       )}
 
       {stage.kind === 'exhausted' && (
-        <section className="app-panel flex min-h-[260px] flex-col items-center justify-center gap-4 px-6 py-10 text-center">
+        <section className="tray flex min-h-[340px] flex-col items-center justify-center gap-6 px-6 py-10 text-center">
           <div className="max-w-md space-y-1">
-            <h2 className="font-display text-lg font-bold tracking-[-0.02em]">
+            <h2 className="font-display text-2xl font-extrabold tracking-[-0.03em]">
               You&apos;ve seen everyone in this filter
             </h2>
             <p className="text-sm text-[var(--facet-text-muted)]">
@@ -670,7 +633,7 @@ export function RandomPage() {
       )}
 
       {stage.kind === 'error' && (
-        <div className="app-panel flex min-h-[220px] items-center justify-center p-6">
+        <div className="tray flex min-h-[260px] items-center justify-center p-6">
           <StatusBanner
             tone="danger"
             title="Could not draw a card"
@@ -693,48 +656,40 @@ export function RandomPage() {
       {stage.kind === 'ready' && (
         <motion.div
           key={stage.profile.id}
-          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.18, ease: 'easeOut' }}
-          className="space-y-5"
+          initial={reducedMotion ? false : { opacity: 0, y: -90, rotate: -5, scale: 1.06 }}
+          animate={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+          className="space-y-10"
         >
           <section
             aria-label="Drawn profile"
-            className="app-panel flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5"
+            data-still
+            style={{ '--stock': stage.profile.categoryColor || undefined } as CSSProperties}
+            className="roster-card paper"
           >
+          <div className="sheet flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-7 sm:p-7">
             <Avatar
               decorative
-              size="md"
               seed={stage.profile.avatarSeed}
               name={stage.profile.displayName}
               avatarUrl={stage.profile.avatarUrl}
               hasAvatar={stage.profile.hasAvatar}
+              className="!size-32 sm:!size-40"
             />
 
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <h2 className="font-display truncate text-xl font-bold tracking-[-0.02em]">
-                  {stage.profile.displayName}{' '}<GenderIcon gender={stage.profile.gender} />
-                </h2>
-                {stage.profile.nickname && (
-                  <span className="truncate text-sm text-[var(--facet-text-muted)]">
-                    &ldquo;{stage.profile.nickname}&rdquo;
-                  </span>
-                )}
-                {stage.profile.categoryName && (
-                  <span className="rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-xs text-[var(--facet-text-muted)]">
-                    {stage.profile.categoryName}
-                  </span>
-                )}
-              </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-semibold">{stage.profile.categoryName || 'Uncategorized'}</p>
+              <h2 className="font-display mt-1 text-3xl leading-none font-extrabold tracking-[-0.04em] [overflow-wrap:anywhere] sm:text-5xl">
+                {stage.profile.displayName} <GenderIcon gender={stage.profile.gender} />
+              </h2>
               {stage.profile.description && (
-                <p className="line-clamp-2 text-sm leading-relaxed text-[var(--facet-text-muted)]">
+                <p className="mt-3 line-clamp-3 max-w-[56ch] text-base leading-relaxed text-[var(--facet-text-muted)]">
                   {stage.profile.description}
                 </p>
               )}
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-stretch">
               <Link
                 to={`/profiles/${stage.profile.id}`}
                 onClick={(e) => {
@@ -747,7 +702,7 @@ export function RandomPage() {
                     setPendingAction({ kind: 'openProfile', profileId: stage.profile.id });
                   }
                 }}
-                className="app-btn-secondary inline-flex min-h-10 items-center gap-1.5 px-3.5 text-xs whitespace-nowrap"
+                className="app-btn-secondary inline-flex min-h-11 items-center justify-center gap-2 px-4 text-[15px] whitespace-nowrap"
               >
                 <ExternalLink aria-hidden="true" className="size-3.5" />
                 Open Profile
@@ -756,12 +711,13 @@ export function RandomPage() {
                 type="button"
                 disabled={editorBusy}
                 onClick={() => runOrConfirm({ kind: 'draw' })}
-                className="app-btn-secondary inline-flex min-h-10 items-center gap-1.5 px-3.5 text-xs whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
+                className="app-btn-secondary inline-flex min-h-11 items-center justify-center gap-2 px-4 text-[15px] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <SkipForward aria-hidden="true" className="size-3.5" />
                 Skip / Draw Another
               </button>
             </div>
+          </div>
           </section>
 
           <RatingEditor

@@ -33,7 +33,7 @@ function activityVerb(kind: string): string {
     case 'rating_create':
       return 'rated';
     case 'rating_update':
-      return 'updated rating for';
+      return 're-rated';
     case 'rating_delete':
       return 'removed rating on';
     case 'comment':
@@ -43,12 +43,6 @@ function activityVerb(kind: string): string {
     default:
       return 'updated';
   }
-}
-
-function activityDotClass(kind: string): string {
-  if (kind === 'profile_added') return 'bg-[var(--app-accent-fg)]';
-  if (kind === 'rating_create' || kind === 'rating_update') return 'bg-[var(--app-secondary-fg)]';
-  return 'bg-[var(--facet-text-muted)]';
 }
 
 function formatCompactTime(iso: string): string {
@@ -75,45 +69,31 @@ export function RosterPulse({
 }: RosterPulseProps) {
   const [tab, setTab] = useState<PulseTab>('activity');
 
-  const subtitle =
-    tab === 'trending'
-      ? `Last ${trendWindowDays}d`
-      : tab === 'newest'
-        ? 'Recently added'
-        : 'Live feed';
-
   return (
-    <section aria-labelledby="dashboard-pulse-heading" className="space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2
-          id="dashboard-pulse-heading"
-          className="font-display text-base font-semibold tracking-[-0.015em] text-[var(--facet-text)]"
-        >
-          Roster pulse
+    <section aria-labelledby="dashboard-pulse-heading" className="paper sheet rotate-[0.6deg] px-5 pt-4 pb-5">
+      <div className="rule flex flex-wrap items-center justify-between gap-3 pb-3">
+        <h2 id="dashboard-pulse-heading" className="font-display text-xl font-extrabold tracking-[-0.03em]">
+          What happened
         </h2>
-        <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">{subtitle}</span>
+        <SegmentedControl
+          size="sm"
+          mode="tabs"
+          ariaLabel="Roster pulse view"
+          options={PULSE_TABS}
+          value={tab}
+          onChange={setTab}
+        />
       </div>
 
-      <div className="app-panel overflow-hidden">
-        <div className="border-b border-[var(--app-edge)] px-4 py-3">
-          <SegmentedControl
-            size="sm"
-            mode="tabs"
-            ariaLabel="Roster pulse view"
-            options={PULSE_TABS}
-            value={tab}
-            onChange={setTab}
-          />
-        </div>
-
+      <div>
         {tab === 'activity' && (
           <div role="tabpanel" aria-label="Recent activity">
             {recentActivity.length === 0 ? (
-              <p className="px-5 py-7 text-xs leading-relaxed text-[var(--facet-text-muted)]">
+              <p className="py-8 text-[15px] leading-relaxed text-[var(--facet-text-muted)]">
                 Activity appears here as members add and rate profiles.
               </p>
             ) : (
-              <ol className="max-h-[380px] overflow-y-auto px-5 py-4">
+              <ol className="max-h-[340px] divide-y divide-[var(--app-edge)] overflow-y-auto">
                 {recentActivity.map((event, index) => {
                   const parsedDate = new Date(event.createdAt);
                   const fullTimestamp = Number.isNaN(parsedDate.getTime())
@@ -122,20 +102,14 @@ export function RosterPulse({
                   return (
                     <li
                       key={`${event.profileId}-${event.createdAt}-${index}`}
-                      className="relative pb-4 pl-5 last:pb-0 after:absolute after:top-4 after:bottom-0 after:left-[3px] after:w-px after:bg-[var(--app-edge)] last:after:hidden"
+                      className="flex items-baseline justify-between gap-4 py-2.5 text-[15px] leading-snug"
                     >
-                      <span
-                        aria-hidden="true"
-                        className={`absolute top-[7px] left-0 size-[7px] rounded-full ${activityDotClass(event.kind)}`}
-                      />
-                      <p className="text-[13px] leading-snug text-[var(--facet-text-muted)]">
-                        <span className="font-semibold text-[var(--facet-text)]">
-                          {event.author.isAnonymous ? 'Anonymous' : event.author.displayName}
-                        </span>{' '}
-                        {activityVerb(event.kind)}{' '}
+                      <p className="min-w-0">
+                        {event.author.isAnonymous ? 'Someone' : event.author.displayName}{' '}
+                        <span className="text-[var(--facet-text-muted)]">{activityVerb(event.kind)}</span>{' '}
                         <Link
                           to={`/profiles/${event.profileId}`}
-                          className="rounded font-semibold text-[var(--app-accent-fg)] underline-offset-2 hover:underline focus-visible:outline-[var(--app-accent-fg)]"
+                          className="rounded font-bold underline decoration-[var(--app-edge-strong)] underline-offset-3 hover:decoration-current"
                         >
                           {event.profileName}
                         </Link>
@@ -143,7 +117,7 @@ export function RosterPulse({
                       <time
                         dateTime={event.createdAt}
                         title={fullTimestamp}
-                        className="font-mono-score mt-0.5 block text-[11px] text-[var(--facet-text-muted)]"
+                        className="shrink-0 text-sm text-[var(--facet-text-muted)]"
                       >
                         {formatCompactTime(event.createdAt)}
                       </time>
@@ -158,7 +132,7 @@ export function RosterPulse({
         {tab === 'trending' && (
           <div role="tabpanel" aria-label={`Trending over last ${trendWindowDays} days`}>
             {trendingProfiles.length === 0 ? (
-              <p className="px-5 py-7 text-xs leading-relaxed text-[var(--facet-text-muted)]">
+              <p className="py-8 text-[15px] leading-relaxed text-[var(--facet-text-muted)]">
                 No rating momentum in the last {trendWindowDays} days.
               </p>
             ) : (
@@ -170,7 +144,7 @@ export function RosterPulse({
                       <Link
                         key={profile.id}
                         to={`/profiles/${profile.id}`}
-                        className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--facet-surface-elevated)]/65 focus-visible:bg-[var(--facet-surface-elevated)]/65 focus-visible:ring-2 focus-visible:ring-[var(--app-accent-fg)] focus-visible:outline-none focus-visible:ring-inset"
+                        className="group flex items-center gap-3 py-2.5"
                       >
                         <Avatar
                           decorative
@@ -181,25 +155,25 @@ export function RosterPulse({
                           hasAvatar={profile.hasAvatar}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
+                          <div className="truncate text-[15px] font-bold group-hover:underline">
                             {profile.displayName}{' '}<GenderIcon gender={profile.gender} />
                           </div>
-                          <div className="truncate text-xs text-[var(--facet-text-muted)]">
+                          <div className="truncate text-sm text-[var(--facet-text-muted)]">
                             {profile.categoryName || 'Uncategorized'}
                           </div>
                         </div>
-                        <span className="font-mono-score shrink-0 text-xs font-medium text-[var(--app-secondary-fg)]">
+                        <span className="shrink-0 text-sm font-semibold">
                           {raters} {raters === 1 ? 'rater' : 'raters'}
                         </span>
                       </Link>
                     );
                   })}
                 </div>
-                <div className="flex items-center justify-between gap-2 border-t border-[var(--app-edge)] px-4 py-2.5 text-xs text-[var(--facet-text-muted)]">
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--app-edge)] pt-3 text-sm text-[var(--facet-text-muted)]">
                   <span>Distinct raters ({trendWindowDays}d)</span>
                   <Link
                     to="/leaderboard"
-                    className="rounded font-medium text-[var(--app-accent-fg)] underline-offset-4 hover:underline focus-visible:outline-[var(--app-accent-fg)]"
+                    className="rounded font-semibold underline-offset-4 hover:underline focus-visible:outline-[var(--app-accent-fg)]"
                   >
                     Rankings
                   </Link>
@@ -212,7 +186,7 @@ export function RosterPulse({
         {tab === 'newest' && (
           <div role="tabpanel" aria-label="Newest profiles">
             {newProfiles.length === 0 ? (
-              <p className="px-5 py-7 text-xs leading-relaxed text-[var(--facet-text-muted)]">
+              <p className="py-8 text-[15px] leading-relaxed text-[var(--facet-text-muted)]">
                 No profiles yet. Use Quick Add to create the first entry.
               </p>
             ) : (
@@ -224,7 +198,7 @@ export function RosterPulse({
                       <Link
                         key={profile.id}
                         to={`/profiles/${profile.id}`}
-                        className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--facet-surface-elevated)]/65 focus-visible:bg-[var(--facet-surface-elevated)]/65 focus-visible:ring-2 focus-visible:ring-[var(--app-accent-fg)] focus-visible:outline-none focus-visible:ring-inset"
+                        className="group flex items-center gap-3 py-2.5"
                       >
                         <Avatar
                           decorative
@@ -235,24 +209,24 @@ export function RosterPulse({
                           hasAvatar={profile.hasAvatar}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
+                          <div className="truncate text-[15px] font-bold group-hover:underline">
                             {profile.displayName}{' '}<GenderIcon gender={profile.gender} />
                           </div>
-                          <div className="truncate text-xs text-[var(--facet-text-muted)]">
+                          <div className="truncate text-sm text-[var(--facet-text-muted)]">
                             {profile.categoryName || 'Uncategorized'}
                           </div>
                         </div>
-                        <span className="font-mono-score shrink-0 text-xs text-[var(--facet-text-muted)]">
+                        <span className="shrink-0 text-sm text-[var(--facet-text-muted)]">
                           {ratingCount} {ratingCount === 1 ? 'rating' : 'ratings'}
                         </span>
                       </Link>
                     );
                   })}
                 </div>
-                <div className="flex justify-end border-t border-[var(--app-edge)] px-4 py-2.5">
+                <div className="flex justify-end border-t border-[var(--app-edge)] pt-3">
                   <Link
                     to="/people"
-                    className="rounded text-xs font-medium text-[var(--app-accent-fg)] underline-offset-4 hover:underline focus-visible:outline-[var(--app-accent-fg)]"
+                    className="rounded text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-[var(--app-accent-fg)]"
                   >
                     Browse all
                   </Link>
