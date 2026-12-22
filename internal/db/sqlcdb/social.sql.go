@@ -10,15 +10,6 @@ import (
 	"database/sql"
 )
 
-const clearTierPlacementsForMember = `-- name: ClearTierPlacementsForMember :exec
-DELETE FROM tier_placements WHERE member_id = ?
-`
-
-func (q *Queries) ClearTierPlacementsForMember(ctx context.Context, memberID string) error {
-	_, err := q.db.ExecContext(ctx, clearTierPlacementsForMember, memberID)
-	return err
-}
-
 const createComment = `-- name: CreateComment :one
 INSERT INTO discussion_comments (id, profile_id, member_id, body, is_anonymous, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -124,17 +115,12 @@ func (q *Queries) DeleteCommentByOwner(ctx context.Context, arg DeleteCommentByO
 	return result.RowsAffected()
 }
 
-const deleteTierPlacement = `-- name: DeleteTierPlacement :exec
-DELETE FROM tier_placements WHERE member_id = ? AND profile_id = ?
+const deleteGroupTier = `-- name: DeleteGroupTier :exec
+DELETE FROM group_tiers WHERE profile_id = ?
 `
 
-type DeleteTierPlacementParams struct {
-	MemberID  string `json:"member_id"`
-	ProfileID string `json:"profile_id"`
-}
-
-func (q *Queries) DeleteTierPlacement(ctx context.Context, arg DeleteTierPlacementParams) error {
-	_, err := q.db.ExecContext(ctx, deleteTierPlacement, arg.MemberID, arg.ProfileID)
+func (q *Queries) DeleteGroupTier(ctx context.Context, profileID string) error {
+	_, err := q.db.ExecContext(ctx, deleteGroupTier, profileID)
 	return err
 }
 
@@ -289,6 +275,97 @@ func (q *Queries) ListCommentsForProfile(ctx context.Context, profileID string) 
 	return items, nil
 }
 
+const listGroupTiers = `-- name: ListGroupTiers :many
+SELECT gt.profile_id, gt.tier, gt.position,
+       p.display_name, p.nickname, p.gender, p.avatar_seed, p.avatar_path,
+       COALESCE(c.name, '') AS category_name,
+       COALESCE(ps.rating_count, 0) AS rating_count
+FROM group_tiers gt
+JOIN profiles p ON p.id = gt.profile_id
+LEFT JOIN categories c ON c.id = p.category_id
+LEFT JOIN profile_stats ps ON ps.profile_id = p.id
+WHERE p.deleted_at IS NULL
+ORDER BY gt.tier ASC, gt.position ASC
+`
+
+type ListGroupTiersRow struct {
+	ProfileID    string `json:"profile_id"`
+	Tier         string `json:"tier"`
+	Position     int64  `json:"position"`
+	DisplayName  string `json:"display_name"`
+	Nickname     string `json:"nickname"`
+	Gender       string `json:"gender"`
+	AvatarSeed   string `json:"avatar_seed"`
+	AvatarPath   string `json:"avatar_path"`
+	CategoryName string `json:"category_name"`
+	RatingCount  int64  `json:"rating_count"`
+}
+
+func (q *Queries) ListGroupTiers(ctx context.Context) ([]ListGroupTiersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listGroupTiers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGroupTiersRow{}
+	for rows.Next() {
+		var i ListGroupTiersRow
+		if err := rows.Scan(
+			&i.ProfileID,
+			&i.Tier,
+			&i.Position,
+			&i.DisplayName,
+			&i.Nickname,
+			&i.Gender,
+			&i.AvatarSeed,
+			&i.AvatarPath,
+			&i.CategoryName,
+			&i.RatingCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProfileIDsInTier = `-- name: ListProfileIDsInTier :many
+SELECT gt.profile_id
+FROM group_tiers gt
+JOIN profiles p ON p.id = gt.profile_id
+WHERE gt.tier = ? AND p.deleted_at IS NULL
+ORDER BY gt.position ASC
+`
+
+func (q *Queries) ListProfileIDsInTier(ctx context.Context, tier string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listProfileIDsInTier, tier)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var profile_id string
+		if err := rows.Scan(&profile_id); err != nil {
+			return nil, err
+		}
+		items = append(items, profile_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReports = `-- name: ListReports :many
 SELECT rp.id, rp.reporter_id, m.display_name AS reporter_name,
        rp.target_type, rp.target_id, rp.profile_id,
@@ -342,70 +419,6 @@ func (q *Queries) ListReports(ctx context.Context) ([]ListReportsRow, error) {
 			&i.ResolvedBy,
 			&i.ResolvedAt,
 			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listTierPlacementsForMember = `-- name: ListTierPlacementsForMember :many
-SELECT tp.member_id, tp.profile_id, tp.tier, tp.position, tp.updated_at,
-       p.display_name, p.nickname, p.gender, p.avatar_seed, p.avatar_path,
-       COALESCE(c.name, '') AS category_name,
-       COALESCE(ps.rating_count, 0) AS rating_count
-FROM tier_placements tp
-JOIN profiles p ON p.id = tp.profile_id
-LEFT JOIN categories c ON c.id = p.category_id
-LEFT JOIN profile_stats ps ON ps.profile_id = p.id
-WHERE tp.member_id = ? AND p.deleted_at IS NULL
-ORDER BY tp.tier ASC, tp.position ASC
-`
-
-type ListTierPlacementsForMemberRow struct {
-	MemberID     string `json:"member_id"`
-	ProfileID    string `json:"profile_id"`
-	Tier         string `json:"tier"`
-	Position     int64  `json:"position"`
-	UpdatedAt    string `json:"updated_at"`
-	DisplayName  string `json:"display_name"`
-	Nickname     string `json:"nickname"`
-	Gender       string `json:"gender"`
-	AvatarSeed   string `json:"avatar_seed"`
-	AvatarPath   string `json:"avatar_path"`
-	CategoryName string `json:"category_name"`
-	RatingCount  int64  `json:"rating_count"`
-}
-
-func (q *Queries) ListTierPlacementsForMember(ctx context.Context, memberID string) ([]ListTierPlacementsForMemberRow, error) {
-	rows, err := q.db.QueryContext(ctx, listTierPlacementsForMember, memberID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListTierPlacementsForMemberRow{}
-	for rows.Next() {
-		var i ListTierPlacementsForMemberRow
-		if err := rows.Scan(
-			&i.MemberID,
-			&i.ProfileID,
-			&i.Tier,
-			&i.Position,
-			&i.UpdatedAt,
-			&i.DisplayName,
-			&i.Nickname,
-			&i.Gender,
-			&i.AvatarSeed,
-			&i.AvatarPath,
-			&i.CategoryName,
-			&i.RatingCount,
 		); err != nil {
 			return nil, err
 		}
@@ -566,30 +579,21 @@ func (q *Queries) UpsertAchievementDefinition(ctx context.Context, arg UpsertAch
 	return err
 }
 
-const upsertTierPlacement = `-- name: UpsertTierPlacement :exec
-INSERT INTO tier_placements (member_id, profile_id, tier, position, updated_at)
-VALUES (?, ?, ?, ?, ?)
-ON CONFLICT(member_id, profile_id) DO UPDATE SET
+const upsertGroupTier = `-- name: UpsertGroupTier :exec
+INSERT INTO group_tiers (profile_id, tier, position)
+VALUES (?, ?, ?)
+ON CONFLICT(profile_id) DO UPDATE SET
     tier = excluded.tier,
-    position = excluded.position,
-    updated_at = excluded.updated_at
+    position = excluded.position
 `
 
-type UpsertTierPlacementParams struct {
-	MemberID  string `json:"member_id"`
+type UpsertGroupTierParams struct {
 	ProfileID string `json:"profile_id"`
 	Tier      string `json:"tier"`
 	Position  int64  `json:"position"`
-	UpdatedAt string `json:"updated_at"`
 }
 
-func (q *Queries) UpsertTierPlacement(ctx context.Context, arg UpsertTierPlacementParams) error {
-	_, err := q.db.ExecContext(ctx, upsertTierPlacement,
-		arg.MemberID,
-		arg.ProfileID,
-		arg.Tier,
-		arg.Position,
-		arg.UpdatedAt,
-	)
+func (q *Queries) UpsertGroupTier(ctx context.Context, arg UpsertGroupTierParams) error {
+	_, err := q.db.ExecContext(ctx, upsertGroupTier, arg.ProfileID, arg.Tier, arg.Position)
 	return err
 }

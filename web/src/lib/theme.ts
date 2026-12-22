@@ -26,6 +26,8 @@ export interface ThemePalette {
   bg: string;
   surface: string;
   surfaceElevated: string;
+  /** Cutting-mat ground the studio pages sit on. The desk paints its own mat in WebGL. */
+  mat: string;
   border: string;
   text: string;
   textMuted: string;
@@ -50,17 +52,21 @@ const darkTiers: ThemeSemantics['tiers'] = {
   F: { bg: '#30232A', border: '#684551', fg: '#EFBDC7' },
 };
 
+/** Card stock from the roster cards on the desk. The same sheet in every theme. */
+const PAPER = ['#EEEADD', '#E2DDCC'] as const;
+
 const darkShadow = '0 16px 48px rgba(0, 0, 0, 0.38)';
 
 export const THEMES: Record<ThemeName, ThemePalette> = {
   charcoal: {
     id: 'charcoal',
     name: 'Obsidian Charcoal',
-    description: 'Deep charcoal with electric lime & lavender (FACET signature)',
+    description: 'Lime and lavender on charcoal',
     isLight: false,
     bg: '#101015',
     surface: '#16161F',
     surfaceElevated: '#1E1E2A',
+    mat: '#211F29',
     border: 'rgba(255, 255, 255, 0.09)',
     text: '#F4F4F8',
     textMuted: '#9899AD',
@@ -79,11 +85,12 @@ export const THEMES: Record<ThemeName, ThemePalette> = {
   slate: {
     id: 'slate',
     name: 'Midnight Slate',
-    description: 'Cool cobalt-tinted slate with crisp arctic highlights',
+    description: 'Mint and sky on deep blue',
     isLight: false,
     bg: '#0C121D',
     surface: '#131C2C',
     surfaceElevated: '#1A253A',
+    mat: '#1B2638',
     border: 'rgba(191, 219, 254, 0.11)',
     text: '#F1F5F9',
     textMuted: '#94A3B8',
@@ -102,11 +109,12 @@ export const THEMES: Record<ThemeName, ThemePalette> = {
   graphite: {
     id: 'graphite',
     name: 'Carbon Graphite',
-    description: 'Neutral matte graphite with amber precision accents',
+    description: 'Amber on neutral grey',
     isLight: false,
     bg: '#141414',
     surface: '#1D1D1F',
     surfaceElevated: '#262629',
+    mat: '#262729',
     border: 'rgba(255, 255, 255, 0.1)',
     text: '#F5F5F4',
     textMuted: '#A1A1AA',
@@ -125,11 +133,12 @@ export const THEMES: Record<ThemeName, ThemePalette> = {
   daylight: {
     id: 'daylight',
     name: 'Crisp Daylight',
-    description: 'High-legibility studio light theme for bright screens',
+    description: 'Maple desk, morning light',
     isLight: true,
     bg: '#F4F5F8',
     surface: '#FFFFFF',
     surfaceElevated: '#ECEEF4',
+    mat: '#DADEE1',
     border: 'rgba(16, 16, 21, 0.11)',
     text: '#101015',
     textMuted: '#525466',
@@ -269,10 +278,13 @@ export function applyTheme(theme: ThemeName, customAccent?: string) {
   root.style.setProperty('--facet-secondary', palette.secondary);
 
   const { semantics } = palette;
-  const appSurfaces = [palette.bg, palette.surface, palette.surfaceElevated] as const;
+  const appSurfaces = [palette.bg, palette.surface, palette.surfaceElevated, palette.mat] as const;
   const accentFg = ensureReadableForeground(accent, appSurfaces);
   const tintPercent = palette.isLight ? 12 : 14;
   const tintedSurface = mixHex(palette.surface, accent, tintPercent / 100);
+  root.style.setProperty('--mat', palette.mat);
+  root.style.setProperty('--paper-accent-fg', ensureReadableForeground(accent, PAPER));
+  root.style.setProperty('--paper-secondary-fg', ensureReadableForeground(palette.secondary, PAPER));
   root.style.setProperty('--app-edge', semantics.edge);
   root.style.setProperty('--app-edge-strong', semantics.edgeStrong);
   root.style.setProperty('--app-overlay-bg', semantics.overlayBg);

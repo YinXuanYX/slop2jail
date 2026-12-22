@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { RatingEditor } from '../components/RatingEditor';
-import { GatedNotice } from '../components/GatedNotice';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { useProfileDetail } from '../components/profile/useProfileDetail';
 import { ProfileHeader } from '../components/profile/ProfileHeader';
@@ -43,6 +42,8 @@ export function ProfilePage() {
     }
   }, [rateParam]);
 
+  const editorRef = useRef<HTMLDivElement>(null);
+
   const {
     data,
     loading,
@@ -55,10 +56,17 @@ export function ProfilePage() {
     adminMembers,
   } = useProfileDetail(id, preferences.defaultBlindMode, subscribeLive, isAdmin);
 
+  // The sheet above is taller than a phone screen, so bring the faders to the reader.
+  const editorVisible = showEditor && data !== null;
+  useEffect(() => {
+    if (!editorVisible) return;
+    editorRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  }, [editorVisible, id, reducedMotion]);
+
   if (loading && !data) {
     return (
       <div
-        className="mx-auto w-full max-w-[1120px] space-y-5"
+        className="space-y-10"
         aria-busy="true"
         aria-label="Loading profile"
       >
@@ -73,7 +81,7 @@ export function ProfilePage() {
 
   if (!data) {
     return (
-      <div className="mx-auto w-full max-w-[1120px] space-y-4">
+      <div className="space-y-4">
         <StatusBanner
           tone="danger"
           title="Could not load profile"
@@ -103,7 +111,7 @@ export function ProfilePage() {
   const keepEditorMounted = showEditor || editorDirty;
 
   return (
-    <div className="mx-auto w-full max-w-[1120px] space-y-5">
+    <div className="space-y-10">
       {refreshError && (
         <StatusBanner
           tone="warning"
@@ -154,7 +162,7 @@ export function ProfilePage() {
       />
 
       {keepEditorMounted && (
-        <div className={showEditor ? undefined : 'hidden'}>
+        <div ref={editorRef} className={`scroll-mt-20 lg:scroll-mt-6 ${showEditor ? '' : 'hidden'}`}>
           <RatingEditor
             profileId={profile.id}
             profileName={profile.displayName}
@@ -185,7 +193,7 @@ export function ProfilePage() {
         <>
           <ScoreHistoryChart history={history} />
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
             <ReviewsSection
               className="lg:col-span-6"
               reviews={reviews}
@@ -235,8 +243,6 @@ export function ProfilePage() {
           </div>
         </>
       )}
-
-      <GatedNotice compact title="Overall Score & Automatic Group Tiers" />
 
       <ProfileDialogs
         dialog={dialog}

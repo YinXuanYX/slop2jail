@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/YinXuanYX/slop2jail/internal/auth"
 	"github.com/YinXuanYX/slop2jail/internal/badges"
 	"github.com/YinXuanYX/slop2jail/internal/db/sqlcdb"
+	"github.com/go-chi/chi/v5"
 )
 
 func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
@@ -549,8 +551,7 @@ func (s *Server) handleVersus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetTiers(w http.ResponseWriter, r *http.Request) {
-	u, _ := auth.UserFromContext(r.Context())
-	rows, err := s.Store.Queries.ListTierPlacementsForMember(r.Context(), u.MemberID)
+	rows, err := s.Store.Queries.ListGroupTiers(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load tier list")
 		return
@@ -558,9 +559,7 @@ func (s *Server) handleGetTiers(w http.ResponseWriter, r *http.Request) {
 	tiers := map[string][]map[string]any{
 		"S": {}, "A": {}, "B": {}, "C": {}, "D": {}, "F": {},
 	}
-	placedIDs := map[string]struct{}{}
 	for _, row := range rows {
-		placedIDs[row.ProfileID] = struct{}{}
 		tiers[row.Tier] = append(tiers[row.Tier], map[string]any{
 			"profileId":    row.ProfileID,
 			"displayName":  row.DisplayName,
@@ -586,23 +585,23 @@ func (s *Server) handleGetTiers(w http.ResponseWriter, r *http.Request) {
 			FROM profiles p
 			LEFT JOIN categories c ON c.id = p.category_id
 			LEFT JOIN profile_stats ps ON ps.profile_id = p.id
-			LEFT JOIN tier_placements tp ON tp.profile_id = p.id AND tp.member_id = ?
-			WHERE p.deleted_at IS NULL AND tp.profile_id IS NULL
+			LEFT JOIN group_tiers gt ON gt.profile_id = p.id
+			WHERE p.deleted_at IS NULL AND gt.profile_id IS NULL
 			  AND (p.display_name LIKE ? COLLATE NOCASE OR p.nickname LIKE ? COLLATE NOCASE)
 			ORDER BY p.display_name COLLATE NOCASE ASC
 			LIMIT 40
-		`, u.MemberID, pat, pat)
+		`, pat, pat)
 	} else {
 		unplacedRows, err = s.Store.DB.QueryContext(r.Context(), `
 			SELECT p.id, p.display_name, p.nickname, p.gender, p.avatar_seed, p.avatar_path, COALESCE(c.name, ''), COALESCE(ps.rating_count, 0)
 			FROM profiles p
 			LEFT JOIN categories c ON c.id = p.category_id
 			LEFT JOIN profile_stats ps ON ps.profile_id = p.id
-			LEFT JOIN tier_placements tp ON tp.profile_id = p.id AND tp.member_id = ?
-			WHERE p.deleted_at IS NULL AND tp.profile_id IS NULL
+			LEFT JOIN group_tiers gt ON gt.profile_id = p.id
+			WHERE p.deleted_at IS NULL AND gt.profile_id IS NULL
 			ORDER BY COALESCE(ps.rating_count, 0) DESC, p.created_at DESC
 			LIMIT 40
-		`, u.MemberID)
+		`)
 	}
 	unplaced := make([]map[string]any, 0)
 	if err == nil && unplacedRows != nil {
@@ -634,28 +633,25 @@ func (s *Server) handleGetTiers(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) handleSaveTiers(w http.ResponseWriter, r *http.Request) {
-	u, _ := auth.UserFromContext(r.Context())
+func (s *Server) handlePlaceInTier(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	profileID := chi.URLParam(r, "profileId")
 	var req struct {
-		Placements []struct {
-			ProfileID string `json:"profileId"`
-			Tier      string `json:"tier"`
-			Position  int64  `json:"position"`
-		} `json:"placements"`
+		Tier     string `json:"tier"`
+		Position int    `json:"position"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid tier placements payload")
+		writeError(w, http.StatusBadRequest, "invalid tier placement payload")
 		return
 	}
-	validTiers := map[string]bool{"S": true, "A": true, "B": true, "C": true, "D": true, "F": true}
-	for _, p := range req.Placements {
-		if !validTiers[p.Tier] || strings.TrimSpace(p.ProfileID) == "" {
-			writeError(w, http.StatusBadRequest, "tier must be one of S, A, B, C, D, F with valid profileId")
-			return
-		}
+	switch req.Tier {
+	case "S", "A", "B", "C", "D", "F":
+	default:
+		writeError(w, http.StatusBadRequest, "tier must be one of S, A, B, C, D, F")
+		return
 	}
 
-	tx, err := s.Store.DB.BeginTx(r.Context(), nil)
+	tx, err := s.Store.DB.BeginTx(ctx, nil)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "transaction failed")
 		return
@@ -663,27 +659,40 @@ func (s *Server) handleSaveTiers(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = tx.Rollback() }()
 	q := s.Store.Queries.WithTx(tx)
 
-	if err := q.ClearTierPlacementsForMember(r.Context(), u.MemberID); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to clear tiers")
+	if _, err := q.GetProfileByID(ctx, profileID); err != nil {
+		writeError(w, http.StatusNotFound, "profile not found")
 		return
 	}
-	now := auth.NowUTC()
-	for _, p := range req.Placements {
-		if err := q.UpsertTierPlacement(r.Context(), sqlcdb.UpsertTierPlacementParams{
-			MemberID:  u.MemberID,
-			ProfileID: p.ProfileID,
-			Tier:      p.Tier,
-			Position:  p.Position,
-			UpdatedAt: now,
+	ids, err := q.ListProfileIDsInTier(ctx, req.Tier)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load tier")
+		return
+	}
+	ids = slices.DeleteFunc(ids, func(id string) bool { return id == profileID })
+	ids = slices.Insert(ids, min(max(req.Position, 0), len(ids)), profileID)
+	for i, id := range ids {
+		if err := q.UpsertGroupTier(ctx, sqlcdb.UpsertGroupTierParams{
+			ProfileID: id, Tier: req.Tier, Position: int64(i),
 		}); err != nil {
-			writeError(w, http.StatusBadRequest, "failed to save tier placement; profile may not exist")
+			writeError(w, http.StatusInternalServerError, "failed to save tier placement")
 			return
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to commit tier list")
+		writeError(w, http.StatusInternalServerError, "failed to commit tier placement")
 		return
 	}
+	s.Hub.Broadcast("tiers_updated", profileID)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleRemoveFromTier(w http.ResponseWriter, r *http.Request) {
+	profileID := chi.URLParam(r, "profileId")
+	if err := s.Store.Queries.DeleteGroupTier(r.Context(), profileID); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to remove tier placement")
+		return
+	}
+	s.Hub.Broadcast("tiers_updated", profileID)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

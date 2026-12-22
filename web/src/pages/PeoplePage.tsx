@@ -13,6 +13,7 @@ import { RosterToolbar, type ActiveFilterChip } from '../components/people/Roste
 import { PageHeader } from '../components/ui/PageHeader';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { StatusBanner } from '../components/ui/StatusBanner';
+import type { StudioStats } from '../components/tabletop/tabletopConfig';
 import type { ProfileSummary } from '../types/facet';
 
 const STORAGE_KEY = 'facet_people_state';
@@ -499,43 +500,47 @@ export function PeoplePage() {
   const rangeEnd = Math.min(total, page * PAGE_SIZE);
   const reducedMotion = effectiveMotion === 'reduced';
   const skeletonPulse = reducedMotion ? '' : 'animate-pulse';
+  const objectStats = useMemo<Partial<StudioStats>>(
+    () => ({
+      summary: {
+        totalProfiles: total,
+        myRatedCount: 0,
+        eligibleCount: 0,
+        trendWindowDays: 0,
+        overallFormulaStatus: '',
+      },
+      people: profiles.filter((p) => p.stats.ratingCount > 0).slice(0, 1),
+    }),
+    [total, profiles],
+  );
   const pageScrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
 
   return (
-    <div className={`mx-auto w-full max-w-[1120px] space-y-5 ${selectedPeople.length > 0 ? 'pb-28 sm:pb-24' : ''}`}>
+    <div className={`mx-auto w-full space-y-8 ${selectedPeople.length > 0 ? 'pb-28' : ''}`}>
       <PageHeader
         title="People"
+        object="/people"
+        objectStats={objectStats}
         description={
-          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span>
-              <span className="font-mono-score font-semibold text-[var(--facet-text)]">
-                {total}
-              </span>{' '}
-              {total === 1 ? 'profile' : 'profiles'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>Select 2–4 to compare in Versus</span>
-            {isRefreshing && (
-              <span role="status" className="font-mono-score text-xs text-[var(--app-accent-fg)]">
-                Updating…
-              </span>
-            )}
-          </span>
-        }
-        actions={
-          <SegmentedControl
-            mode="radio"
-            size="sm"
-            ariaLabel="Roster view"
-            value={view}
-            onChange={setView}
-            options={VIEW_OPTIONS}
-          />
+          <>
+            {total} {total === 1 ? 'card' : 'cards'} in the roster. Pick two to four to put them head to head.
+            {isRefreshing && <span role="status" className="ml-2 text-[var(--app-accent-fg)]">Updating…</span>}
+          </>
         }
       />
 
       <div className="space-y-3">
         <RosterToolbar
+          viewControl={
+            <SegmentedControl
+              mode="radio"
+              size="sm"
+              ariaLabel="Roster view"
+              value={view}
+              onChange={setView}
+              options={VIEW_OPTIONS}
+            />
+          }
           q={q}
           onSearchChange={(next) => {
             setQ(next);
@@ -630,11 +635,11 @@ export function PeoplePage() {
 
       {initialColdLoad ? (
         view === 'grid' ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="deal grid grid-cols-1 gap-x-7 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className={`app-panel h-[252px] bg-[var(--facet-surface)] ${skeletonPulse}`}
+                className={`h-[342px] rounded-md bg-[var(--facet-surface)]/70 ${skeletonPulse}`}
               />
             ))}
           </div>
@@ -646,8 +651,8 @@ export function PeoplePage() {
           </div>
         )
       ) : profiles.length === 0 && !error ? (
-        <div className="app-panel space-y-3 p-8 text-center sm:p-10">
-          <h2 className="font-display text-lg font-bold">
+        <div className="tray space-y-3 p-8 text-center sm:p-14">
+          <h2 className="font-display text-2xl font-extrabold tracking-[-0.03em]">
             {hasAnyFilterOrSearch ? 'No matching profiles' : 'No profiles in the roster yet'}
           </h2>
           <p className="mx-auto max-w-md text-sm text-[var(--facet-text-muted)]">
@@ -680,13 +685,11 @@ export function PeoplePage() {
           className={`transition-opacity duration-150 ${isRefreshing ? 'opacity-60' : 'opacity-100'}`}
         >
           {view === 'grid' ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="deal grid grid-cols-1 gap-x-7 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {profiles.map((profile, idx) => (
                 <ProfileCard
                   key={profile.id}
                   profile={profile}
-                  view="grid"
-                  selectable
                   selected={selectedIdSet.has(profile.id)}
                   onToggleSelect={toggleSelect}
                   onBeforeNavigate={() => persistState(window.scrollY)}
@@ -695,13 +698,12 @@ export function PeoplePage() {
               ))}
             </div>
           ) : (
-            <div className="app-panel overflow-hidden">
-              <div className="hidden items-center gap-3 border-b border-[var(--app-edge)] bg-[var(--facet-surface-elevated)]/45 px-4 py-2 font-mono-score text-[11px] tracking-[0.06em] text-[var(--facet-text-muted)] uppercase md:flex">
-                <span className="w-9 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1">Profile</span>
+            <div className="paper sheet overflow-hidden py-2">
+              <div className="mx-5 hidden items-end gap-4 border-b-[3px] border-[var(--facet-text)] pb-2 text-sm font-semibold md:flex">
+                <span className="min-w-0 flex-1">Name</span>
                 <div className="grid shrink-0 grid-cols-5 gap-2 text-right">
                   {ATTRIBUTES.map((attr) => (
-                    <span key={attr.key} className="w-11" title={attr.label}>
+                    <span key={attr.key} className="w-14" title={attr.label}>
                       {attr.shortLabel}
                     </span>
                   ))}
@@ -713,7 +715,6 @@ export function PeoplePage() {
                   <ProfileRow
                     key={profile.id}
                     profile={profile}
-                    selectable
                     selected={selectedIdSet.has(profile.id)}
                     onToggleSelect={toggleSelect}
                     onBeforeNavigate={() => persistState(window.scrollY)}
@@ -730,7 +731,7 @@ export function PeoplePage() {
           aria-label="Roster pagination"
           className="flex flex-wrap items-center justify-between gap-3 pt-1"
         >
-          <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
+          <span className="text-sm text-[var(--facet-text-muted)]">
             Showing {rangeStart}–{rangeEnd} of {total}
           </span>
           <div className="flex items-center gap-2">
@@ -741,12 +742,12 @@ export function PeoplePage() {
                 setPage((p) => Math.max(1, p - 1));
                 window.scrollTo({ top: 0, behavior: pageScrollBehavior });
               }}
-              className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs"
+              className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3.5 text-sm"
             >
               <ChevronLeft aria-hidden="true" className="h-4 w-4" />
               Prev
             </button>
-            <span className="font-mono-score px-1 text-xs text-[var(--facet-text-muted)]">
+            <span className="px-1 text-sm text-[var(--facet-text-muted)]">
               Page {page} / {totalPages}
             </span>
             <button
@@ -756,7 +757,7 @@ export function PeoplePage() {
                 setPage((p) => Math.min(totalPages, p + 1));
                 window.scrollTo({ top: 0, behavior: pageScrollBehavior });
               }}
-              className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs"
+              className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3.5 text-sm"
             >
               Next
               <ChevronRight aria-hidden="true" className="h-4 w-4" />

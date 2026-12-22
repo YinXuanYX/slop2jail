@@ -59,7 +59,7 @@ export function FacetLogo({ size = 'md', animate = true, variant = 'default' }: 
         <circle cx="20" cy="21" r="2.6" fill="var(--facet-accent)" />
       </motion.svg>
       <motion.span
-        className={`font-display font-bold uppercase ${textClass}`}
+        className={`wordmark font-bold uppercase ${textClass}`}
         initial={shouldAnimate ? { opacity: 0, x: -6 } : false}
         animate={rail ? undefined : { opacity: 1, x: 0 }}
         transition={{ duration: 0.3, delay: 0.08 }}

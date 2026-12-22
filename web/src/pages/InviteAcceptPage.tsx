@@ -232,7 +232,7 @@ export function InviteAcceptPage() {
               <button
                 type="button"
                 onClick={handleRetry}
-                className="app-btn-secondary inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3 text-xs"
+                className="app-btn-secondary inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3 text-sm"
               >
                 <RefreshCw aria-hidden="true" className="size-3.5" />
                 Retry
@@ -244,7 +244,7 @@ export function InviteAcceptPage() {
 
           <Link
             to="/"
-            className="app-btn-secondary inline-flex min-h-10 items-center gap-2 px-3.5 text-xs"
+            className="app-btn-secondary inline-flex min-h-10 items-center gap-2 px-3.5 text-sm"
           >
             <ArrowLeft aria-hidden="true" className="size-3.5" />
             Back to Sign In
@@ -262,24 +262,24 @@ export function InviteAcceptPage() {
                 <ShieldAlert aria-hidden="true" className="size-4 shrink-0 text-[var(--app-status-danger-fg)]" />
                 <span
                   data-tone={copy.tone}
-                  className="app-status-colors font-mono-score inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase"
+                  className="app-status-colors font-mono-score inline-flex items-center rounded-md border px-2 py-0.5 text-sm font-semibold uppercase"
                 >
                   {copy.badge}
                 </span>
                 {loadState.reason === 'expired' && formattedExpiry && (
-                  <span className="font-mono-score text-[11px] text-[var(--facet-text-muted)]">
+                  <span className="font-mono-score text-sm text-[var(--facet-text-muted)]">
                     Ended {formattedExpiry}
                   </span>
                 )}
               </div>
-              <p className="text-sm leading-relaxed text-[var(--facet-text-muted)]">
+              <p className="text-[15px] leading-relaxed text-[var(--facet-text-muted)]">
                 {copy.detail}
               </p>
             </div>
 
             <Link
               to="/"
-              className="app-btn-secondary inline-flex min-h-10 items-center gap-2 px-4 text-xs"
+              className="app-btn-secondary inline-flex min-h-10 items-center gap-2 px-4 text-sm"
             >
               <ArrowLeft aria-hidden="true" className="size-3.5" />
               Back to Sign In
@@ -294,19 +294,19 @@ export function InviteAcceptPage() {
           <form onSubmit={handleAccept} className="space-y-4">
             <div className="app-panel-subtle flex flex-col gap-2 px-3.5 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--facet-text)]">
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--facet-text)]">
                   <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-[var(--app-accent-fg)]" />
                   Valid single-use invite
                 </span>
                 <span
                   data-tone={loadState.role === 'admin' ? 'info' : 'success'}
-                  className="app-status-colors font-mono-score rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase"
+                  className="app-status-colors font-mono-score rounded-md border px-2 py-0.5 text-sm font-semibold uppercase"
                 >
                   Role: {loadState.role}
                 </span>
               </div>
               {formattedExpiry && (
-                <div className="font-mono-score flex items-center gap-1.5 text-[11px] text-[var(--facet-text-muted)]">
+                <div className="font-mono-score flex items-center gap-1.5 text-sm text-[var(--facet-text-muted)]">
                   <CalendarClock aria-hidden="true" className="size-3.5 shrink-0" />
                   <span>Expires {formattedExpiry}</span>
                 </div>
@@ -314,7 +314,7 @@ export function InviteAcceptPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="inv-user" className="block text-xs font-semibold text-[var(--facet-text)]">
+              <label htmlFor="inv-user" className="block text-sm font-semibold text-[var(--facet-text)]">
                 Username
               </label>
               <input
@@ -330,15 +330,15 @@ export function InviteAcceptPage() {
                 aria-describedby="inv-user-hint"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
-                className="app-input h-11 w-full px-3.5 text-sm"
+                className="app-input h-11 w-full px-3.5 text-[15px]"
               />
-              <p id="inv-user-hint" className="text-xs leading-relaxed text-[var(--facet-text-muted)]">
+              <p id="inv-user-hint" className="text-sm leading-relaxed text-[var(--facet-text-muted)]">
                 3–32 characters using letters, numbers, underscores (_), hyphens (-), and periods (.). Must start and end with a letter or number.
               </p>
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="inv-name" className="block text-xs font-semibold text-[var(--facet-text)]">
+              <label htmlFor="inv-name" className="block text-sm font-semibold text-[var(--facet-text)]">
                 Display Name
               </label>
               <input
@@ -351,12 +351,12 @@ export function InviteAcceptPage() {
                 value={displayName}
                 onChange={(event) => setDisplayName(event.target.value)}
                 placeholder="How friends see you"
-                className="app-input h-11 w-full px-3.5 text-sm"
+                className="app-input h-11 w-full px-3.5 text-[15px]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="inv-pw" className="block text-xs font-semibold text-[var(--facet-text)]">
+              <label htmlFor="inv-pw" className="block text-sm font-semibold text-[var(--facet-text)]">
                 Password
               </label>
               <input
@@ -369,9 +369,9 @@ export function InviteAcceptPage() {
                 aria-describedby="inv-pw-hint"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="app-input h-11 w-full px-3.5 text-sm"
+                className="app-input h-11 w-full px-3.5 text-[15px]"
               />
-              <p id="inv-pw-hint" className="text-xs text-[var(--facet-text-muted)]">
+              <p id="inv-pw-hint" className="text-sm text-[var(--facet-text-muted)]">
                 At least 8 characters.
               </p>
             </div>
@@ -385,7 +385,7 @@ export function InviteAcceptPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="app-btn-primary inline-flex min-h-[46px] w-full items-center justify-center gap-2 px-4 text-sm"
+              className="app-btn-primary inline-flex min-h-[52px] w-full items-center justify-center gap-2 px-4 text-[15px]"
             >
               <UserPlus aria-hidden="true" className="size-4 shrink-0" />
               {submitting ? 'Creating Account...' : 'Join Group'}

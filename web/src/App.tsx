@@ -26,6 +26,9 @@ const VersusPage = lazy(() =>
 const TierListPage = lazy(() =>
   import('./pages/TierListPage').then((m) => ({ default: m.TierListPage })),
 );
+const ChatPage = lazy(() =>
+  import('./pages/ChatPage').then((m) => ({ default: m.ChatPage })),
+);
 const RandomPage = lazy(() =>
   import('./pages/RandomPage').then((m) => ({ default: m.RandomPage })),
 );
@@ -49,11 +52,11 @@ function RouteFallback({ fullScreen = false }: { fullScreen?: boolean }) {
       aria-busy="true"
       className={
         fullScreen
-          ? 'min-h-[100dvh] flex items-center justify-center bg-[var(--facet-bg)] text-sm text-[var(--facet-text-muted)]'
-          : 'mx-auto flex min-h-[240px] max-w-[1120px] items-center justify-center text-sm text-[var(--facet-text-muted)]'
+          ? 'min-h-[100dvh] bg-[var(--facet-bg)]'
+          : 'min-h-[60vh]'
       }
     >
-      Loading view...
+      <span className="sr-only">Loading</span>
     </div>
   );
 }
@@ -97,6 +100,7 @@ function AppRoutes() {
                     <Route path="/leaderboard" element={<LeaderboardPage />} />
                     <Route path="/versus" element={<VersusPage />} />
                     <Route path="/tiers" element={<TierListPage />} />
+                    <Route path="/chat" element={<ChatPage />} />
                     <Route path="/random" element={<RandomPage />} />
                     <Route path="/gacha" element={<GachaPage />} />
                     <Route path="/achievements" element={<AchievementsPage />} />

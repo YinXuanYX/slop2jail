@@ -151,7 +151,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
                 if (reports.length === 0) setLoading(true);
                 void loadReports();
               }}
-              className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+              className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
             >
               <RefreshCw aria-hidden="true" className="size-3.5" />
               Retry
@@ -162,10 +162,10 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
         </StatusBanner>
       )}
 
-      <section aria-label="Moderation reports" className="app-panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--app-edge)] px-5 py-3.5">
+      <section aria-label="Moderation reports" className="paper sheet overflow-hidden px-2 pt-1 pb-3 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mx-3 border-b-[3px] border-[var(--facet-text)] py-3 sm:mx-4">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-display text-sm font-bold">Moderation Reports</h2>
+            <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">Moderation Reports</h2>
             <SegmentedControl
               mode="radio"
               size="sm"
@@ -182,7 +182,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
           <button
             type="button"
             onClick={() => void loadReports()}
-            className="app-btn-ghost inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+            className="app-btn-ghost inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
           >
             <RefreshCw aria-hidden="true" className="size-3.5" />
             Refresh
@@ -199,7 +199,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
             ))}
           </div>
         ) : visibleReports.length === 0 ? (
-          <div className="px-5 py-8 text-sm text-[var(--facet-text-muted)]">
+          <div className="px-5 py-8 text-[15px] text-[var(--facet-text-muted)]">
             {filter === 'open'
               ? 'No open moderation reports or removal requests.'
               : 'No moderation reports have been submitted.'}
@@ -216,27 +216,27 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
                 <div key={rp.id} className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono-score rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-[11px] font-semibold uppercase text-[var(--app-secondary-fg)]">
+                      <span className="rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)] px-2 py-0.5 text-sm font-semibold uppercase text-[var(--app-secondary-fg)]">
                         {targetLabel}
                       </span>
                       <span
                         data-tone={statusMeta.tone}
-                        className="app-status-colors font-mono-score rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                        className="app-status-colors rounded-md border px-2 py-0.5 text-sm font-semibold"
                       >
                         {statusMeta.label}
                       </span>
-                      <span className="text-sm font-semibold text-[var(--facet-text)]">
+                      <span className="text-[15px] font-semibold text-[var(--facet-text)]">
                         {rp.reason}
                       </span>
                     </div>
 
                     {rp.details && (
-                      <p className="text-xs leading-relaxed text-[var(--facet-text-muted)]">
+                      <p className="text-sm leading-relaxed text-[var(--facet-text-muted)]">
                         {rp.details}
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--facet-text-muted)]">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--facet-text-muted)]">
                       <span>Reported by {rp.reporterName}</span>
                       <span aria-hidden="true">·</span>
                       <span>{formatTimestamp(rp.createdAt)}</span>
@@ -255,7 +255,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
                     </div>
 
                     {rp.status !== 'open' && (rp.resolutionNote || rp.resolvedAt) && (
-                      <div className="app-panel-subtle mt-2 px-3 py-2 text-xs text-[var(--facet-text-muted)]">
+                      <div className="app-panel-subtle mt-2 px-3 py-2 text-sm text-[var(--facet-text-muted)]">
                         <span className="font-semibold text-[var(--facet-text)]">
                           {rp.status === 'resolved' ? 'Resolution' : 'Dismissal'} note:
                         </span>{' '}
@@ -270,14 +270,14 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
                       <button
                         type="button"
                         onClick={() => openDecisionDialog(rp, 'resolved')}
-                        className="app-btn-primary min-h-9 px-3.5 text-xs"
+                        className="app-btn-primary min-h-9 px-3.5 text-sm"
                       >
                         Resolve
                       </button>
                       <button
                         type="button"
                         onClick={() => openDecisionDialog(rp, 'dismissed')}
-                        className="app-btn-secondary min-h-9 px-3.5 text-xs"
+                        className="app-btn-secondary min-h-9 px-3.5 text-sm"
                       >
                         Dismiss
                       </button>
@@ -308,7 +308,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
               type="button"
               disabled={submitting}
               onClick={handleCloseDialog}
-              className="app-btn-secondary min-h-10 px-4 text-sm"
+              className="app-btn-secondary min-h-10 px-4 text-[15px]"
             >
               Cancel
             </button>
@@ -316,7 +316,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
               type="button"
               disabled={submitting}
               onClick={() => void handleConfirmDecision()}
-              className="app-btn-primary min-h-10 px-4 text-sm"
+              className="app-btn-primary min-h-10 px-4 text-[15px]"
             >
               {submitting
                 ? 'Saving...'
@@ -329,7 +329,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
       >
         {pendingAction && (
           <div className="space-y-4">
-            <div className="app-panel-subtle space-y-1 p-3.5 text-xs">
+            <div className="app-panel-subtle space-y-1 p-3.5 text-sm">
               <div className="font-semibold text-[var(--facet-text)]">
                 {TARGET_LABELS[pendingAction.report.targetType] ?? pendingAction.report.targetType}
                 {pendingAction.report.profileName ? ` · ${pendingAction.report.profileName}` : ''}
@@ -340,7 +340,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
             <div className="space-y-1.5">
               <label
                 htmlFor="report-resolution-note"
-                className="block text-xs font-semibold text-[var(--facet-text)]"
+                className="block text-sm font-semibold text-[var(--facet-text)]"
               >
                 Resolution Note (optional)
               </label>
@@ -352,7 +352,7 @@ export function ReportsPanel({ onOpenCountChange }: ReportsPanelProps) {
                 value={resolutionNote}
                 onChange={(event) => setResolutionNote(event.target.value)}
                 placeholder="Context for other admins..."
-                className="app-input w-full p-3 text-sm"
+                className="app-input w-full p-3 text-[15px]"
               />
             </div>
 

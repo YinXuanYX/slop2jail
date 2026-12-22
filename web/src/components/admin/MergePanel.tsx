@@ -96,7 +96,7 @@ function formatConflictAuthor(author: AuthorView): string {
 
 function ScoreRow({ scores }: { scores: MergeRatingScores }) {
   return (
-    <div className="font-mono-score flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--facet-text)]">
+    <div className="font-mono-score flex flex-wrap gap-x-3 gap-y-1 text-sm text-[var(--facet-text)]">
       <span>L:{scores.looks}</span>
       <span>C:{scores.competence}</span>
       <span>R:{scores.real}</span>
@@ -171,10 +171,10 @@ function ProfileSearchPicker({
   return (
     <div className="space-y-2">
       <div className="space-y-0.5">
-        <label htmlFor={id} className="block text-xs font-semibold text-[var(--facet-text)]">
+        <label htmlFor={id} className="block text-sm font-semibold text-[var(--facet-text)]">
           {label}
         </label>
-        <p className="text-xs text-[var(--facet-text-muted)]">{roleDescription}</p>
+        <p className="text-sm text-[var(--facet-text-muted)]">{roleDescription}</p>
       </div>
 
       {selected ? (
@@ -189,10 +189,10 @@ function ProfileSearchPicker({
               size="sm"
             />
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-[var(--facet-text)]">
+              <div className="truncate text-[15px] font-semibold text-[var(--facet-text)]">
                 {selected.displayName}
               </div>
-              <div className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--facet-text-muted)]">
+              <div className="flex flex-wrap items-center gap-x-2 text-sm text-[var(--facet-text-muted)]">
                 <span className="font-mono-score">
                   {selected.stats.ratingCount} {selected.stats.ratingCount === 1 ? 'rating' : 'ratings'}
                 </span>
@@ -222,7 +222,7 @@ function ProfileSearchPicker({
               onSelect(null);
             }}
             aria-label={`Clear ${label}`}
-            className="app-btn-secondary inline-flex min-h-9 shrink-0 items-center gap-1 px-3 text-xs"
+            className="app-btn-secondary inline-flex min-h-9 shrink-0 items-center gap-1 px-3 text-sm"
           >
             <X aria-hidden="true" className="size-3.5" />
             Change
@@ -241,7 +241,7 @@ function ProfileSearchPicker({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search any profile by name, nickname, or tag..."
-              className="app-input h-11 w-full pr-3.5 pl-10 text-sm"
+              className="app-input h-11 w-full pr-3.5 pl-10 text-[15px]"
             />
           </div>
 
@@ -253,7 +253,7 @@ function ProfileSearchPicker({
                 <button
                   type="button"
                   onClick={() => setRetryToken((count) => count + 1)}
-                  className="app-btn-secondary min-h-8 px-2.5 text-xs"
+                  className="app-btn-secondary min-h-8 px-2.5 text-sm"
                 >
                   Retry
                 </button>
@@ -265,11 +265,11 @@ function ProfileSearchPicker({
             <div className="overflow-hidden rounded-xl border border-[var(--app-edge)] bg-[var(--facet-bg)]">
               <div className="max-h-56 divide-y divide-[var(--app-edge)] overflow-y-auto">
                 {loading && results.length === 0 ? (
-                  <div className="px-3.5 py-4 text-xs text-[var(--facet-text-muted)]">
+                  <div className="px-3.5 py-4 text-sm text-[var(--facet-text-muted)]">
                     Searching profiles...
                   </div>
                 ) : results.length === 0 ? (
-                  <div className="px-3.5 py-4 text-xs text-[var(--facet-text-muted)]">
+                  <div className="px-3.5 py-4 text-sm text-[var(--facet-text-muted)]">
                     No matching profiles found.
                   </div>
                 ) : (
@@ -292,15 +292,15 @@ function ProfileSearchPicker({
                           size="xs"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-medium text-[var(--facet-text)]">
+                          <div className="truncate text-[15px] font-medium text-[var(--facet-text)]">
                             {profile.displayName}
                             {profile.nickname ? (
-                              <span className="ml-1.5 text-xs font-normal text-[var(--facet-text-muted)]">
+                              <span className="ml-1.5 text-sm font-normal text-[var(--facet-text-muted)]">
                                 ({profile.nickname})
                               </span>
                             ) : null}
                           </div>
-                          <div className="truncate text-xs text-[var(--facet-text-muted)]">
+                          <div className="truncate text-sm text-[var(--facet-text-muted)]">
                             <span className="font-mono-score">
                               {profile.stats.ratingCount} {profile.stats.ratingCount === 1 ? 'rating' : 'ratings'}
                             </span>
@@ -309,7 +309,7 @@ function ProfileSearchPicker({
                           </div>
                         </div>
                         {isExcluded && (
-                          <span className="font-mono-score shrink-0 text-[11px] text-[var(--facet-text-muted)]">
+                          <span className="font-mono-score shrink-0 text-sm text-[var(--facet-text-muted)]">
                             {excludedReason}
                           </span>
                         )}
@@ -320,7 +320,7 @@ function ProfileSearchPicker({
               </div>
 
               {total > results.length && (
-                <div className="border-t border-[var(--app-edge)] bg-[var(--facet-surface)] px-3 py-1.5 text-[11px] text-[var(--facet-text-muted)]">
+                <div className="border-t border-[var(--app-edge)] bg-[var(--facet-surface)] px-3 py-1.5 text-sm text-[var(--facet-text-muted)]">
                   Showing {results.length} of {total} profiles. Type to narrow results.
                 </div>
               )}
@@ -482,13 +482,13 @@ export function MergePanel() {
 
   return (
     <div className="space-y-5">
-      <section className="app-panel space-y-5 p-5">
+      <section className="paper sheet space-y-6 p-5 sm:p-8">
         <div className="space-y-1">
-          <h2 className="font-display flex items-center gap-2 text-base font-bold">
+          <h2 className="font-display flex items-center gap-2 text-xl font-extrabold tracking-[-0.03em]">
             <GitMerge aria-hidden="true" className="size-4 text-[var(--app-accent-fg)]" />
             Merge Duplicate Profiles
           </h2>
-          <p className="text-xs leading-relaxed text-[var(--facet-text-muted)]">
+          <p className="text-sm leading-relaxed text-[var(--facet-text-muted)]">
             Search the full roster to pick a duplicate source and primary target. Preview conflicts before committing;
             score values are never rewritten.
           </p>
@@ -523,7 +523,7 @@ export function MergePanel() {
             type="button"
             disabled={!source || !target || source.id === target.id || previewLoading}
             onClick={() => void runPreview()}
-            className="app-btn-primary inline-flex min-h-10 items-center gap-2 px-4 text-sm"
+            className="app-btn-primary inline-flex min-h-10 items-center gap-2 px-4 text-[15px]"
           >
             {previewLoading ? 'Loading Preview...' : preview ? 'Refresh Preview' : 'Preview Merge'}
           </button>
@@ -533,7 +533,7 @@ export function MergePanel() {
               type="button"
               disabled={previewLoading}
               onClick={handleSwap}
-              className="app-btn-secondary inline-flex min-h-10 items-center gap-1.5 px-3.5 text-xs"
+              className="app-btn-secondary inline-flex min-h-10 items-center gap-1.5 px-3.5 text-sm"
             >
               <ArrowLeftRight aria-hidden="true" className="size-3.5" />
               Swap Source &amp; Target
@@ -549,7 +549,7 @@ export function MergePanel() {
               <button
                 type="button"
                 onClick={() => void runPreview()}
-                className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+                className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
               >
                 <RefreshCw aria-hidden="true" className="size-3.5" />
                 Retry
@@ -568,7 +568,7 @@ export function MergePanel() {
               <button
                 type="button"
                 onClick={() => void runPreview()}
-                className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-xs"
+                className="app-btn-secondary inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
               >
                 <RefreshCw aria-hidden="true" className="size-3.5" />
                 Refresh Preview
@@ -581,31 +581,31 @@ export function MergePanel() {
       </section>
 
       {preview && (
-        <section aria-label="Merge preview" className="app-panel space-y-5 p-5">
+        <section aria-label="Merge preview" className="paper sheet space-y-6 p-5 sm:p-8">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--app-edge)] pb-3.5">
-            <h3 className="font-display text-sm font-bold">
+            <h3 className="font-display text-xl font-extrabold tracking-[-0.03em]">
               Merge Plan: {preview.source.displayName} into {preview.target.displayName}
             </h3>
-            <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
+            <span className="text-[15px] text-[var(--facet-text-muted)]">
               {preview.source.ratingCount} source ratings · {preview.target.ratingCount} target ratings
             </span>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="app-panel-subtle p-3.5">
-              <div className="text-xs text-[var(--facet-text-muted)]">Non-conflicting moves</div>
+              <div className="text-sm text-[var(--facet-text-muted)]">Non-conflicting moves</div>
               <div className="font-mono-score mt-1 text-xl font-bold text-[var(--facet-text)]">
                 {preview.nonConflictingMoveCount}
               </div>
             </div>
             <div className="app-panel-subtle p-3.5">
-              <div className="text-xs text-[var(--facet-text-muted)]">Duplicate rating conflicts</div>
+              <div className="text-sm text-[var(--facet-text-muted)]">Duplicate rating conflicts</div>
               <div className="font-mono-score mt-1 text-xl font-bold text-[var(--facet-text)]">
                 {totalConflicts}
               </div>
             </div>
             <div className="app-panel-subtle p-3.5">
-              <div className="text-xs text-[var(--facet-text-muted)]">Self-ratings removed</div>
+              <div className="text-sm text-[var(--facet-text-muted)]">Self-ratings removed</div>
               <div className="font-mono-score mt-1 text-xl font-bold text-[var(--facet-text)]">
                 {selfRatingOutcome?.kind === 'exact'
                   ? selfRatingOutcome.count
@@ -646,14 +646,14 @@ export function MergePanel() {
 
           <div className="app-panel-subtle space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--facet-text)]">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--facet-text)]">
                 <Link2 aria-hidden="true" className="size-4 text-[var(--app-secondary-fg)]" />
                 Member Account Link
               </div>
               {preview.linkedMemberConflict && (
                 <span
                   data-tone={keepLinkFrom ? 'success' : 'warning'}
-                  className="app-status-colors font-mono-score rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                  className="app-status-colors rounded-md border px-2 py-0.5 text-sm font-semibold"
                 >
                   {keepLinkFrom ? 'Selected' : 'Choice required'}
                 </span>
@@ -662,7 +662,7 @@ export function MergePanel() {
 
             {preview.linkedMemberConflict ? (
               <fieldset className="space-y-2.5">
-                <legend className="text-xs text-[var(--facet-text-muted)]">
+                <legend className="text-sm text-[var(--facet-text-muted)]">
                   Both profiles are linked to different member accounts. Select which link to keep on{' '}
                   {preview.target.displayName}:
                 </legend>
@@ -678,7 +678,7 @@ export function MergePanel() {
                     return (
                       <label
                         key={value}
-                        className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                        className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
                           selected
                             ? 'border-[var(--app-accent-fg)] bg-[var(--facet-surface)] text-[var(--facet-text)]'
                             : 'border-[var(--app-edge)] bg-[var(--facet-bg)] text-[var(--facet-text-muted)] hover:border-[var(--app-edge-strong)]'
@@ -697,7 +697,7 @@ export function MergePanel() {
                 </div>
               </fieldset>
             ) : (
-              <p className="text-xs text-[var(--facet-text-muted)]">
+              <p className="text-sm text-[var(--facet-text-muted)]">
                 {preview.target.linkedMemberId
                   ? `${preview.target.displayName} keeps its existing linked member account.`
                   : preview.source.linkedMemberId
@@ -710,10 +710,10 @@ export function MergePanel() {
           {totalConflicts > 0 && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h4 className="font-display text-sm font-bold">
+                <h4 className="font-display text-xl font-extrabold tracking-[-0.03em]">
                   Resolve Duplicate Ratings ({resolvedCount} / {totalConflicts})
                 </h4>
-                <span className="text-xs text-[var(--facet-text-muted)]">
+                <span className="text-sm text-[var(--facet-text-muted)]">
                   Explicitly choose which existing rating to keep for each member who rated both profiles.
                 </span>
               </div>
@@ -732,12 +732,12 @@ export function MergePanel() {
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <legend className="text-xs font-semibold text-[var(--facet-text)]">
+                        <legend className="text-sm font-semibold text-[var(--facet-text)]">
                           Conflict #{index + 1} · {authorLabel}
                         </legend>
                         <span
                           data-tone={choice ? 'success' : 'warning'}
-                          className="app-status-colors font-mono-score rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                          className="app-status-colors rounded-md border px-2 py-0.5 text-sm font-semibold"
                         >
                           {choice === 'keep_target'
                             ? 'Keep Target'
@@ -768,11 +768,11 @@ export function MergePanel() {
                             className="mt-1"
                           />
                           <div className="min-w-0 space-y-1">
-                            <div className="text-xs font-semibold text-[var(--facet-text)]">
+                            <div className="text-sm font-semibold text-[var(--facet-text)]">
                               Keep Target ({preview.target.displayName})
                             </div>
                             <ScoreRow scores={conflict.targetRating} />
-                            <div className="text-[11px] text-[var(--facet-text-muted)]">
+                            <div className="text-sm text-[var(--facet-text-muted)]">
                               Updated {formatDate(conflict.targetRating.updatedAt)}
                             </div>
                           </div>
@@ -798,11 +798,11 @@ export function MergePanel() {
                             className="mt-1"
                           />
                           <div className="min-w-0 space-y-1">
-                            <div className="text-xs font-semibold text-[var(--facet-text)]">
+                            <div className="text-sm font-semibold text-[var(--facet-text)]">
                               Keep Source ({preview.source.displayName})
                             </div>
                             <ScoreRow scores={conflict.sourceRating} />
-                            <div className="text-[11px] text-[var(--facet-text-muted)]">
+                            <div className="text-sm text-[var(--facet-text-muted)]">
                               Updated {formatDate(conflict.sourceRating.updatedAt)}
                             </div>
                           </div>
@@ -816,7 +816,7 @@ export function MergePanel() {
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--app-edge)] pt-4">
-            <div className="text-xs text-[var(--facet-text-muted)]">
+            <div className="text-sm text-[var(--facet-text-muted)]">
               {unresolvedCount > 0
                 ? `Choose Keep Target or Keep Source for ${unresolvedCount} remaining ${unresolvedCount === 1 ? 'conflict' : 'conflicts'}.`
                 : needsLinkChoice
@@ -827,7 +827,7 @@ export function MergePanel() {
               type="button"
               disabled={!canExecute}
               onClick={() => setConfirmOpen(true)}
-              className="app-btn-primary min-h-11 px-5 text-sm"
+              className="app-btn-primary min-h-11 px-5 text-[15px]"
             >
               Review &amp; Execute Merge
             </button>
@@ -850,7 +850,7 @@ export function MergePanel() {
               type="button"
               disabled={executing}
               onClick={() => setConfirmOpen(false)}
-              className="app-btn-secondary min-h-10 px-4 text-sm"
+              className="app-btn-secondary min-h-10 px-4 text-[15px]"
             >
               Cancel
             </button>
@@ -858,7 +858,7 @@ export function MergePanel() {
               type="button"
               disabled={executing}
               onClick={() => void handleConfirmExecute()}
-              className="app-btn-danger min-h-10 px-4 text-sm"
+              className="app-btn-danger min-h-10 px-4 text-[15px]"
             >
               {executing ? 'Merging...' : 'Confirm Permanent Merge'}
             </button>
@@ -866,8 +866,8 @@ export function MergePanel() {
         )}
       >
         {preview && (
-          <div className="space-y-3 text-sm">
-            <div className="app-panel-subtle space-y-2 p-4 text-xs">
+          <div className="space-y-3 text-[15px]">
+            <div className="app-panel-subtle space-y-2 p-4 text-sm">
               <div>
                 <span className="text-[var(--facet-text-muted)]">Archive source:</span>{' '}
                 <strong className="text-[var(--facet-text)]">{preview.source.displayName}</strong>
@@ -921,7 +921,7 @@ export function MergePanel() {
                 (preview counts assume the target link).
               </StatusBanner>
             )}
-            <p className="text-xs leading-relaxed text-[var(--facet-text-muted)]">
+            <p className="text-sm leading-relaxed text-[var(--facet-text-muted)]">
               Original score values are preserved without modification, and profile stats and leaderboard snapshots will
               recompute immediately.
             </p>

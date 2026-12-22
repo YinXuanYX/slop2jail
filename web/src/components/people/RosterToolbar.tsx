@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
@@ -25,6 +26,7 @@ interface RosterToolbarProps {
   activeFilterCount: number;
   activeChips: readonly ActiveFilterChip[];
   onResetAll: () => void;
+  viewControl: ReactNode;
 }
 
 export function RosterToolbar({
@@ -39,12 +41,13 @@ export function RosterToolbar({
   activeFilterCount,
   activeChips,
   onResetAll,
+  viewControl,
 }: RosterToolbarProps) {
   const filtersHighlighted = showFilters || activeFilterCount > 0;
 
   return (
     <div className="space-y-2.5">
-      <div className="app-panel p-2.5 sm:p-3">
+      <div>
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
           <div className="relative min-w-0 flex-1">
             <Search
@@ -58,7 +61,7 @@ export function RosterToolbar({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search name, nickname, tag, or note..."
               aria-label="Search people"
-              className="app-input h-10 w-full pr-9 pl-10 text-sm placeholder:text-[var(--facet-text-muted)]"
+              className="app-input h-11 w-full pr-9 pl-10 text-[15px] placeholder:text-[var(--facet-text-muted)]"
             />
             {q.length > 0 && (
               <button
@@ -77,7 +80,7 @@ export function RosterToolbar({
               aria-label="Sort profiles"
               value={sort}
               onChange={(e) => onSortChange(e.target.value)}
-              className="app-input h-10 min-w-[140px] flex-1 px-3 text-xs sm:flex-none sm:text-sm"
+              className="app-input h-11 min-w-[140px] flex-1 px-3 text-sm sm:flex-none"
             >
               <option value="newest">Sort: Newest</option>
               <option value="name">Sort: Name</option>
@@ -98,14 +101,13 @@ export function RosterToolbar({
                   : 'Sort ascending, switch to descending'
               }
               title={dir === 'desc' ? 'Descending order' : 'Ascending order'}
-              className="app-btn-secondary inline-flex h-10 shrink-0 items-center gap-1.5 px-3 font-mono-score text-xs"
+              className="app-btn-secondary grid size-11 shrink-0 place-items-center"
             >
               {dir === 'desc' ? (
                 <ArrowDownWideNarrow aria-hidden="true" className="h-4 w-4" />
               ) : (
                 <ArrowUpNarrowWide aria-hidden="true" className="h-4 w-4" />
               )}
-              <span>{dir.toUpperCase()}</span>
             </button>
 
             <button
@@ -113,7 +115,7 @@ export function RosterToolbar({
               onClick={onToggleFilters}
               aria-expanded={showFilters}
               aria-controls="people-filter-panel"
-              className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] border px-3 text-xs font-semibold transition-colors ${
+              className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[9px] border px-3.5 text-sm font-semibold transition-colors ${
                 filtersHighlighted
                   ? 'border-[var(--app-accent-fg)] bg-[var(--app-accent-tint)] text-[var(--app-accent-tint-fg)]'
                   : 'app-btn-secondary'
@@ -127,6 +129,7 @@ export function RosterToolbar({
                 </span>
               )}
             </button>
+            {viewControl}
           </div>
         </div>
       </div>
@@ -139,7 +142,7 @@ export function RosterToolbar({
               type="button"
               onClick={chip.onRemove}
               aria-label={`Remove ${chip.label} filter`}
-              className="app-btn-ghost inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--app-edge)] bg-[var(--facet-surface)] px-2.5 text-xs text-[var(--facet-text)]"
+              className="app-btn-ghost inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 border-[var(--app-edge)] bg-[var(--facet-surface)] px-3 text-sm text-[var(--facet-text)]"
             >
               <span className="truncate">{chip.label}</span>
               <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
@@ -148,7 +151,7 @@ export function RosterToolbar({
           <button
             type="button"
             onClick={onResetAll}
-            className="app-btn-ghost min-h-9 px-2.5 text-xs font-medium"
+            className="app-btn-ghost min-h-9 px-2.5 text-sm font-medium"
           >
             Reset all
           </button>

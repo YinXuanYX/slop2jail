@@ -7,8 +7,8 @@ interface BoosterPack3DProps {
   mode: 'showcase' | 'rip';
   /** 0 to 1 progress of the horizontal top foil slice */
   tearProgress?: number;
-  /** Exact highest rarity inside this pack (3 = Blue, 4 = Purple, 5 = Gold) */
-  leakRarity?: 3 | 4 | 5;
+  /** Exact highest rarity inside this pack (1 = Slate through 5 = Gold) */
+  leakRarity?: 1 | 2 | 3 | 4 | 5;
   /** Reduced motion disables continuous hover/float animations */
   reducedMotion?: boolean;
   /** Allow flipping pack to inspect metallic back seam (showcase mode) */
@@ -33,23 +33,25 @@ function createSparkTexture(THREE: typeof THREE_TYPE) {
   g.addColorStop(1.0, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(64, 3);
+  for (const [x, y] of [[70, 57], [116, 64], [70, 71], [64, 125], [58, 71], [12, 64], [58, 57]]) {
+    ctx.lineTo(x, y);
+  }
+  ctx.fill();
   const t = new THREE.CanvasTexture(c);
   t.needsUpdate = true;
   return t;
 }
 
-/**
- * Pokémon TCG Pocket–style Soft Satin 3D Booster Pack:
- * - Soft silky satin-foil finish (no harsh chrome hotspots, no inflated air bulge)
- * - Flexible S-curve curling top foil tear-strip that bends like real soft foil as you slice
- * - Pure mathematical GLSL soft luminous edge halo & rising sparkles (ZERO square edges ever!)
- * - 100% honest rarity glow color matching the highest card inside (5★ Gold, 4★ Purple, 3★ Blue)
- */
+const foilColors = { 1: 0xa4b6cb, 2: 0x34d399, 3: 0x38bdf8, 4: 0xc084fc, 5: 0xfacc15 };
+
 export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
   artwork,
   mode,
   tearProgress = 0,
-  leakRarity = 4,
+  leakRarity = 1,
   reducedMotion = false,
   allowFlip = true,
   className = '',
@@ -88,6 +90,8 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
         const [THREE, { createBoosterPackTextures }] = await Promise.all([
           import('three'),
           import('./packTextures'),
+          // Canvas text does not trigger font loading, and nothing else on the page uses this one.
+          document.fonts.load('700 17px "JetBrains Mono"'),
         ]);
         if (cancelled || !host) return;
 
@@ -98,7 +102,7 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
         });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.16;
+        renderer.toneMappingExposure = 1.04;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
 
         const width = host.clientWidth || 300;
@@ -112,7 +116,12 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 30);
-        camera.position.set(0, mode === 'rip' ? 0.52 : 0.0, mode === 'rip' ? 6.45 : 5.4);
+        const frameCamera = () => {
+          const viewHeight = Math.max(mode === 'rip' ? 4.18 : 3.74, 2.28 / camera.aspect);
+          camera.position.set(0, mode === 'rip' ? 0.17 : 0, viewHeight / (2 * Math.tan(Math.PI * 32 / 360)));
+          camera.updateProjectionMatrix();
+        };
+        frameCamera();
 
         // Soft diffused daylight-studio lighting (gives that silky Pokémon TCG Pocket softness!)
         const hemi = new THREE.HemisphereLight(0xffffff, 0x3b3658, 1.85);
@@ -139,65 +148,35 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
         // Matches drawSoftFoilHeader's 21% height so the "FACET" top logo rides on the curling tear strip!
         const SPLIT_V = 0.79;
 
-        const buildSoftPouchGeometry = (vMin: number, vMax: number, isFront: boolean) => {
-          const segX = 32;
-          const segY = 20;
-          const partH = PACK_H * (vMax - vMin);
-          const geo = new THREE.PlaneGeometry(PACK_W, partH, segX, segY);
+        // Shape all six box faces from position so duplicate rim vertices stay
+        // coincident through the crimp, the side pinch and the peel.
+        const buildPouch = (lo: number, hi: number) => {
+          const partH = PACK_H * (hi - lo);
+          const geo = new THREE.BoxGeometry(PACK_W, partH, 2, 128, Math.ceil(66 * (hi - lo)), 1);
           const pos = geo.attributes.position;
           const uv = geo.attributes.uv;
-          const yCenter = (vMin + vMax) * 0.5 - 0.5;
-
-          const basePositions = new Float32Array(pos.count * 3);
-          const uValues = new Float32Array(pos.count);
-          const vLocalValues = new Float32Array(pos.count);
-
+          const across = new Float32Array(pos.count);
           for (let i = 0; i < pos.count; i++) {
-            const x = pos.getX(i);
-            const yLocal = pos.getY(i);
-            const uNorm = x / PACK_W + 0.5; // 0..1
-            const vLocal = yLocal / partH + 0.5; // 0..1 within this part
-            const vGlobal = vMin + vLocal * (vMax - vMin);
-
-            // Subtle natural pouch taper (slightly tucked waist like a real flexible foil pack!)
-            const waistTaper = 1.0 - 0.022 * Math.sin(vGlobal * Math.PI);
-            const xShaped = x * waistTaper;
-
-            // Slim flat card-stack plateau (~0.048 per side = ultra-clean, ZERO bloated air!)
-            const flatX = smoothstep(0.0, 0.14, uNorm) * smoothstep(1.0, 0.86, uNorm);
-            const flatY = smoothstep(0.05, 0.12, vGlobal) * smoothstep(0.95, 0.86, vGlobal);
-            const zDepth = flatX * flatY * 0.048 + 0.004;
-
-            const yShaped = yLocal + yCenter * PACK_H;
-            const zShaped = isFront ? zDepth : -zDepth;
-
-            pos.setXYZ(i, xShaped, yShaped, zShaped);
-            uv.setXY(i, isFront ? uNorm : 1 - uNorm, vGlobal);
-
-            basePositions[i * 3] = xShaped;
-            basePositions[i * 3 + 1] = yShaped;
-            basePositions[i * 3 + 2] = zShaped;
-            uValues[i] = uNorm;
-            vLocalValues[i] = vLocal;
-          }
-
-          if (!isFront) {
-            const index = geo.index;
-            if (index) {
-              const arr = index.array as Uint16Array;
-              for (let i = 0; i < arr.length; i += 3) {
-                const tmp = arr[i + 1];
-                arr[i + 1] = arr[i + 2];
-                arr[i + 2] = tmp;
-              }
-              index.needsUpdate = true;
-            }
+            const u = pos.getX(i) / PACK_W + 0.5;
+            const v = lo + (pos.getY(i) / partH + 0.5) * (hi - lo);
+            const side = pos.getZ(i);
+            const edge = Math.min(u, 1 - u);
+            const seal = Math.min(v, 1 - v);
+            const taper = smoothstep(0.01, 0.095, edge) * smoothstep(0.045, 0.11, seal);
+            const ridge = Math.cos(2 * Math.PI * 42 * u) * (1 - smoothstep(0.032, 0.052, seal));
+            const folds = Math.sin(99 * u + 32 * seal + 2 * Math.cos(28 * u)) *
+              Math.exp(-Math.abs(seal - 0.067) * 25);
+            const depth = 0.006 + 0.054 * taper + 0.0028 * ridge + 0.006 * folds
+              + 0.003 * taper * Math.sin(11 * u + 3 * v);
+            const x = pos.getX(i) * (1 - 0.012 * Math.sin(Math.PI * v));
+            pos.setXYZ(i, x, (v - 0.5) * PACK_H, side * depth);
+            uv.setXY(i, side > 0 ? u : 1 - u, v);
+            across[i] = u;
           }
           geo.computeVertexNormals();
-          return { geo, basePositions, uValues, vLocalValues };
+          return { geo, base: pos.array.slice(), across };
         };
 
-        // Soft silky satin foil material (NO harsh chrome mirror glare!)
         const frontMat = new THREE.MeshPhysicalMaterial({
           map: textures.frontMap,
           bumpMap: textures.bumpMap,
@@ -229,24 +208,19 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
         const packRoot = new THREE.Group();
         scene.add(packRoot);
 
-        // Lower main body
-        const bodyFront = buildSoftPouchGeometry(0, SPLIT_V, true);
-        const bodyBack = buildSoftPouchGeometry(0, SPLIT_V, false);
-        packRoot.add(new THREE.Mesh(bodyFront.geo, frontMat));
-        packRoot.add(new THREE.Mesh(bodyBack.geo, backMat));
-
-        // Flexible top foil tear-strip (vertices deform into a soft ribbon S-curve as you slice!)
-        const topFront = buildSoftPouchGeometry(SPLIT_V, 1.0, true);
-        const topBack = buildSoftPouchGeometry(SPLIT_V, 1.0, false);
-        const stripGroup = new THREE.Group();
-        stripGroup.add(new THREE.Mesh(topFront.geo, frontMat));
-        stripGroup.add(new THREE.Mesh(topBack.geo, backMat));
-        packRoot.add(stripGroup);
+        const seam = new THREE.MeshStandardMaterial({
+          color: artwork.bannerId === 'featured' ? 0xeaca88 : 0xcbbaef,
+          roughness: 0.46, metalness: 0.34,
+        });
+        const surfaces = [seam, seam, seam, seam, frontMat, backMat];
+        const body = buildPouch(0, SPLIT_V);
+        const strip = buildPouch(SPLIT_V, 1);
+        const stripMesh = new THREE.Mesh(strip.geo, surfaces);
+        packRoot.add(new THREE.Mesh(body.geo, surfaces), stripMesh);
 
         const stripYWorld = (SPLIT_V - 0.5) * PACK_H;
 
-        // === PURE SOFT GLSL LUMINOUS SLICE HALO (Zero box/square edges EVER!) ===
-        // Soft luminous glow hugging ONLY the freshly torn slit lip — uses pure exponential Gaussian math.
+        // Gaussian distance to the finite cut segment, measured in pack units.
         const glowGeo = new THREE.PlaneGeometry(3.6, 1.35);
         const glowUniforms = {
           uColor: { value: new THREE.Color(0xfacc15) },
@@ -274,40 +248,28 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
             uniform float uProgress;
             varying vec2 vUv;
             void main() {
-              // Map the sliced pack width cleanly into the center [0.24 .. 0.76] of the wide plane
-              float xStart = 0.24;
-              float xEnd = mix(0.245, 0.76, clamp(uProgress, 0.0, 1.0));
-              // Distance to the horizontal line segment [xStart..xEnd] at y = 0.44
-              float closestX = clamp(vUv.x, xStart, xEnd);
-              float dx = (vUv.x - closestX) * 2.6;
-              float dy = (vUv.y - 0.44) * 2.3;
-
-              // Pure Gaussian falloff (asymptotically 0 well before UV edges -> impossible to show a square!)
-              float d2 = dx * dx + dy * dy;
-              float outerHalo = exp(-d2 * 14.0) * 0.85;
-              // Soft upward bloom bias above the cut lip
-              float dyUp = max(0.0, vUv.y - 0.44) * 1.9;
-              float dyDown = max(0.0, 0.44 - vUv.y) * 5.2;
-              float dLine2 = dx * dx * 1.8 + (dyUp + dyDown) * (dyUp + dyDown);
-              float ribbonGlow = exp(-dLine2 * 22.0);
-              float crispCore = exp(-(dx * dx * 2.5 + dy * dy * 180.0));
-
-              // Soft radial guard guaranteeing exact 0.0 at UV borders
-              float edgeGuard = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x)
-                              * smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.84, vUv.y);
-
-              float intensity = (outerHalo * 0.55 + ribbonGlow * 0.95 + crispCore * 1.25) * edgeGuard * uOpacity;
-              vec3 col = mix(uColor, uCoreColor, clamp(crispCore * 0.9 + ribbonGlow * 0.35, 0.0, 1.0));
-              gl_FragColor = vec4(col * intensity, clamp(intensity, 0.0, 1.0));
+              vec2 p = (vUv - 0.5) * vec2(3.6, 1.35);
+              float end = mix(-0.92, 0.92, uProgress);
+              vec2 d = vec2(p.x - clamp(p.x, -0.92, end), p.y);
+              float halo = exp(-dot(d, d) * 27.0);
+              vec2 lip = d * vec2(15.0, p.y > 0.0 ? 12.0 : 30.0);
+              float beam = exp(-dot(lip, lip));
+              float core = exp(-dot(d, d) * 9600.0);
+              vec2 tip = p - vec2(end, 0.0);
+              float spark = exp(-dot(tip, tip) * 460.0);
+              float light = halo * 0.43 + beam * 0.74 + core + spark;
+              vec3 col = mix(uColor, uCoreColor, min(1.0, core + spark));
+              gl_FragColor = vec4(col, min(light, 1.0) * uOpacity);
+              #include <colorspace_fragment>
             }
           `,
         });
         const glowMesh = new THREE.Mesh(glowGeo, glowMat);
-        glowMesh.position.set(0, stripYWorld + 0.06, 0.08);
+        glowMesh.position.set(0, stripYWorld, 0.084);
         packRoot.add(glowMesh);
 
         // Gentle floating rarity sparkles rising from the freshly sliced top edge
-        const PARTICLE_COUNT = 14;
+        const PARTICLE_COUNT = 24;
         const pPositions = new Float32Array(PARTICLE_COUNT * 3);
         const pSeeds = Array.from({ length: PARTICLE_COUNT }, (_, idx) => ({
           u: (idx + 0.5) / PARTICLE_COUNT,
@@ -320,7 +282,7 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
         const particleMat = new THREE.PointsMaterial({
           map: sparkTex,
           color: 0xfacc15,
-          size: 0.17,
+          size: 0.12,
           transparent: true,
           opacity: 0,
           blending: THREE.AdditiveBlending,
@@ -328,37 +290,26 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
         });
         packRoot.add(new THREE.Points(particleGeo, particleMat));
 
-        // Flexible soft-foil ribbon vertex deformer for the peeling top tear strip!
-        const deformTopStrip = (
-          part: ReturnType<typeof buildSoftPouchGeometry>,
-          peel: number,
-        ) => {
-          const pos = part.geo.attributes.position as THREE_TYPE.BufferAttribute;
-          const base = part.basePositions;
-          const uArr = part.uValues;
-          const vArr = part.vLocalValues;
-          const easePeel = peel * peel * (3 - 2 * peel);
-
+        // Distance behind the blade drives a continuous bend. Both offset and
+        // slope vanish at the cut, leaving the still-sealed portion undisturbed.
+        const deformTopStrip = (peel: number) => {
+          const pos = strip.geo.attributes.position;
           for (let i = 0; i < pos.count; i++) {
-            const bx = base[i * 3];
-            const by = base[i * 3 + 1];
-            const bz = base[i * 3 + 2];
-            const u = uArr[i]; // 0 left .. 1 right
-            const v = vArr[i]; // 0 bottom of strip .. 1 top edge
-
-            // How much of this strip has peeled open left-to-right (soft ribbon S-curl like Pocket!)
-            const fromRight = 1.0 - u;
-            const lift = Math.pow(fromRight, 1.25) * easePeel;
-            const sWave = Math.sin(u * Math.PI * 1.45 - easePeel * 1.4) * 0.14 * easePeel;
-
-            const dx = easePeel * 0.16 + fromRight * easePeel * 0.18;
-            const dy = lift * 1.05 + easePeel * 0.14 + sWave * 0.55 + v * easePeel * 0.1;
-            const dz = Math.sin(fromRight * Math.PI) * 0.28 * easePeel + v * 0.12 * easePeel;
-
-            pos.setXYZ(i, bx + dx, by + dy, bz + dz);
+            const x = strip.base[i * 3];
+            const y = strip.base[i * 3 + 1];
+            const z = strip.base[i * 3 + 2];
+            const d = Math.max(0, peel - strip.across[i]);
+            const lift = smoothstep(0, 0.53, d);
+            const bend = lift * (0.44 + 0.84 * Math.sin(6.4 * d - 0.9));
+            const height = y - stripYWorld;
+            pos.setXYZ(i,
+              x + 0.25 * d * d,
+              stripYWorld + 0.34 * lift + 0.09 * d * d + height * Math.cos(bend) - z * Math.sin(bend),
+              0.1 * lift + height * Math.sin(bend) + z * Math.cos(bend),
+            );
           }
           pos.needsUpdate = true;
-          part.geo.computeVertexNormals();
+          strip.geo.computeVertexNormals();
         };
 
         const ro = new ResizeObserver(() => {
@@ -366,75 +317,82 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
           const nw = host.clientWidth || 300;
           const nh = host.clientHeight || 440;
           camera.aspect = nw / nh;
-          camera.updateProjectionMatrix();
-          renderer.setSize(nw, nh);
+          frameCamera();
+          renderer.setSize(nw, nh, false);
         });
         ro.observe(host);
 
         const clock = new THREE.Clock();
         let currentRotX = 0;
         let currentRotY = 0;
-        let lastDeformedPeel = -1;
+        let lastDeformedPeel = 0;
+        let detachedAt = 0;
 
         const animate = () => {
           if (cancelled) return;
           rafId = requestAnimationFrame(animate);
-          const t = clock.getElapsedTime();
+          const dt = clock.getDelta();
+          const t = clock.elapsedTime;
+          const damping = reducedMotion ? 1 : 1 - Math.exp(-9 * dt);
+          keyLight.position.x = reducedMotion ? 2.4 : 2.4 + Math.sin(t * 1.3) * 2.1;
+          fillLight.intensity = reducedMotion ? 0.95 : 0.95 + Math.sin(t * 1.6) * 0.12;
           const tear = tearRef.current;
 
           const flipAngle = flippedRef.current ? Math.PI : 0;
           const idleY = reducedMotion ? 0 : Math.sin(t * 1.05) * (mode === 'showcase' ? 0.18 : 0.05);
           const idleX = reducedMotion ? 0 : Math.cos(t * 0.85) * (mode === 'showcase' ? 0.04 : 0.02);
 
-          const ptrX = pointerRef.current.active ? pointerRef.current.y * 0.22 : 0;
-          const ptrY = pointerRef.current.active ? pointerRef.current.x * 0.34 : 0;
+          const ptrX = !reducedMotion && mode === 'showcase' && pointerRef.current.active ? pointerRef.current.y * 0.22 : 0;
+          const ptrY = !reducedMotion && mode === 'showcase' && pointerRef.current.active ? pointerRef.current.x * 0.34 : 0;
 
           const targetRotX = idleX + ptrX - tear * 0.04;
           const targetRotY = flipAngle + idleY + ptrY;
 
-          currentRotX += (targetRotX - currentRotX) * 0.11;
-          currentRotY += (targetRotY - currentRotY) * 0.11;
+          currentRotX += (targetRotX - currentRotX) * damping;
+          currentRotY += (targetRotY - currentRotY) * damping;
 
           packRoot.rotation.set(currentRotX, currentRotY, 0);
-          packRoot.position.y = reducedMotion ? 0 : Math.sin(t * 1.45) * 0.04;
+          packRoot.position.y = reducedMotion || mode === 'rip' ? 0 : Math.sin(t * 1.45) * 0.04;
 
           const peel = Math.max(0, Math.min(1, tear));
-          if (Math.abs(peel - lastDeformedPeel) > 0.002) {
-            deformTopStrip(topFront, peel);
-            deformTopStrip(topBack, peel);
+          if (peel !== lastDeformedPeel) {
+            deformTopStrip(peel);
+            if (peel === 1) detachedAt = t;
             lastDeformedPeel = peel;
           }
 
-          if (peel > 0.005) {
-            // 100% honest rarity glow color (5★ Crown Gold | 4★ Holo Purple | 3★ Sky Blue)
-            const primaryHex =
-              leakRef.current === 5 ? 0xfacc15 : leakRef.current === 4 ? 0xc084fc : 0x38bdf8;
-            const coreHex =
-              leakRef.current === 5 ? 0xfffef0 : leakRef.current === 4 ? 0xfaf5ff : 0xf0f9ff;
+          if (peel === 1) {
+            const fly = smoothstep(0, 0.34, t - detachedAt);
+            stripMesh.rotation.z = -fly * 0.38;
+            stripMesh.scale.setScalar(1 - 0.35 * fly);
+            stripMesh.position.set(fly * 3.6, fly * 0.32, -fly * 0.6);
+            stripMesh.visible = fly < 1;
+          }
 
+          if (peel > 0.005) {
+            const primaryHex = foilColors[leakRef.current];
             glowUniforms.uColor.value.setHex(primaryHex);
-            glowUniforms.uCoreColor.value.setHex(coreHex);
             glowUniforms.uProgress.value = peel;
             glowUniforms.uOpacity.value = Math.min(1.0, 0.35 + peel * 0.72);
 
-            const leftEdge = -PACK_W * 0.46;
-            const cutWidth = Math.max(0.08, PACK_W * 0.92 * peel);
+            const leftEdge = -PACK_W * 0.49;
+            const cutWidth = PACK_W * 0.98 * peel;
             const pAttr = particleGeo.attributes.position as THREE_TYPE.BufferAttribute;
             for (let i = 0; i < PARTICLE_COUNT; i++) {
               const s = pSeeds[i];
               const age = (t * s.speed + s.phase) % 1;
               const px = leftEdge + Math.min(cutWidth, s.u * cutWidth) + Math.sin(age * 5) * s.drift;
-              const py = stripYWorld + 0.04 + age * (0.45 + peel * 0.8);
+              const py = stripYWorld + 0.04 + age * (0.43 + peel * 0.49);
               const pz = 0.08 + Math.cos(age * 4 + i) * 0.06;
               pAttr.setXYZ(i, px, py, pz);
             }
             pAttr.needsUpdate = true;
             particleMat.color.setHex(primaryHex);
-            particleMat.opacity = Math.min(0.88, peel * 0.95);
+            particleMat.opacity = Math.min(0.94, 0.38 + peel * 0.7);
 
             leakLight.color.setHex(primaryHex);
             leakLight.position.x = leftEdge + cutWidth * 0.5;
-            leakLight.intensity = peel * 4.5;
+            leakLight.intensity = peel * 0.38;
           } else {
             glowUniforms.uOpacity.value = 0;
             particleMat.opacity = 0;
@@ -448,10 +406,9 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
 
         cleanupFn = () => {
           ro.disconnect();
-          bodyFront.geo.dispose();
-          bodyBack.geo.dispose();
-          topFront.geo.dispose();
-          topBack.geo.dispose();
+          body.geo.dispose();
+          strip.geo.dispose();
+          seam.dispose();
           glowGeo.dispose();
           particleGeo.dispose();
           frontMat.dispose();
@@ -461,6 +418,7 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
           textures.dispose();
           sparkTex.dispose();
           renderer.dispose();
+          renderer.domElement.remove();
         };
       } catch {
         if (!cancelled) setWebglFailed(true);
@@ -528,7 +486,7 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
 
   return (
     <div
-      className={`relative select-none ${className}`}
+      className={`relative select-none drop-shadow-[0_14px_12px_rgba(0,0,0,.36)] ${className}`}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onClick={() => {
@@ -540,8 +498,8 @@ export const BoosterPack3D: React.FC<BoosterPack3DProps> = ({
     >
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       {mode === 'showcase' && allowFlip && (
-        <span className="pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 border border-white/15 px-3 py-0.5 text-[10px] font-mono-score text-white/75 backdrop-blur-sm">
-          {flipped ? 'Tap to show front' : 'Move to tilt · Tap to flip'}
+        <span className="pointer-events-none absolute -bottom-7 left-1/2 -translate-x-1/2 text-sm whitespace-nowrap text-[var(--facet-text-muted)]">
+          {flipped ? 'Tap to show front' : 'Tap to flip it over'}
         </span>
       )}
     </div>

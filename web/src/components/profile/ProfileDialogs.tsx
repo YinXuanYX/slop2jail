@@ -189,7 +189,7 @@ function EditProfileDialog({
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="app-btn-secondary min-h-10 px-4 text-sm"
+            className="app-btn-secondary min-h-10 px-4 text-[15px]"
           >
             Cancel
           </button>
@@ -197,7 +197,7 @@ function EditProfileDialog({
             type="submit"
             form={formId}
             disabled={saving || !displayName.trim()}
-            className="app-btn-primary min-h-10 px-4 text-sm"
+            className="app-btn-primary min-h-10 px-4 text-[15px]"
           >
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
@@ -206,7 +206,7 @@ function EditProfileDialog({
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-name`} className="block text-xs font-semibold">
+          <label htmlFor={`${idPrefix}-name`} className="block text-sm font-semibold">
             Display Name
           </label>
           <input
@@ -214,32 +214,32 @@ function EditProfileDialog({
             required
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            className="app-input h-10 w-full px-3 text-sm"
+            className="app-input h-10 w-full px-3 text-[15px]"
           />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label htmlFor={`${idPrefix}-nick`} className="block text-xs font-semibold">
+            <label htmlFor={`${idPrefix}-nick`} className="block text-sm font-semibold">
               Nickname
             </label>
             <input
               id={`${idPrefix}-nick`}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
-              className="app-input h-10 w-full px-3 text-sm"
+              className="app-input h-10 w-full px-3 text-[15px]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor={`${idPrefix}-category`} className="block text-xs font-semibold">
+            <label htmlFor={`${idPrefix}-category`} className="block text-sm font-semibold">
               Category
             </label>
             <select
               id={`${idPrefix}-category`}
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="app-input h-10 w-full px-3 text-sm"
+              className="app-input h-10 w-full px-3 text-[15px]"
             >
               <option value="">None</option>
               {categories.map((cat) => (
@@ -252,14 +252,14 @@ function EditProfileDialog({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-gender`} className="block text-xs font-semibold">
+          <label htmlFor={`${idPrefix}-gender`} className="block text-sm font-semibold">
             Gender
           </label>
           <select
             id={`${idPrefix}-gender`}
             value={gender}
             onChange={(e) => setGender(e.target.value)}
-            className="app-input h-10 w-full px-3 text-sm"
+            className="app-input h-10 w-full px-3 text-[15px]"
           >
             {GENDERS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -270,19 +270,19 @@ function EditProfileDialog({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-tags`} className="block text-xs font-semibold">
+          <label htmlFor={`${idPrefix}-tags`} className="block text-sm font-semibold">
             Tags (comma-separated)
           </label>
           <input
             id={`${idPrefix}-tags`}
             value={tagsRaw}
             onChange={(e) => setTagsRaw(e.target.value)}
-            className="app-input h-10 w-full px-3 text-sm"
+            className="app-input h-10 w-full px-3 text-[15px]"
           />
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-desc`} className="block text-xs font-semibold">
+          <label htmlFor={`${idPrefix}-desc`} className="block text-sm font-semibold">
             Description
           </label>
           <textarea
@@ -290,7 +290,7 @@ function EditProfileDialog({
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="app-input w-full resize-y p-3 text-sm"
+            className="app-input w-full resize-y p-3 text-[15px]"
           />
         </div>
 
@@ -383,7 +383,7 @@ function PhotoDialog({
                 type="button"
                 disabled={submitting}
                 onClick={() => void handleRemove()}
-                className="app-btn-danger inline-flex min-h-10 items-center gap-1.5 px-3 text-xs"
+                className="app-btn-danger inline-flex min-h-10 items-center gap-1.5 px-3 text-sm"
               >
                 <Trash2 aria-hidden="true" className="size-3.5" />
                 Remove Photo
@@ -395,7 +395,7 @@ function PhotoDialog({
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="app-btn-secondary min-h-10 px-4 text-sm"
+              className="app-btn-secondary min-h-10 px-4 text-[15px]"
             >
               Cancel
             </button>
@@ -403,7 +403,7 @@ function PhotoDialog({
               type="submit"
               form={formId}
               disabled={!file || !permissionConfirmed || submitting}
-              className="app-btn-primary min-h-10 px-4 text-sm"
+              className="app-btn-primary min-h-10 px-4 text-[15px]"
             >
               {submitting ? 'Uploading...' : 'Upload'}
             </button>
@@ -413,7 +413,7 @@ function PhotoDialog({
     >
       <form id={formId} onSubmit={handleUpload} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-file`} className="block text-xs font-semibold">
+          <label htmlFor={`${idPrefix}-file`} className="block text-sm font-semibold">
             Choose Image File
           </label>
           <input
@@ -421,11 +421,11 @@ function PhotoDialog({
             type="file"
             accept="image/jpeg,image/png"
             onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="app-input block w-full p-2 text-xs text-[var(--facet-text-muted)]"
+            className="app-input block w-full p-2 text-sm text-[var(--facet-text-muted)]"
           />
         </div>
 
-        <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-[var(--facet-text)]">
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-relaxed text-[var(--facet-text)]">
           <input
             type="checkbox"
             checked={permissionConfirmed}
@@ -513,7 +513,7 @@ function LinkMemberDialog({
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="app-btn-secondary min-h-10 px-4 text-sm"
+            className="app-btn-secondary min-h-10 px-4 text-[15px]"
           >
             Cancel
           </button>
@@ -521,7 +521,7 @@ function LinkMemberDialog({
             type="submit"
             form={formId}
             disabled={saving}
-            className="app-btn-primary min-h-10 px-4 text-sm"
+            className="app-btn-primary min-h-10 px-4 text-[15px]"
           >
             {saving ? 'Saving...' : 'Save Link'}
           </button>
@@ -530,14 +530,14 @@ function LinkMemberDialog({
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-member`} className="block text-xs font-semibold">
+          <label htmlFor={`${idPrefix}-member`} className="block text-sm font-semibold">
             Group Member
           </label>
           <select
             id={`${idPrefix}-member`}
             value={selectedMemberId}
             onChange={(e) => setSelectedMemberId(e.target.value)}
-            className="app-input h-10 w-full px-3 text-sm"
+            className="app-input h-10 w-full px-3 text-[15px]"
           >
             <option value="">Unlinked</option>
             {adminMembers.map((member) => (
@@ -631,7 +631,7 @@ function ReportDialog({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="app-btn-secondary min-h-10 px-4 text-sm"
+            className="app-btn-secondary min-h-10 px-4 text-[15px]"
           >
             Cancel
           </button>
@@ -639,7 +639,7 @@ function ReportDialog({
             type="submit"
             form={formId}
             disabled={submitting || !reason.trim()}
-            className="app-btn-primary min-h-10 px-4 text-sm"
+            className="app-btn-primary min-h-10 px-4 text-[15px]"
           >
             {submitting ? 'Submitting...' : 'Submit Report'}
           </button>
@@ -648,7 +648,7 @@ function ReportDialog({
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-reason`} className="block text-xs font-semibold">
+          <label htmlFor={`${idPrefix}-reason`} className="block text-sm font-semibold">
             Reason
           </label>
           <input
@@ -657,12 +657,12 @@ function ReportDialog({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Duplicate profile, inappropriate text, or removal request"
-            className="app-input h-10 w-full px-3 text-sm"
+            className="app-input h-10 w-full px-3 text-[15px]"
           />
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-details`} className="block text-xs font-semibold">
+          <label htmlFor={`${idPrefix}-details`} className="block text-sm font-semibold">
             Additional Details (optional)
           </label>
           <textarea
@@ -670,7 +670,7 @@ function ReportDialog({
             rows={3}
             value={details}
             onChange={(e) => setDetails(e.target.value)}
-            className="app-input w-full resize-y p-3 text-sm"
+            className="app-input w-full resize-y p-3 text-[15px]"
           />
         </div>
 
@@ -730,7 +730,7 @@ function DeleteCommentDialog({
             type="button"
             disabled={deleting}
             onClick={onClose}
-            className="app-btn-secondary min-h-10 px-4 text-sm"
+            className="app-btn-secondary min-h-10 px-4 text-[15px]"
           >
             Cancel
           </button>
@@ -738,7 +738,7 @@ function DeleteCommentDialog({
             type="button"
             disabled={deleting}
             onClick={() => void handleConfirm()}
-            className="app-btn-danger min-h-10 px-4 text-sm"
+            className="app-btn-danger min-h-10 px-4 text-[15px]"
           >
             {deleting ? 'Deleting...' : 'Delete Comment'}
           </button>
@@ -746,7 +746,7 @@ function DeleteCommentDialog({
       )}
     >
       <div className="space-y-3">
-        <p className="app-panel-subtle line-clamp-3 p-3 text-sm text-[var(--facet-text-muted)]">
+        <p className="app-panel-subtle line-clamp-3 p-3 text-[15px] text-[var(--facet-text-muted)]">
           {comment.body}
         </p>
         {error && (
@@ -821,7 +821,7 @@ function ModerateDialog({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="app-btn-secondary min-h-10 px-4 text-sm"
+            className="app-btn-secondary min-h-10 px-4 text-[15px]"
           >
             Cancel
           </button>
@@ -829,7 +829,7 @@ function ModerateDialog({
             type="submit"
             form={formId}
             disabled={submitting || !reason.trim()}
-            className="app-btn-danger min-h-10 px-4 text-sm"
+            className="app-btn-danger min-h-10 px-4 text-[15px]"
           >
             {submitting ? 'Moderating...' : 'Moderate Content'}
           </button>
@@ -838,7 +838,7 @@ function ModerateDialog({
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-mod-reason`} className="block text-xs font-semibold">
+          <label htmlFor={`${idPrefix}-mod-reason`} className="block text-sm font-semibold">
             Moderation Reason
           </label>
           <input
@@ -846,7 +846,7 @@ function ModerateDialog({
             required
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className="app-input h-10 w-full px-3 text-sm"
+            className="app-input h-10 w-full px-3 text-[15px]"
           />
         </div>
 

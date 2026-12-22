@@ -6,11 +6,13 @@ Private, invite-only five-attribute character collection and rating web app desi
 
 - **Five Attributes (`0–100` integer, unset by default):** `Looks`, `Competence`, `Real`, `Humble`, and `Normality` (label fixed, helper description admin-configurable). Zero (`0`) is a deliberate score; untouched attributes start unset (`null`).
 - **Overall Formula Intentionally Undecided:** Each attribute shows its own arithmetic mean and sample size (`n`). Overall rankings, automatic group tiers, and formula-dependent badges remain explicitly gated until the group decides the formula.
+- **One Shared Tier List:** Every member arranges the same S–F board. Each move is saved on its own, so two people editing at once keep both moves, and open boards update live.
+- **Group Chat:** One live room for all members, under real names. Members delete their own messages and admins delete any.
 - **Privacy & Integrity:** Invite-only access, Argon2id passwords, HttpOnly/SameSite/Secure sessions, CSRF protection, rate limiting, explicit member-profile linking to block self-ratings, Blind Mode, per-submission Anonymous mode (zero author leakage in APIs/feeds/SSE), private EXIF-stripped avatar storage, and atomic rating + revision transactions.
 
 ## Stack
 
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Motion (`motion/react`), Custom SVG Live 5-Axis Radar, Recharts, Lucide React, self-hosted Space Grotesk / Inter / JetBrains Mono fonts, PWA static-asset Service Worker.
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Motion (`motion/react`), Custom SVG Live 5-Axis Radar, Recharts, Lucide React, self-hosted Archivo (studio pages) and Space Grotesk / Inter / JetBrains Mono (3D desk) fonts, PWA static-asset Service Worker.
 - **Backend:** Go 1.24, Chi router, same-origin JSON REST API, authenticated SSE live updates, Go `embed` serving Vite production build.
 - **Database:** Local SQLite (`modernc.org/sqlite`, `CGO_ENABLED=0`, WAL mode, foreign keys enforced), versioned embedded migrations, `sqlc` typed queries.
 

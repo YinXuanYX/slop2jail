@@ -31,12 +31,13 @@ export function playPackDrop(muted: boolean) {
   osc.stop(now + 0.17);
 }
 
-export function playFoilRip(muted: boolean) {
+export function playFoilRip(muted: boolean, progress: number) {
   if (muted) return;
   const ac = getCtx();
   if (!ac) return;
   const now = ac.currentTime;
-  const dur = 0.28;
+  // A short grain per few millimetres of travel, with a longer release at the end.
+  const dur = progress === 1 ? 0.19 : 0.065;
   const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < data.length; i++) {
@@ -48,13 +49,13 @@ export function playFoilRip(muted: boolean) {
 
   const filter = ac.createBiquadFilter();
   filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(1800, now);
+  filter.frequency.setValueAtTime(1350 + progress * 1850, now);
   filter.frequency.exponentialRampToValueAtTime(5200, now + dur);
   filter.Q.value = 1.6;
 
   const gain = ac.createGain();
-  gain.gain.setValueAtTime(0.22, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  gain.gain.setValueAtTime(progress === 1 ? 0.32 : 0.19, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + dur * 1.6);
 
   noise.connect(filter).connect(gain).connect(ac.destination);
   noise.start(now);

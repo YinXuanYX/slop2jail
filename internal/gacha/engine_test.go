@@ -59,7 +59,7 @@ func TestHardPity90AndTenPullFourStarGuarantee(t *testing.T) {
 		{ID: "p4b", DisplayName: "Purple B", OverallScore: 63.5},
 	}
 	pools := BuildPools(rated, time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC))
-	if pools.Fallback5Star || len(pools.FiveStars) != 2 || len(pools.FourStars) != 2 {
+	if pools.Fallback5Star || len(pools.FiveStars) != 2 || len(pools.FourStars) != 1 || len(pools.ThreeStars) != 1 {
 		t.Fatalf("unexpected pool split: %+v", pools)
 	}
 
@@ -98,7 +98,7 @@ func TestFiftyFiftyLossTriggersGuarantee(t *testing.T) {
 	state := &PityState{Banner: BannerFeatured}
 
 	// Pull 1: hit 5* (0.001 < 0.006), lose 50/50 (0.9 >= 0.5), fakeOut (0.9)
-	rng := &fixedRNG{floats: []float64{0.001, 0.9, 0.9, 0.001, 0.9}}
+	rng := &fixedRNG{floats: []float64{0.001, 0.9, 0.001}}
 	out1 := RollOnce(state, pools, rng)
 	if out1.Rarity != 5 || out1.IsFeatured || !state.Guaranteed5 {
 		t.Fatalf("expected 50/50 loss setting Guaranteed5=true, got out=%+v state=%+v", out1, state)
@@ -111,5 +111,56 @@ func TestFiftyFiftyLossTriggersGuarantee(t *testing.T) {
 	}
 	if out2.Profile.ID != pools.Featured5.ID {
 		t.Fatalf("expected featured profile %s, got %s", pools.Featured5.ID, out2.Profile.ID)
+	}
+}
+
+func TestFiveRarityDistributionAndKeepsakeFallback(t *testing.T) {
+	if got := RarityForScore(80.0); got != 5 {
+		t.Fatalf("expected 5 for 80.0, got %d", got)
+	}
+	if got := RarityForScore(74.5); got != 4 {
+		t.Fatalf("expected 4 for 74.5, got %d", got)
+	}
+	if got := RarityForScore(64.0); got != 3 {
+		t.Fatalf("expected 3 for 64.0, got %d", got)
+	}
+	if got := RarityForScore(52.0); got != 2 {
+		t.Fatalf("expected 2 for 52.0, got %d", got)
+	}
+	if got := RarityForScore(38.0); got != 1 {
+		t.Fatalf("expected 1 for 38.0, got %d", got)
+	}
+
+	// Only 5★, 4★, and 3★ profiles exist; 2★ and 1★ should fall back cleanly to Keepsakes
+	rated := []ProfileCandidate{
+		{ID: "p5", DisplayName: "Legend", OverallScore: 86.0},
+		{ID: "p4", DisplayName: "Epic", OverallScore: 74.0},
+		{ID: "p3", DisplayName: "Rare", OverallScore: 63.0},
+	}
+	pools := BuildPools(rated, time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC))
+	if pools.Fallback5Star || pools.Fallback4Star || pools.Fallback3Star {
+		t.Fatalf("unexpected fallback on populated 5/4/3 tiers: %+v", pools)
+	}
+	if !pools.Fallback2Star || !pools.Fallback1Star {
+		t.Fatalf("expected fallback on empty 2/1 tiers")
+	}
+
+	st := PityState{Banner: BannerFeatured}
+	rng := NewCryptoRNG()
+	counts := map[int]int{}
+	for i := 0; i < 400; i++ {
+		out := RollOnce(&st, pools, rng)
+		counts[out.Rarity]++
+		if out.Rarity == 3 && out.ItemKind != "profile" {
+			t.Fatalf("expected 3★ profile when 3★ pool is populated")
+		}
+		if (out.Rarity == 2 || out.Rarity == 1) && out.ItemKind != "keepsake" {
+			t.Fatalf("expected keepsake fallback for empty %d★ tier", out.Rarity)
+		}
+	}
+	for r := 1; r <= 5; r++ {
+		if counts[r] == 0 {
+			t.Fatalf("expected at least one %d★ hit across 400 pulls, got counts=%v", r, counts)
+		}
 	}
 }
