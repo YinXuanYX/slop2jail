@@ -10,7 +10,7 @@ Private, invite-only five-attribute character collection and rating web app desi
 
 ## Stack
 
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Motion (`motion/react`), Custom SVG Live 5-Axis Radar, Recharts, Lucide React, self-hosted Space Grotesk / Inter / JetBrains Mono fonts, PWA static-asset Service Worker.
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Motion (`motion/react`), Custom SVG Live 5-Axis Radar, Recharts, Lucide React, self-hosted Archivo (studio pages) and Space Grotesk / Inter / JetBrains Mono (3D desk) fonts, PWA static-asset Service Worker.
 - **Backend:** Go 1.24, Chi router, same-origin JSON REST API, authenticated SSE live updates, Go `embed` serving Vite production build.
 - **Database:** Local SQLite (`modernc.org/sqlite`, `CGO_ENABLED=0`, WAL mode, foreign keys enforced), versioned embedded migrations, `sqlc` typed queries.
 

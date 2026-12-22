@@ -133,7 +133,7 @@ export function Dialog({
     <div className={`fixed inset-0 z-40 flex justify-center ${sheet ? 'items-end' : 'items-center p-4'}`}>
       <motion.div
         aria-hidden="true"
-        className="absolute inset-0 bg-black/55"
+        className="absolute inset-0 bg-black/65"
         initial={reducedMotion ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.16 }}
@@ -146,14 +146,14 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        initial={reducedMotion ? false : { opacity: 0, y: sheet ? 18 : 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.18, ease: 'easeOut' }}
-        className={`app-overlay relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden text-[var(--facet-text)] focus:outline-none ${panelWidths[size]} ${sheet ? 'rounded-t-2xl' : 'rounded-2xl'} ${className}`}
+        initial={reducedMotion ? false : sheet ? { opacity: 0, y: 28 } : { opacity: 0, y: -34, rotate: -1.6, scale: 1.03 }}
+        animate={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+        className={`paper sheet relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden text-[var(--facet-text)] focus:outline-none ${panelWidths[size]} ${sheet ? 'rounded-t-2xl rounded-b-none' : ''} ${className}`}
       >
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--app-edge)] px-4 py-3 sm:px-5">
-          <div className="min-w-0 self-center">
-            <h2 id={titleId} className="text-lg leading-tight font-bold">{title}</h2>
+        <header className="flex shrink-0 items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
+          <div className="min-w-0 flex-1 self-center border-b-[3px] border-[var(--facet-text)] pb-3">
+            <h2 id={titleId} className="text-xl leading-tight font-extrabold tracking-[-0.02em]">{title}</h2>
             {description && <p id={descriptionId} className="mt-1 text-sm text-[var(--facet-text-muted)]">{description}</p>}
           </div>
           {dismissible && (
@@ -162,11 +162,11 @@ export function Dialog({
             </button>
           )}
         </header>
-        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 ${sheet && !hasFooter ? 'safe-pb' : ''}`}>
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 ${sheet && !hasFooter ? 'safe-pb' : ''}`}>
           {children}
         </div>
         {hasFooter && (
-          <footer className={`shrink-0 border-t border-[var(--app-edge)] px-4 py-3 sm:px-5 ${sheet ? 'safe-pb' : ''}`}>
+          <footer className={`shrink-0 border-t border-[var(--app-edge)] px-4 py-4 sm:px-6 ${sheet ? 'safe-pb' : ''}`}>
             {footer}
           </footer>
         )}

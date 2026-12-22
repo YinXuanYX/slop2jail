@@ -186,7 +186,7 @@ async function main() {
     assert(selectedCount === 2, `Expected exactly 2 selected profiles, got ${selectedCount}`);
     await pageA.click('button:has-text("Compare in Versus")');
     await pageA.waitForURL(/\/versus\?ids=/, { timeout: 8000 });
-    await pageA.waitForSelector('text=Attribute-by-Attribute Comparison', { timeout: 8000 });
+    await pageA.waitForSelector('text=Attribute by attribute', { timeout: 8000 });
     await checkNoHorizontalOverflow(pageA, 'Versus 1440px');
     await pageA.screenshot({ path: path.join(SHOT_DIR, '06-versus-desktop-1440.png'), fullPage: false });
 

@@ -1,178 +1,114 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Plus } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { GenderIcon } from './GenderIcon';
-import { ProfileRow, getPeakScore, getProfileStatus, hasNumericScore } from './people/ProfileRow';
+import { RadarChart } from './RadarChart';
+import { getPeakScore, getProfileStatus, hasNumericScore } from './people/ProfileRow';
 import { ATTRIBUTES, formatScore } from '../lib/attributes';
-import { genderLabel } from '../lib/genders';
 import type { ProfileSummary } from '../types/facet';
 
 export interface ProfileCardProps {
   profile: ProfileSummary;
-  view?: 'grid' | 'list';
-  selectable?: boolean;
-  selected?: boolean;
-  onToggleSelect?: (id: string) => void;
+  selected: boolean;
+  onToggleSelect: (id: string) => void;
   onBeforeNavigate?: () => void;
-  index?: number;
+  index: number;
 }
 
-export function ProfileCard({
-  profile,
-  view = 'grid',
-  selectable = false,
-  selected = false,
-  onToggleSelect,
-  onBeforeNavigate,
-}: ProfileCardProps) {
-  if (view === 'list') {
-    return (
-      <div className="app-panel overflow-hidden">
-        <ProfileRow
-          profile={profile}
-          selectable={selectable}
-          selected={selected}
-          onToggleSelect={onToggleSelect}
-          onBeforeNavigate={onBeforeNavigate}
-          showColumnLabels
-        />
-      </div>
-    );
-  }
-
+export function ProfileCard({ profile, selected, onToggleSelect, onBeforeNavigate, index }: ProfileCardProps) {
   const count = profile.stats?.ratingCount ?? profile.ratingCount ?? 0;
   const peakScore = getPeakScore(profile.stats);
   const status = getProfileStatus(profile);
-  const metadataParts = [
-    profile.categoryName || '',
-    profile.gender && !['male', 'female', 'unspecified'].includes(profile.gender) ? genderLabel(profile.gender) : '',
-  ].filter(Boolean);
-  const visibleTags = profile.tags?.slice(0, 2) ?? [];
 
   return (
     <article
-      className={`app-panel group relative flex flex-col overflow-hidden transition-colors ${
-        selected
-          ? 'border-[var(--app-accent-fg)] ring-2 ring-[var(--app-accent-fg)]'
-          : 'hover:border-[var(--app-edge-strong)]'
-      }`}
+      data-selected={selected}
+      style={{ '--i': index, '--stock': profile.categoryColor || undefined } as CSSProperties}
+      className="roster-card paper"
     >
       <Link
         to={`/profiles/${profile.id}`}
         onClick={onBeforeNavigate}
-        className="flex flex-1 flex-col rounded-[15px] focus-visible:outline-[var(--app-accent-fg)] focus-visible:outline-offset-[-2px]"
+        className="sheet flex h-full flex-col px-4 pt-3 pb-4"
       >
-        <div className={`flex items-start gap-3 p-4 pb-3.5 ${selectable ? 'pr-14' : ''}`}>
+        <div className="rule flex h-9 items-center pr-10 pb-1 text-sm font-semibold">
+          <span className="truncate">{profile.categoryName || 'Uncategorized'}</span>
+        </div>
+
+        <div className="mt-3.5 flex items-center gap-2">
           <Avatar
             decorative
             seed={profile.avatarSeed}
             name={profile.displayName}
             avatarUrl={profile.avatarUrl}
             hasAvatar={profile.hasAvatar}
-            size="md"
+            className="!size-[116px]"
           />
-
-          <div className="min-w-0 flex-1">
-            <h3 className="flex min-w-0 items-center gap-1.5 font-display text-[15px] leading-snug font-bold tracking-[-0.01em] text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)]">
-              <span className="truncate">{profile.displayName}</span>
-              <GenderIcon gender={profile.gender} />
-            </h3>
-            {profile.nickname && (
-              <p className="mt-0.5 truncate text-xs text-[var(--facet-text-muted)]">
-                "{profile.nickname}"
-              </p>
-            )}
-            {metadataParts.length > 0 && (
-              <p className="mt-1.5 truncate text-[11px] text-[var(--facet-text-muted)]">
-                {metadataParts.join(' · ')}
-              </p>
-            )}
+          <div className="grid min-w-0 flex-1 place-items-center">
+            <RadarChart
+              compact
+              size={132}
+              series={[
+                {
+                  id: 'group',
+                  label: 'Group mean',
+                  scores: profile.stats ?? {},
+                  color: 'var(--app-chart-2)',
+                  fillOpacity: 0.55,
+                },
+              ]}
+            />
           </div>
         </div>
 
-        <div className="flex-1 space-y-2 border-t border-[var(--app-edge)] px-4 py-3">
+        <h3 className="font-display mt-4 truncate text-[19px] leading-tight font-extrabold tracking-[-0.025em]">
+          {profile.displayName} <GenderIcon gender={profile.gender} />
+        </h3>
+        <div className="mt-0.5 flex items-center justify-between gap-2 text-sm text-[var(--facet-text-muted)]">
+          <span className="truncate">
+            {profile.nickname ? `“${profile.nickname}”, ` : ''}
+            {count === 0 ? 'no ratings yet' : `${count} ${count === 1 ? 'rating' : 'ratings'}`}
+          </span>
+          {status.kind !== 'unrated' && <span className="stamp shrink-0">{status.label}</span>}
+        </div>
+
+        <dl className="mt-3 grid grid-cols-5 border-t border-[var(--app-edge-strong)] pt-2.5">
           {ATTRIBUTES.map((attr) => {
             const val = profile.stats?.[attr.key];
-            const scored = hasNumericScore(val);
-            const fillPercent = scored ? Math.max(0, Math.min(100, val)) : 0;
-            const isPeak = peakScore !== null && scored && val === peakScore;
-
+            const isPeak = peakScore !== null && hasNumericScore(val) && val === peakScore;
             return (
-              <div
-                key={attr.key}
-                className="grid grid-cols-[78px_minmax(0,1fr)_30px] items-center gap-2.5"
-              >
-                <span className="truncate text-[11px] font-medium text-[var(--facet-text-muted)]">
-                  {attr.label}
-                </span>
-                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--facet-surface-elevated)]">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${fillPercent}%`,
-                      backgroundColor:
-                        fillPercent > 0
-                          ? isPeak
-                            ? 'var(--app-accent-fg)'
-                            : 'var(--app-chart-2)'
-                          : 'transparent',
-                    }}
-                  />
-                </div>
-                <span
-                  className={`font-mono-score text-right text-[11px] ${
-                    !scored
-                      ? 'text-[var(--facet-text-muted)]'
-                      : isPeak
-                        ? 'font-semibold text-[var(--app-accent-fg)]'
-                        : 'font-semibold text-[var(--facet-text)]'
-                  }`}
-                >
-                  {formatScore(val, 0)}
-                </span>
+              <div key={attr.key} className="flex flex-col-reverse items-start">
+                <dt className="text-xs text-[var(--facet-text-muted)]" title={attr.label}>
+                  {attr.shortLabel}
+                </dt>
+                <dd className="font-mono-score text-[23px] leading-[1.15] font-bold">
+                  <span className={isPeak ? 'marker' : undefined}>{formatScore(val, 0)}</span>
+                </dd>
               </div>
             );
           })}
-        </div>
-
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-[var(--app-edge)] px-4 py-2.5 text-[11px]">
-          <div className="flex shrink-0 items-center gap-2.5">
-            <span className={`inline-flex items-center gap-1.5 ${status.textClass}`}>
-              <span aria-hidden="true" className={`size-1.5 rounded-full ${status.dotClass}`} />
-              {status.label}
-            </span>
-            <span className="font-mono-score text-[var(--facet-text-muted)]">
-              {count === 0 ? 'No ratings' : `n=${count}`}
-            </span>
-          </div>
-
-          {visibleTags.length > 0 && (
-            <span className="min-w-0 truncate font-mono-score text-[var(--facet-text-muted)]">
-              {visibleTags.map((tag) => `#${tag}`).join(' ')}
-            </span>
-          )}
-        </div>
+        </dl>
       </Link>
 
-      {selectable && (
-        <button
-          type="button"
-          onClick={() => onToggleSelect?.(profile.id)}
-          aria-pressed={selected}
-          aria-label={selected ? `Deselect ${profile.displayName}` : `Select ${profile.displayName}`}
-          className={`absolute top-3.5 right-3.5 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border transition-colors focus-visible:outline-[var(--app-accent-fg)] ${
-            selected
-              ? 'border-[var(--app-accent-fg)] bg-[var(--facet-accent)] text-[var(--app-accent-ink)]'
-              : 'border-[var(--app-edge)] bg-[var(--facet-bg)] text-[var(--facet-text-muted)] hover:border-[var(--app-edge-strong)] hover:text-[var(--facet-text)]'
-          }`}
-        >
-          {selected ? (
-            <Check aria-hidden="true" className="h-4 w-4 stroke-[2.5]" />
-          ) : (
-            <Plus aria-hidden="true" className="h-4 w-4" />
-          )}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => onToggleSelect(profile.id)}
+        aria-pressed={selected}
+        aria-label={selected ? `Deselect ${profile.displayName}` : `Select ${profile.displayName}`}
+        title={selected ? 'Remove from comparison' : 'Add to comparison'}
+        className={`absolute top-2 right-2.5 grid size-9 cursor-pointer place-items-center rounded-full transition-colors ${
+          selected
+            ? 'bg-[var(--facet-accent)] text-[var(--app-accent-ink)] shadow-[0_0_0_2px_var(--facet-text)]'
+            : 'text-[var(--facet-text-muted)] hover:bg-[var(--facet-text)] hover:text-[var(--facet-bg)]'
+        }`}
+      >
+        {selected ? (
+          <Check aria-hidden="true" className="size-4 stroke-3" />
+        ) : (
+          <Plus aria-hidden="true" className="size-5" />
+        )}
+      </button>
     </article>
   );
 }

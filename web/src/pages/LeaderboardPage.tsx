@@ -1,5 +1,5 @@
 import { GenderIcon } from '../components/GenderIcon';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDown,
@@ -173,23 +173,12 @@ function buildHistoryChart(points: readonly HistoryPointRaw[]): HistoryChartData
   return { rows, series };
 }
 
-function MovementIndicator({ movement }: { movement: number | null }) {
-  if (movement === null) {
-    return (
-      <span
-        title="No prior window data"
-        className="font-mono-score inline-flex items-center rounded-md border border-[var(--app-edge)] bg-[var(--facet-surface-elevated)]/65 px-1.5 py-0.5 text-[10px] font-medium text-[var(--facet-text-muted)]"
-      >
-        New
-      </span>
-    );
-  }
-
+function MovementIndicator({ movement }: { movement: number }) {
   if (movement === 0) {
     return (
       <span
         title="Unchanged from prior snapshot"
-        className="font-mono-score inline-flex items-center gap-0.5 text-[11px] text-[var(--facet-text-muted)]"
+        className="font-mono-score inline-flex items-center gap-0.5 text-sm text-[var(--facet-text-muted)]"
       >
         <Minus aria-hidden="true" className="h-3 w-3" />
         <span>0</span>
@@ -201,7 +190,7 @@ function MovementIndicator({ movement }: { movement: number | null }) {
     return (
       <span
         title={`Up ${movement} from prior snapshot`}
-        className="font-mono-score inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--app-status-success-fg)]"
+        className="font-mono-score inline-flex items-center gap-0.5 text-sm font-semibold text-[var(--app-status-success-fg)]"
       >
         <ArrowUp aria-hidden="true" className="h-3 w-3" />
         <span>+{movement}</span>
@@ -212,11 +201,108 @@ function MovementIndicator({ movement }: { movement: number | null }) {
   return (
     <span
       title={`Down ${Math.abs(movement)} from prior snapshot`}
-      className="font-mono-score inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--app-status-danger-fg)]"
+      className="font-mono-score inline-flex items-center gap-0.5 text-sm font-semibold text-[var(--app-status-danger-fg)]"
     >
       <ArrowDown aria-hidden="true" className="h-3 w-3" />
       <span>{movement}</span>
     </span>
+  );
+}
+
+const rankLabel = (entry: LeaderboardEntry) =>
+  entry.tied ? `Tied for rank ${entry.rank}` : `Rank ${entry.rank}`;
+
+/** Second, first, third: the order the steps stand in, with first place tallest. */
+const PODIUM = [
+  { order: 'order-2', step: 'h-36 sm:h-40', photo: 'w-[92%] sm:w-44', digit: 'text-[84px] sm:text-[104px]' },
+  { order: 'order-1', step: 'h-24 sm:h-28', photo: 'w-[84%] sm:w-38', digit: 'text-[60px] sm:text-[76px]' },
+  { order: 'order-3', step: 'h-16 sm:h-20', photo: 'w-[84%] sm:w-38', digit: 'text-[46px] sm:text-[56px]' },
+] as const;
+
+function PodiumPlace({
+  entry,
+  place,
+  showMovement,
+}: {
+  entry: LeaderboardEntry;
+  place: number;
+  showMovement: boolean;
+}) {
+  const spec = PODIUM[place];
+  return (
+    <li className={`${spec.order} min-w-0`}>
+      <Link to={`/profiles/${entry.profileId}`} aria-label={`${rankLabel(entry)}: ${entry.displayName}, ${formatScore(entry.score, 1)}`} className="group flex flex-col items-center">
+        <span className={`paper sheet relative z-10 mb-[-6px] block p-2 transition-transform duration-200 group-hover:-translate-y-2 sm:p-3 ${spec.photo}`}>
+          <Avatar
+            decorative
+            seed={entry.avatarSeed}
+            name={entry.displayName}
+            avatarUrl={entry.avatarUrl}
+            hasAvatar={entry.hasAvatar}
+            className="!aspect-square !h-auto !w-full"
+          />
+          <span className="font-display mt-2 block text-center text-[13px] leading-tight font-extrabold tracking-[-0.025em] sm:text-[17px]">
+            {entry.displayName} <GenderIcon gender={entry.gender} />
+          </span>
+          <span className="font-mono-score mt-1 block text-center text-2xl leading-none font-extrabold sm:text-[34px]">
+            <span className={place === 0 ? 'marker' : undefined}>{formatScore(entry.score, 1)}</span>
+          </span>
+        </span>
+        <span className={`podium-step flex w-full flex-col items-center justify-center ${spec.step}`}>
+          <span className={`font-mono-score leading-[0.85] font-extrabold ${spec.digit}`}>
+            {entry.tied ? '=' : ''}
+            {entry.rank}
+          </span>
+          {showMovement && entry.movement !== null && (
+            <span className="mt-1.5 rounded bg-black/45 px-1.5">
+              <MovementIndicator movement={entry.movement} />
+            </span>
+          )}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function LadderRow({ entry, showMovement }: { entry: LeaderboardEntry; showMovement: boolean }) {
+  return (
+    <li className="border-b border-[var(--app-edge)]">
+      <Link
+        to={`/profiles/${entry.profileId}`}
+        className="group flex items-center gap-4 py-3 transition-colors hover:bg-[var(--facet-surface)]/60 sm:gap-6 sm:px-3"
+      >
+        <span
+          aria-label={rankLabel(entry)}
+          className="font-mono-score w-11 shrink-0 text-[40px] leading-none font-extrabold text-[var(--facet-text-muted)] sm:w-14"
+        >
+          {entry.tied ? '=' : ''}
+          {entry.rank}
+        </span>
+        <Avatar
+          decorative
+          seed={entry.avatarSeed}
+          name={entry.displayName}
+          avatarUrl={entry.avatarUrl}
+          hasAvatar={entry.hasAvatar}
+          className="!size-14"
+        />
+        <span className="min-w-0 flex-1 sm:w-56 sm:flex-none">
+          <span className="font-display block truncate text-[17px] font-bold tracking-[-0.025em] group-hover:underline">
+            {entry.displayName} <GenderIcon gender={entry.gender} />
+          </span>
+          <span className="flex items-center gap-2 truncate text-sm text-[var(--facet-text-muted)]">
+            {entry.ratingCount} {entry.ratingCount === 1 ? 'rating' : 'ratings'}
+            {showMovement && entry.movement !== null && <MovementIndicator movement={entry.movement} />}
+          </span>
+        </span>
+        <span aria-hidden="true" className="scale hidden flex-1 sm:block">
+          <i style={{ width: `${Math.max(0, Math.min(100, entry.score))}%`, '--fill': 'var(--app-secondary-fg)' } as CSSProperties} />
+        </span>
+        <span className="font-mono-score w-20 shrink-0 text-right text-[32px] leading-none font-bold">
+          {formatScore(entry.score, 1)}
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -415,48 +501,49 @@ export function LeaderboardPage() {
   const isSwitchingQuery = resultForQuery === null;
   const isRefreshing = isFetching && !isSwitchingQuery;
   const hasActiveFilters = q.trim() !== '' || categoryId !== '' || (scope === 'group' && minCount !== '1');
+  // The podium needs three people and an unfiltered first page to mean anything.
+  const hasPodium = page === 1 && !hasActiveFilters && entries.length >= 3;
+  const podium = hasPodium ? entries.slice(0, 3) : [];
+  const ladder = hasPodium ? entries.slice(3) : entries;
+
   const isGated = isOverall || Boolean(data?.gated);
 
   return (
-    <div className="mx-auto w-full max-w-[1120px] space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Rankings"
+        object="/leaderboard"
         description={
-          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span>Separate attribute standings with competition ties. Unrated profiles are excluded.</span>
-            {!isGated && isFetching && (
-              <span role="status" className="font-mono-score text-xs text-[var(--app-accent-fg)]">
-                Updating…
-              </span>
-            )}
-          </span>
-        }
-        actions={
-          <SegmentedControl
-            mode="radio"
-            size="sm"
-            ariaLabel="Ranking scope"
-            value={scope}
-            onChange={handleScopeChange}
-            options={SCOPE_OPTIONS}
-          />
+          <>
+            One ladder per attribute. Ties share a step, and people without ratings wait on the bench.
+            {!isGated && isFetching && <span role="status" className="ml-2 text-[var(--app-accent-fg)]">Updating…</span>}
+          </>
         }
       />
 
-      <SegmentedControl<LeaderboardAttribute>
-        mode="tabs"
-        idPrefix="leaderboard-attr"
-        ariaLabel="Leaderboard attribute"
-        value={attribute}
-        onChange={handleAttributeChange}
-        options={ATTRIBUTE_TAB_OPTIONS}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedControl<LeaderboardAttribute>
+          mode="tabs"
+          idPrefix="leaderboard-attr"
+          ariaLabel="Leaderboard attribute"
+          value={attribute}
+          onChange={handleAttributeChange}
+          options={ATTRIBUTE_TAB_OPTIONS}
+        />
+        <SegmentedControl
+          mode="radio"
+          ariaLabel="Ranking scope"
+          value={scope}
+          onChange={handleScopeChange}
+          options={SCOPE_OPTIONS}
+        />
+      </div>
 
       <div
         role="tabpanel"
         id={`leaderboard-attr-panel-${attribute}`}
         aria-labelledby={`leaderboard-attr-tab-${attribute}`}
-        className="space-y-6"
+        className="flex flex-col gap-10"
       >
         {isGated ? (
           <GatedNotice
@@ -468,7 +555,7 @@ export function LeaderboardPage() {
           />
         ) : (
           <>
-            <div className="app-panel p-2.5 sm:p-3">
+            <div className="order-2">
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <div className="relative min-w-[180px] flex-1">
                   <Search
@@ -485,7 +572,7 @@ export function LeaderboardPage() {
                       setPage(1);
                     }}
                     placeholder="Search ranked profiles..."
-                    className="app-input h-10 w-full pr-9 pl-10 text-sm placeholder:text-[var(--facet-text-muted)]"
+                    className="app-input h-11 w-full pr-9 pl-10 text-[15px] placeholder:text-[var(--facet-text-muted)]"
                   />
                   {q.length > 0 && (
                     <button
@@ -510,7 +597,7 @@ export function LeaderboardPage() {
                       setCategoryId(e.target.value);
                       setPage(1);
                     }}
-                    className="app-input h-10 min-w-[136px] flex-1 px-3 text-xs sm:flex-none sm:text-sm"
+                    className="app-input h-11 min-w-[136px] flex-1 px-3 text-sm sm:flex-none"
                   >
                     <option value="">All Categories</option>
                     {categories.map((cat) => (
@@ -528,7 +615,7 @@ export function LeaderboardPage() {
                         setMinCount(e.target.value);
                         setPage(1);
                       }}
-                      className="app-input h-10 min-w-[132px] flex-1 px-3 text-xs sm:flex-none sm:text-sm"
+                      className="app-input h-11 min-w-[132px] flex-1 px-3 text-sm sm:flex-none"
                     >
                       <option value="1">Min raters: 1+</option>
                       <option value="2">Min raters: 2+</option>
@@ -543,7 +630,7 @@ export function LeaderboardPage() {
                       aria-expanded={showHistory}
                       aria-controls="leaderboard-history-panel"
                       onClick={() => setShowHistory((prev) => !prev)}
-                      className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 text-xs font-semibold transition-colors ${
+                      className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] border px-3.5 text-sm font-semibold transition-colors ${
                         showHistory
                           ? 'border-[var(--app-secondary-fg)]/50 bg-[var(--facet-surface-elevated)] text-[var(--app-secondary-fg)]'
                           : 'app-btn-secondary'
@@ -565,16 +652,15 @@ export function LeaderboardPage() {
               <section
                 id="leaderboard-history-panel"
                 aria-label="Group ranking trend history"
-                className="app-panel space-y-3 p-4 sm:p-5"
+                className="app-panel order-3 space-y-3 p-4 sm:p-6"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div>
-                    <h2 className="font-display text-sm font-semibold tracking-[-0.01em] text-[var(--facet-text)]">
-                      Top-5 group rank history · {activeAttrMeta?.label ?? attribute}
+                    <h2 className="font-display text-xl font-extrabold tracking-[-0.03em]">
+                      Top five in {activeAttrMeta?.label ?? attribute}, over time
                     </h2>
-                    <p className="mt-0.5 text-xs text-[var(--facet-text-muted)]">
-                      Recorded score snapshots (up to 20 timestamps). Rank #1 sits at the top, tracking group positions
-                      across recent rating updates.
+                    <p className="mt-1 text-[15px] text-[var(--facet-text-muted)]">
+                      First place sits at the top. Each step is a saved rating, up to the last 20.
                     </p>
                   </div>
                 </div>
@@ -616,7 +702,7 @@ export function LeaderboardPage() {
                         <XAxis
                           dataKey="label"
                           stroke="var(--facet-text-muted)"
-                          tick={{ fill: 'var(--facet-text-muted)', fontSize: 11 }}
+                          tick={{ fill: 'var(--facet-text-muted)', fontSize: 13 }}
                           tickLine={false}
                           axisLine={{ stroke: 'var(--app-edge)' }}
                           minTickGap={24}
@@ -627,7 +713,7 @@ export function LeaderboardPage() {
                           ticks={[1, 2, 3, 4, 5]}
                           allowDecimals={false}
                           stroke="var(--facet-text-muted)"
-                          tick={{ fill: 'var(--facet-text-muted)', fontSize: 11 }}
+                          tick={{ fill: 'var(--facet-text-muted)', fontSize: 13 }}
                           tickLine={false}
                           axisLine={{ stroke: 'var(--app-edge)' }}
                           tickFormatter={(value) => `#${String(value)}`}
@@ -639,19 +725,18 @@ export function LeaderboardPage() {
                             border: '1px solid var(--app-edge-strong)',
                             borderRadius: '10px',
                             color: 'var(--facet-text)',
-                            fontSize: '12px',
+                            fontSize: '14px',
                             boxShadow: 'var(--app-shadow-floating)',
                           }}
                           labelStyle={{
                             color: 'var(--facet-text-muted)',
                             marginBottom: '4px',
-                            fontFamily: 'JetBrains Mono, monospace',
-                            fontSize: '11px',
+                            fontSize: '13px',
                           }}
                           itemStyle={{ color: 'var(--facet-text)', padding: '1px 0' }}
                           formatter={(value, name) => [`#${String(value)}`, String(name)]}
                         />
-                        <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                        <Legend wrapperStyle={{ fontSize: '14px', paddingTop: '8px' }} />
                         {historyChart.series.map((series, idx) => (
                           <Line
                             key={series.profileId}
@@ -697,7 +782,7 @@ export function LeaderboardPage() {
               <div
                 aria-busy="true"
                 aria-label="Loading standings"
-                className={`app-panel divide-y divide-[var(--app-edge)] overflow-hidden ${
+                className={`order-1 divide-y divide-[var(--app-edge)] ${
                   reducedMotion ? '' : 'animate-pulse'
                 }`}
               >
@@ -714,8 +799,8 @@ export function LeaderboardPage() {
                 ))}
               </div>
             ) : entries.length === 0 && !error ? (
-              <div className="app-panel space-y-3 p-8 text-center sm:p-10">
-                <h2 className="font-display text-base font-semibold">No ranked profiles match these filters</h2>
+              <div className="tray order-3 space-y-3 p-8 text-center sm:p-14">
+                <h2 className="font-display text-2xl font-extrabold tracking-[-0.03em]">No ranked profiles match these filters</h2>
                 <p className="mx-auto max-w-md text-sm text-[var(--facet-text-muted)]">
                   {scope === 'personal'
                     ? 'Profiles appear here once you have saved a personal rating for them.'
@@ -734,146 +819,41 @@ export function LeaderboardPage() {
                 )}
               </div>
             ) : entries.length > 0 ? (
-              <section
-                aria-label={`${activeAttrMeta?.label ?? attribute} standings`}
-                aria-busy={isRefreshing || undefined}
-                className={`app-panel overflow-hidden transition-opacity duration-150 ${
-                  isRefreshing ? 'opacity-65' : 'opacity-100'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 border-b border-[var(--app-edge)] bg-[var(--facet-surface-elevated)]/45 px-4 py-2.5 font-mono-score text-[11px] tracking-[0.06em] text-[var(--facet-text-muted)] uppercase">
-                  <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-                    <span className="w-12 shrink-0 sm:w-14">Rank</span>
-                    {scope === 'group' && <span className="hidden w-14 shrink-0 sm:inline">Move</span>}
-                    <span className="min-w-0 flex-1">
-                      Profile · {total} {total === 1 ? 'entry' : 'entries'}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-4">
-                    <span className="hidden w-24 text-right sm:inline md:w-36 lg:w-44">Scale</span>
-                    <span className="w-20 text-right sm:w-24">
-                      {scope === 'personal' ? 'Yours' : (activeAttrMeta?.label ?? 'Score')}
-                    </span>
-                  </div>
-                </div>
-
-                <ol className="divide-y divide-[var(--app-edge)]">
-                  {entries.map((entry) => {
-                    const isRankOne = entry.rank === 1;
-                    const isTopThree = entry.rank <= 3;
-                    const clampedScore = Math.max(0, Math.min(100, entry.score));
-                    const rowAccentShadow = isRankOne
-                      ? 'shadow-[inset_3px_0_0_var(--app-accent-fg)]'
-                      : isTopThree
-                        ? 'shadow-[inset_3px_0_0_var(--app-secondary-fg)]'
-                        : '';
-                    const rankToneClass = isRankOne
-                      ? 'text-[var(--app-accent-fg)]'
-                      : isTopThree
-                        ? 'text-[var(--app-secondary-fg)]'
-                        : 'text-[var(--facet-text-muted)]';
-                    const barColor = isRankOne
-                      ? 'var(--app-accent-fg)'
-                      : isTopThree
-                        ? 'var(--app-secondary-fg)'
-                        : 'var(--app-chart-3)';
-
-                    return (
-                      <li key={entry.profileId}>
-                        <Link
-                          to={`/profiles/${entry.profileId}`}
-                          className={`group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--facet-surface-elevated)]/60 focus-visible:outline-[var(--app-accent-fg)] sm:gap-4 ${rowAccentShadow}`}
-                        >
-                          <div
-                            className="w-12 shrink-0 sm:w-14"
-                            aria-label={entry.tied ? `Tied for rank ${entry.rank}` : `Rank ${entry.rank}`}
-                          >
-                            <div className={`font-mono-score text-sm leading-tight font-bold ${rankToneClass}`}>
-                              {entry.tied ? `T-${entry.rank}` : `#${entry.rank}`}
-                            </div>
-                            {entry.tied && (
-                              <span className="font-mono-score mt-0.5 inline-block text-[10px] tracking-[0.06em] text-[var(--facet-text-muted)] uppercase">
-                                Tie
-                              </span>
-                            )}
-                          </div>
-
-                          {scope === 'group' && (
-                            <div className="hidden w-14 shrink-0 sm:flex sm:items-center">
-                              <MovementIndicator movement={entry.movement} />
-                            </div>
-                          )}
-
-                          <Avatar
-                            decorative
-                            seed={entry.avatarSeed}
-                            name={entry.displayName}
-                            avatarUrl={entry.avatarUrl}
-                            hasAvatar={entry.hasAvatar}
-                            size="xs"
-                          />
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 items-baseline gap-2">
-                              <span className="font-display truncate text-sm font-semibold tracking-[-0.01em] text-[var(--facet-text)] transition-colors group-hover:text-[var(--app-accent-fg)] sm:text-[15px]">
-                                {entry.displayName}{' '}<GenderIcon gender={entry.gender} />
-                              </span>
-                              {entry.nickname && (
-                                <span className="hidden truncate text-xs text-[var(--facet-text-muted)] md:inline">
-                                  "{entry.nickname}"
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--facet-text-muted)]">
-                              <span className="truncate">{entry.categoryName || 'Uncategorized'}</span>
-                              {scope === 'group' && (
-                                <span className="sm:hidden">
-                                  <MovementIndicator movement={entry.movement} />
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex shrink-0 items-center gap-4">
-                            <div className="hidden w-24 sm:block md:w-36 lg:w-44" aria-hidden="true">
-                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--facet-surface-elevated)]">
-                                <div
-                                  className="h-full rounded-full transition-all duration-300"
-                                  style={{
-                                    width: `${clampedScore}%`,
-                                    backgroundColor: barColor,
-                                  }}
-                                />
-                              </div>
-                            </div>
-
-                            <div className="w-20 text-right sm:w-24">
-                              <div
-                                className={`font-mono-score text-base leading-none font-bold sm:text-lg ${
-                                  isRankOne ? 'text-[var(--app-accent-fg)]' : 'text-[var(--facet-text)]'
-                                }`}
-                              >
-                                {formatScore(entry.score, 1)}
-                              </div>
-                              <div className="font-mono-score mt-1 text-[11px] text-[var(--facet-text-muted)]">
-                                n={entry.ratingCount}
-                              </div>
-                            </div>
-                          </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </section>
+              <>
+                {podium.length > 0 && (
+                  <ol
+                    aria-label={`${activeAttrMeta?.label ?? attribute} podium`}
+                    className={`order-1 mx-auto grid w-full max-w-4xl grid-cols-3 items-end transition-opacity duration-150 ${
+                      isRefreshing ? 'opacity-65' : 'opacity-100'
+                    }`}
+                  >
+                    {podium.map((entry, idx) => (
+                      <PodiumPlace key={entry.profileId} entry={entry} place={idx} showMovement={scope === 'group'} />
+                    ))}
+                  </ol>
+                )}
+                {ladder.length > 0 && (
+                  <ol
+                    aria-label={`${activeAttrMeta?.label ?? attribute} standings`}
+                    aria-busy={isRefreshing || undefined}
+                    className={`order-3 border-t-2 border-[var(--app-edge-strong)] transition-opacity duration-150 ${
+                      isRefreshing ? 'opacity-65' : 'opacity-100'
+                    }`}
+                  >
+                    {ladder.map((entry) => (
+                      <LadderRow key={entry.profileId} entry={entry} showMovement={scope === 'group'} />
+                    ))}
+                  </ol>
+                )}
+              </>
             ) : null}
 
             {totalPages > 1 && (
               <nav
                 aria-label="Rankings pagination"
-                className="flex flex-wrap items-center justify-between gap-3 pt-1"
+                className="order-4 flex flex-wrap items-center justify-between gap-3"
               >
-                <span className="font-mono-score text-xs text-[var(--facet-text-muted)]">
+                <span className="text-sm text-[var(--facet-text-muted)]">
                   Showing {rangeStart}–{rangeEnd} of {total}
                 </span>
                 <div className="flex items-center gap-2">
@@ -884,12 +864,12 @@ export function LeaderboardPage() {
                       setPage((prev) => Math.max(1, prev - 1));
                       window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
                     }}
-                    className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs"
+                    className="app-btn-secondary inline-flex h-11 items-center gap-1 px-3.5 text-sm"
                   >
                     <ChevronLeft aria-hidden="true" className="h-4 w-4" />
                     <span>Prev</span>
                   </button>
-                  <span className="font-mono-score px-1 text-xs text-[var(--facet-text-muted)]">
+                  <span className="px-1 text-sm text-[var(--facet-text-muted)]">
                     Page {page} / {totalPages}
                   </span>
                   <button
@@ -899,7 +879,7 @@ export function LeaderboardPage() {
                       setPage((prev) => Math.min(totalPages, prev + 1));
                       window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
                     }}
-                    className="app-btn-secondary inline-flex h-10 items-center gap-1 px-3 text-xs"
+                    className="app-btn-secondary inline-flex h-11 items-center gap-1 px-3.5 text-sm"
                   >
                     <span>Next</span>
                     <ChevronRight aria-hidden="true" className="h-4 w-4" />

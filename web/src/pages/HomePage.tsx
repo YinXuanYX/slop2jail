@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { Search } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useApp } from '../context/AppContext';
-import { GatedNotice } from '../components/GatedNotice';
+import { PageHeader } from '../components/ui/PageHeader';
 import { StatusBanner } from '../components/ui/StatusBanner';
-import { DashboardTelemetry } from '../components/dashboard/DashboardTelemetry';
 import { UnratedQueue } from '../components/dashboard/UnratedQueue';
 import { RosterPulse } from '../components/dashboard/RosterPulse';
 import { AttributeLeadersStrip } from '../components/dashboard/AttributeLeadersStrip';
@@ -44,92 +43,20 @@ export interface HomeData {
   achievements: MemberAchievement[];
 }
 
-function DashboardSkeleton({ reducedMotion }: { reducedMotion: boolean }) {
-  const pulse = reducedMotion ? '' : 'animate-pulse';
+function DashboardSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading dashboard" className={`mx-auto w-full max-w-[1120px] space-y-8 ${pulse}`}>
-      <div>
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-2.5">
-            <div className="h-8 w-64 rounded-lg bg-[var(--facet-surface-elevated)]" />
-            <div className="h-4 w-52 rounded bg-[var(--facet-surface)]" />
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
-            <div className="w-full space-y-2 sm:w-[228px]">
-              <div className="h-5 w-24 rounded bg-[var(--facet-surface-elevated)]" />
-              <div className="h-3 w-full rounded bg-[var(--facet-surface)]" />
-            </div>
-            <div className="h-10 w-32 rounded-[10px] bg-[var(--facet-surface)]" />
-          </div>
-        </div>
-        <div className="mt-5 h-11 w-full rounded-[10px] bg-[var(--facet-surface)]" />
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-7">
-          <div className="h-5 w-36 rounded bg-[var(--facet-surface-elevated)]" />
-          <div className="app-panel divide-y divide-[var(--app-edge)] overflow-hidden">
-            {Array.from({ length: 5 }, (_, index) => (
-              <div key={index} className="flex items-center gap-3.5 px-5 py-3.5">
-                <div className="size-10 shrink-0 rounded-[10px] bg-[var(--facet-surface-elevated)]" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-3.5 w-36 rounded bg-[var(--facet-surface-elevated)]" />
-                  <div className="h-3 w-28 rounded bg-[var(--facet-surface-elevated)]/60" />
-                </div>
-                <div className="h-8 w-16 rounded-lg bg-[var(--facet-surface-elevated)]" />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-3 lg:col-span-5">
-          <div className="h-5 w-28 rounded bg-[var(--facet-surface-elevated)]" />
-          <div className="app-panel overflow-hidden">
-            <div className="border-b border-[var(--app-edge)] px-4 py-3">
-              <div className="h-10 w-60 rounded-xl bg-[var(--facet-surface-elevated)]" />
-            </div>
-            <div className="space-y-4 px-5 py-4">
-              {Array.from({ length: 5 }, (_, index) => (
-                <div key={index} className="space-y-1.5 pl-5">
-                  <div className="h-3.5 w-5/6 rounded bg-[var(--facet-surface-elevated)]" />
-                  <div className="h-3 w-16 rounded bg-[var(--facet-surface-elevated)]/60" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-3">
-        <div className="h-5 w-36 rounded bg-[var(--facet-surface-elevated)]" />
-        <div className="app-panel overflow-hidden">
-          <div className="grid grid-cols-1 gap-px bg-[var(--app-edge)] sm:grid-cols-2 lg:grid-cols-5">
-            {Array.from({ length: 5 }, (_, index) => (
-              <div key={index} className="space-y-4 bg-[var(--facet-surface)] p-4">
-                <div className="space-y-2">
-                  <div className="h-3 w-16 rounded bg-[var(--facet-surface-elevated)]" />
-                  <div className="h-7 w-14 rounded bg-[var(--facet-surface-elevated)]" />
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <div className="size-8 rounded-lg bg-[var(--facet-surface-elevated)]" />
-                  <div className="h-3.5 w-24 rounded bg-[var(--facet-surface-elevated)]" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="app-panel h-44 lg:col-span-7" />
-        <div className="app-panel-subtle h-28 lg:col-span-5" />
+    <div aria-busy="true" aria-label="Loading dashboard" className="space-y-10">
+      <div className="h-[196px]" />
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <div className="h-[380px] rounded-md bg-[var(--facet-surface)]/60 lg:col-span-7" />
+        <div className="h-[380px] rounded-md bg-[var(--facet-surface)]/60 lg:col-span-5" />
       </div>
     </div>
   );
 }
 
 export function HomePage() {
-  const { subscribeLive, effectiveMotion, member } = useApp();
+  const { subscribeLive, member } = useApp();
   const navigate = useNavigate();
   const [data, setData] = useState<HomeData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -168,15 +95,13 @@ export function HomePage() {
     navigate(q ? `/people?q=${encodeURIComponent(q)}` : '/people');
   };
 
-  const reducedMotion = effectiveMotion === 'reduced';
-
   if (loading) {
-    return <DashboardSkeleton reducedMotion={reducedMotion} />;
+    return <DashboardSkeleton />;
   }
 
   if (!data) {
     return (
-      <div className="mx-auto w-full max-w-[1120px]">
+      <div>
         <StatusBanner
           tone="danger"
           title="Dashboard unavailable"
@@ -199,12 +124,7 @@ export function HomePage() {
   const remainingCount = Math.max(0, data.summary.eligibleCount - data.summary.myRatedCount);
 
   return (
-    <motion.div
-      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16, ease: 'easeOut' }}
-      className="mx-auto w-full max-w-[1120px] space-y-8"
-    >
+    <div className="space-y-14">
       {error && (
         <StatusBanner
           tone="danger"
@@ -223,21 +143,40 @@ export function HomePage() {
         </StatusBanner>
       )}
 
-      <DashboardTelemetry
-        displayName={member?.displayName}
-        totalProfiles={data.summary.totalProfiles}
-        myRatedCount={data.summary.myRatedCount}
-        eligibleCount={data.summary.eligibleCount}
-        searchQuery={searchQuery}
-        onSearchQueryChange={setSearchQuery}
-        onSearchSubmit={handleSearch}
-      />
+      <PageHeader
+        title={member ? `Welcome back, ${member.displayName}` : 'Welcome back'}
+        object="/dashboard"
+        objectStats={data}
+        description={
+          remainingCount > 0
+            ? `You have rated ${data.summary.myRatedCount} of ${data.summary.eligibleCount} people. ${remainingCount} to go.`
+            : `You have rated all ${data.summary.eligibleCount} people. Nothing left in your hand.`
+        }
+      >
+        <form onSubmit={handleSearch} className="relative mt-6 max-w-xl">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[var(--facet-text-muted)]"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Find someone by name, tag, or note"
+            aria-label="Search roster"
+            className="app-input h-12 w-full pr-24 pl-11 text-base placeholder:text-[var(--facet-text-muted)]"
+          />
+          <button type="submit" className="app-btn-secondary absolute inset-y-1.5 right-1.5 px-4 text-sm">
+            Search
+          </button>
+        </form>
+      </PageHeader>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+      <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-10">
+        <div className="min-w-0 lg:col-span-7">
           <UnratedQueue profiles={data.unratedProfiles} remainingCount={remainingCount} />
         </div>
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           <RosterPulse
             recentActivity={data.recentActivity}
             trendingProfiles={data.trendingProfiles}
@@ -249,14 +188,7 @@ export function HomePage() {
 
       <AttributeLeadersStrip leaders={data.attributeLeaders} />
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <AchievementSummary achievements={data.achievements} />
-        </div>
-        <div className="lg:col-span-5">
-          <GatedNotice compact title="Overall Score & Automatic Group Tiers" />
-        </div>
-      </div>
-    </motion.div>
+      <AchievementSummary achievements={data.achievements} />
+    </div>
   );
 }
