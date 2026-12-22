@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import type { MotionMode } from '../../types/facet';
+import { guardBackdropPaint } from '../../lib/deskBackdrop';
 import { disposeTree } from './geometry';
 import { buildArtifacts } from './tabletopProps';
 import { buildStudio, reflections } from './studio';
+import { buildSky } from './sky';
+import { createDeskCamera, homePitch, viewScale } from './deskCamera';
 import { studioColors, type Route, type Target } from './tabletopConfig';
 
 interface Options {
@@ -12,11 +15,15 @@ interface Options {
   labels: Map<Target, HTMLElement>;
   motion: MotionMode;
   admin: boolean;
+  /** Deep space behind the desk. When off, none of it is built. */
+  backdrop: boolean;
   onOpen: (route: Route) => void;
   onHover: (id: Target | null) => void;
   onOrbit: (away: boolean) => void;
   onLight: (bright: boolean) => void;
   onUnavailable: () => void;
+  /** The graphics context died while the backdrop was being painted. */
+  onBackdropFailed: () => void;
 }
 
 export type TabletopScene = ReturnType<typeof createTabletop>;
@@ -26,7 +33,6 @@ export function createTabletop(options: Options) {
   const reduced = motion === 'reduced';
   const colors = studioColors();
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!context) throw new Error('WebGL 2 unavailable');
@@ -34,16 +40,28 @@ export function createTabletop(options: Options) {
   const events = new AbortController();
   let environment: THREE.WebGLRenderTarget | undefined;
   let resize: ResizeObserver | undefined;
+  let sky: ReturnType<typeof buildSky> | undefined;
+  let survived: (() => void) | null = null;
+  let settle = 0;
   let frame = 0;
   let disposed = false;
+
+  /** Leaving on purpose counts as surviving. Only a dead tab leaves its strike behind. */
+  function painted() {
+    clearTimeout(settle);
+    survived?.();
+    survived = null;
+  }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
     events.abort();
+    painted();
     resize?.disconnect();
     cancelAnimationFrame(frame);
     disposeTree(scene);
+    sky?.dispose();
     environment?.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
@@ -60,14 +78,11 @@ export function createTabletop(options: Options) {
     scene.environment = environment.texture;
     const studio = buildStudio(scene, colors, reduced);
     const artifacts = buildArtifacts(scene, colors, admin);
+    if (options.backdrop) sky = buildSky(scene, colors, reduced);
     const { targets, hits } = artifacts;
     const pointer = new THREE.Vector2();
     const ray = new THREE.Raycaster();
     const projected = new THREE.Vector3();
-    const focus = new THREE.Vector3();
-    const orbit = new THREE.Vector2();
-    const angles = new THREE.Vector2();
-    const parallax = new THREE.Vector2();
     const bounds: THREE.Vector3[] = [];
     const levels = new Map<Target, number>();
     const warm = new THREE.Color('#ffecac');
@@ -77,13 +92,28 @@ export function createTabletop(options: Options) {
     let active: Target | null = null;
     let bright = colors.light;
     let light = Number(bright);
-    let drag: { id: number; x: number; y: number; start: THREE.Vector2; moved: boolean } | null = null;
     let transition: { route: Route; start: number } | null = null;
     let previous = 0;
     let time = 0;
     let labelsDirty = true;
-    const lastCameraPos = new THREE.Vector3(Infinity, Infinity, Infinity);
-    const lastFocusPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+    const sizes = new Map<HTMLElement, number>();
+    const desk = createDeskCamera({
+      stage, reduced, signal: events.signal,
+      locked: () => transition !== null,
+      onMove: requestFrame,
+      onAway: onOrbit,
+      onDragStart() {
+        highlight(null);
+        canvas.style.cursor = 'grabbing';
+      },
+      onDragEnd(e) { hover(e); },
+      onTap(e) {
+        const target = pick(e);
+        hover(e);
+        if (target) activate(target);
+      },
+    });
+    const { camera } = desk;
 
     function requestFrame() {
       if (!disposed && !frame) frame = requestAnimationFrame(render);
@@ -102,6 +132,8 @@ export function createTabletop(options: Options) {
       scene.updateMatrixWorld();
       renderer.shadowMap.needsUpdate = true;
       labelsDirty = true;
+      sizes.clear();
+      sky?.resize(width, height);
       // Fit the actual padded hit volumes, including the articulated lamp and tall trophies.
       bounds.length = 0;
       for (const hit of hits) {
@@ -111,15 +143,19 @@ export function createTabletop(options: Options) {
           bounds.push(new THREE.Vector3(x, y, z).applyMatrix4(hit.matrixWorld));
         }
       }
-      requestFrame();
+      const front = reach(0) * 1.03;
+      desk.fit({
+        width, height, middle: (top + bottom) / 2 / height, portrait, front,
+        side: Math.min(front * (portrait ? 1.4 : 1.15), Math.max(reach(Math.PI / 2), reach(-Math.PI / 2))),
+      });
     }
 
-    function frameCamera(dive: number) {
-      const yaw = angles.x;
-      const pitch = (portrait ? 1.08 : 0.9) + angles.y;
+    /** How far back the camera has to be to keep every prop between the header and the dock. */
+    function reach(yaw: number) {
+      const pitch = homePitch(portrait);
       const sy = Math.sin(yaw), cy = Math.cos(yaw);
       const sp = Math.sin(pitch), cp = Math.cos(pitch);
-      const focal = height * 0.5 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const focal = height * viewScale;
       const halfWidth = width * (portrait ? 0.46 : 0.465);
       const halfHeight = Math.max(60, (bottom - top) / 2);
       let distance = 5;
@@ -130,28 +166,32 @@ export function createTabletop(options: Options) {
         const near = point.y * sp + z * cp;
         distance = Math.max(distance, near + focal * Math.max(Math.abs(side) / halfWidth, Math.abs(up) / halfHeight));
       }
-      const center = (top + bottom) * 0.5;
-      camera.setViewOffset(width, height, 0, (height / 2 - center) * (1 - dive), width, height);
-      focus.set(0, 0, 0);
-      if (transition) {
-        focus.copy(targets.get(transition.route)!.root.position);
-        focus.y += 0.46;
-        focus.multiplyScalar(dive * 0.73);
-      }
-      camera.position.set(sy * cp, sp, cy * cp).multiplyScalar(distance * (1 - dive * 0.41)).add(focus);
-      camera.lookAt(focus);
-      camera.updateMatrixWorld();
+      return distance;
     }
 
     function positionLabels() {
-      targets.forEach(({ anchor }, id) => {
+      const placed: { x: number; y: number; half: number }[] = [];
+      // Nearest first (the one in use before all), so a label gives way to those in front of it.
+      const order = [...targets].map(([id, target]) => {
+        target.face(desk.yaw);
+        return { id, anchor: target.anchor, depth: id === active ? 0 : target.root.position.distanceTo(camera.position) };
+      }).sort((a, b) => a.depth - b.depth);
+      for (const { id, anchor } of order) {
         const el = labels.get(id);
-        if (!el) return;
+        if (!el) continue;
+        if (!sizes.has(el)) sizes.set(el, el.offsetWidth);
+        const half = sizes.get(el)! / 2;
         anchor.getWorldPosition(projected).project(camera);
-        const x = THREE.MathUtils.clamp((projected.x + 1) * width / 2, 35, width - 35);
+        const rawX = (projected.x + 1) * width / 2;
+        const x = THREE.MathUtils.clamp(rawX, 35, width - 35);
         const y = (1 - projected.y) * height / 2;
         const transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, -15%)`;
         if (el.style.transform !== transform) el.style.transform = transform;
+        const outside = projected.z > 1 || rawX < -20 || rawX > width + 20 || y < top - 20 || y > bottom + 14;
+        const covered = placed.some(other => Math.abs(other.y - y) < 21 && Math.abs(other.x - x) < other.half + half - 4);
+        const hidden = outside || covered;
+        if (!hidden) placed.push({ x, y, half });
+        el.classList.toggle('away', hidden);
         if (id === active) {
           // Leave the moving prop visible beside its preview, or above it on phones.
           const side = x < width / 2 ? 1 : -1;
@@ -160,14 +200,15 @@ export function createTabletop(options: Options) {
           el.style.setProperty('--shift', (previewX - x) + 'px');
           el.classList.toggle('below', y < top + 162 || (width < 600 && bottom - y > 190));
         }
-      });
+      }
     }
 
     function render(now: number) {
       frame = 0;
       if (disposed) return;
       const elapsed = now - previous;
-      if (!transition && previous && motion === 'balanced' && elapsed < 32) {
+      // Half rate is only for ambient motion: anything the user is steering stays smooth.
+      if (!transition && !desk.moving && previous && motion === 'balanced' && elapsed < 32) {
         requestFrame();
         return;
       }
@@ -181,8 +222,10 @@ export function createTabletop(options: Options) {
       }
       if (transition) stage.style.opacity = String(1 - progress ** 2);
       if (!reduced) time += dt;
-      angles.lerp(parallax.copy(orbit).addScaledVector(pointer, reduced || drag ? 0 : 0.027), blend);
-      frameCamera(progress * progress * (3 - 2 * progress));
+      labelsDirty ||= desk.moving || transition !== null;
+      desk.step(dt);
+      desk.aim(progress * progress * (3 - 2 * progress), transition ? targets.get(transition.route)!.root.position : undefined);
+      sky?.update(camera, time, dt);
       light = THREE.MathUtils.lerp(light, Number(bright), blend);
       artifacts.bulb.color.copy(warm).lerp(white, light);
       studio.illuminate(light, time);
@@ -195,13 +238,7 @@ export function createTabletop(options: Options) {
         target.pose(amount, time);
       });
       if (shadowDirty) renderer.shadowMap.needsUpdate = true;
-      if (
-        labelsDirty ||
-        lastCameraPos.distanceToSquared(camera.position) > 1e-6 ||
-        lastFocusPos.distanceToSquared(focus) > 1e-6
-      ) {
-        lastCameraPos.copy(camera.position);
-        lastFocusPos.copy(focus);
+      if (labelsDirty) {
         labelsDirty = false;
         positionLabels();
       }
@@ -211,11 +248,11 @@ export function createTabletop(options: Options) {
         options.onUnavailable();
         return;
       }
-      if (!reduced) requestFrame();
+      if (!reduced || desk.moving) requestFrame();
     }
 
     function highlight(id: Target | null) {
-      if (transition || id === active) return;
+      if (transition || id === active || (id && desk.dragging)) return;
       active = id;
       labelsDirty = true;
       canvas.style.cursor = id ? 'pointer' : 'grab';
@@ -245,57 +282,38 @@ export function createTabletop(options: Options) {
       return ray.intersectObjects(hits, false)[0]?.object.userData.id ?? null;
     }
 
-    function move(e: PointerEvent) {
-      if (!drag) {
-        if (e.pointerType !== 'touch') highlight(pick(e));
-        return;
-      }
-      if (drag.id !== e.pointerId) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) < 6) return;
-      drag.moved = true;
-      highlight(null);
-      canvas.style.cursor = 'grabbing';
-      const limit = portrait ? 0.16 : 0.32;
-      orbit.set(THREE.MathUtils.clamp(drag.start.x - dx / width, -limit, limit),
-        THREE.MathUtils.clamp(drag.start.y + dy / height, -0.16, 0.21));
-      onOrbit(orbit.lengthSq() > 0.00001);
-      requestFrame();
+    function hover(e: PointerEvent) {
+      if (desk.dragging) return;
+      const target = e.pointerType === 'touch' || e.target !== canvas ? null : pick(e);
+      canvas.style.cursor = target ? 'pointer' : 'grab';
+      highlight(target);
     }
 
     const listener = { signal: events.signal };
-    canvas.addEventListener('webglcontextlost', options.onUnavailable, listener);
-    canvas.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || drag || transition) return;
-      canvas.setPointerCapture(e.pointerId);
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, start: orbit.clone() };
+    canvas.addEventListener('webglcontextlost', () => {
+      if (survived) options.onBackdropFailed();
+      else options.onUnavailable();
     }, listener);
-    canvas.addEventListener('pointermove', move, listener);
-    canvas.addEventListener('pointerup', e => {
-      if (drag?.id !== e.pointerId) return;
-      move(e);
-      const target = pick(e);
-      const clicked = !drag.moved && target;
-      drag = null;
-      canvas.style.cursor = target ? 'pointer' : 'grab';
-      highlight(e.pointerType === 'touch' ? null : target);
-      if (clicked) activate(clicked);
-    }, listener);
-    canvas.addEventListener('lostpointercapture', e => {
-      if (e.pointerId === drag?.id) {
-        drag = null;
-        canvas.style.cursor = 'grab';
-      }
-    }, listener);
-    canvas.addEventListener('pointerleave', () => {
-      pointer.set(0, 0);
-      highlight(null);
-    }, listener);
+    addEventListener('pagehide', painted, listener);
+    canvas.addEventListener('pointermove', hover, listener);
+    canvas.addEventListener('pointerleave', () => highlight(null), listener);
     stage.prepend(canvas);
     resize = new ResizeObserver(measure);
     for (const element of [stage, header, dock]) resize.observe(element);
     measure();
     onLight(bright);
+    if (sky) {
+      survived = guardBackdropPaint();
+      sky.paint(renderer).then(() => {
+        requestFrame();
+        // Give the first frames a chance to exhaust memory too.
+        if (!disposed) settle = window.setTimeout(painted, 3000);
+      }, error => {
+        // The desk works without its backdrop, on the plain page colour.
+        console.warn('Desk backdrop unavailable', error);
+        painted();
+      });
+    }
     return {
       dispose, highlight, activate,
       update(data: Parameters<typeof artifacts.update>[0]) {
@@ -303,12 +321,7 @@ export function createTabletop(options: Options) {
         labelsDirty = true;
         requestFrame();
       },
-      reset() {
-        orbit.set(0, 0);
-        pointer.set(0, 0);
-        onOrbit(false);
-        requestFrame();
-      },
+      reset: desk.reset,
     };
   } catch (error) {
     dispose();

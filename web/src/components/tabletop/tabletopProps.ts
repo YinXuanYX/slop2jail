@@ -17,13 +17,21 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
   const contact = halo();
   const glow = halo(true);
   const live = displays(p);
+  const mark = texture(256, 256, c => emblem(c, 128, 128, 110, p));
   const hits: THREE.Mesh[] = [];
   const targets = new Map<Target, {
     root: THREE.Group;
     anchor: THREE.Group;
     place: (portrait: boolean) => void;
+    /** Moves the label anchor to the side of the prop that faces a camera at this yaw. */
+    face: (yaw: number) => void;
     pose: Pose;
   }>();
+
+  /** The desk can be seen from behind, so upright props carry the emblem on their back. */
+  function back(parent: THREE.Group, size: number, at: Point) {
+    decal(parent, mark, size, size, at).rotation.y = Math.PI;
+  }
 
   function hit(parent: THREE.Group, id: Target, size: Point, at: Point) {
     const shape = mount(parent, new THREE.Mesh(new THREE.BoxGeometry(...size), black), ...at);
@@ -44,9 +52,16 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
     ring.renderOrder = 1;
     if (id !== 'lamp') hit(root, id, size, [0, h / 2, 0]);
     const animate = make(root);
+    const anchor = group(root);
     targets.set(id, {
       root,
-      anchor: group(root, id === 'lamp' ? -0.33 : 0, 0, d / 2 + (id === '/tiers' ? 0.16 : 0.08)),
+      anchor,
+      face(yaw) {
+        const side = Math.sin(yaw - root.rotation.y), front = Math.cos(yaw - root.rotation.y);
+        // Distance to the edge of the footprint in that direction, rounded off at the corners.
+        const reach = 1 / Math.hypot(side / (w / 2), front / (d / 2)) + (id === '/tiers' ? 0.16 : 0.08);
+        anchor.position.set((id === 'lamp' ? -0.33 : 0) + side * reach, 0, front * reach);
+      },
       place(portrait) {
         const [x, z, yaw, scale = 1] = portrait ? tall : wide;
         root.position.set(x, 0, z);
@@ -71,6 +86,7 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
     box(tablet, black, [3.2, 1.89, 0.07], [0, 0, 0.056]);
     const lcd = decal(tablet, live.screen, 3.02, 1.7, [0, 0, 0.096]);
     disc(tablet, ink, 0.032, 0.009, [0, 0.896, 0.094]).rotation.x = Math.PI / 2;
+    back(tablet, 0.62, [0, 0.42, -0.078]);
     box(tablet, titanium, [0.43, 0.04, 0.04], [0, -0.898, 0.091]);
 
     const x = 1.69;
@@ -201,6 +217,8 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
       box(card, side < 0 ? accent : violet, [1, 1.32, 0.09], [0, 0.68, 0]);
       decal(card, live.fighters[side < 0 ? 0 : 1],
         0.96, 1.28, [0, 0.68, 0.047]);
+      box(card, ink, [0.9, 1.22, 0.02], [0, 0.68, -0.044]);
+      back(card, 0.6, [0, 0.68, -0.057]);
       return card;
     });
     const white = new THREE.Color('#ffffff');
@@ -238,7 +256,7 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
     const lid = group(root, 0, 0.35, -0.54);
     box(lid, ink, [1.91, 1.04, 0.16], [0, 0.5, 0], 0.08);
     box(lid, velvet, [1.78, 0.91, 0.052], [0, 0.5, 0.08]);
-    decal(lid, texture(256, 256, c => emblem(c, 128, 128, 110, p)), 0.59, 0.59, [0, 0.53, 0.11]);
+    decal(lid, mark, 0.59, 0.59, [0, 0.53, 0.11]);
     for (const x of [-0.67, 0.67]) rod(root, brass, 0.054, [x - 0.14, 0.38, -0.49], [x + 0.14, 0.38, -0.49]);
     const medals = [titanium, brass, surface('#e59170', 0.67)].map((metal, i) => {
       const pin = group(root, (i - 1) * 0.57, 0.48, i === 1 ? 0.12 : 0);

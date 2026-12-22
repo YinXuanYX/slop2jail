@@ -9,6 +9,7 @@ import {
   THEMES,
   type ThemePalette,
 } from '../lib/theme';
+import { deskBackdropOn, setDeskBackdrop } from '../lib/deskBackdrop';
 import { useApp } from '../context/AppContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
@@ -37,6 +38,7 @@ export function SettingsPage() {
   const { member, preferences, effectiveMotion, updatePreferences, refreshAuth, toast } = useApp();
 
   const [draftAccent, setDraftAccent] = useState(preferences.customAccent);
+  const [deskSpace, setDeskSpace] = useState(deskBackdropOn);
   const [prefSaveState, setPrefSaveState] = useState<PrefSaveState>({ kind: 'idle' });
 
   const [displayName, setDisplayName] = useState(member?.displayName || '');
@@ -358,45 +360,27 @@ export function SettingsPage() {
           </p>
         </SettingsGroup>
 
-        <SettingsGroup title="Blind Mode" note="Score first, compare after.">
-            <label
-              htmlFor="pref-blind-mode"
-              className="flex cursor-pointer items-center justify-between gap-4"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="text-base font-semibold text-[var(--facet-text)]">
-                    Start Ratings in Blind Mode
-                  </div>
-                  <p className="text-[15px] leading-relaxed text-[var(--facet-text-muted)]">
-                    Hide group averages, reviews, and live updates on profile pages until you save or reveal manually.
-                  </p>
-                </div>
-              </div>
+        <SettingsGroup title="Desk background" note="Saved on this device only.">
+          <SettingSwitch
+            id="pref-desk-space"
+            label="Galaxies and Stars"
+            description="Deep space behind the 3D desk. Turn it off if the desk is slow or crashes here. It also switches itself off if this device cannot handle it."
+            checked={deskSpace}
+            onChange={(on) => {
+              setDeskBackdrop(on);
+              setDeskSpace(on);
+            }}
+          />
+        </SettingsGroup>
 
-              <span className="relative inline-flex shrink-0 items-center">
-                <input
-                  id="pref-blind-mode"
-                  type="checkbox"
-                  role="switch"
-                  checked={preferences.defaultBlindMode}
-                  onChange={(event) => handleBlindModeChange(event.target.checked)}
-                  className="peer sr-only"
-                />
-                <span
-                  aria-hidden="true"
-                  className="flex h-7 w-12 items-center rounded-full border border-[var(--app-edge-strong)] bg-[var(--facet-surface-elevated)] p-0.5 transition-colors peer-checked:bg-[var(--facet-accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--app-accent-fg)]"
-                >
-                  <span
-                    className={`size-5 rounded-full transition-transform ${
-                      preferences.defaultBlindMode
-                        ? 'translate-x-5 bg-[var(--app-accent-ink)]'
-                        : 'translate-x-0 bg-[var(--facet-text-muted)]'
-                    }`}
-                  />
-                </span>
-              </span>
-            </label>
+        <SettingsGroup title="Blind Mode" note="Score first, compare after.">
+          <SettingSwitch
+            id="pref-blind-mode"
+            label="Start Ratings in Blind Mode"
+            description="Hide group averages, reviews, and live updates on profile pages until you save or reveal manually."
+            checked={preferences.defaultBlindMode}
+            onChange={handleBlindModeChange}
+          />
         </SettingsGroup>
 
         <SettingsGroup title="Your name" note={member ? `Signed in as @${member.username}` : undefined}>
@@ -523,6 +507,43 @@ export function SettingsPage() {
         </SettingsGroup>
       </div>
     </div>
+  );
+}
+
+function SettingSwitch({ id, label, description, checked, onChange }: {
+  id: string;
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label htmlFor={id} className="flex cursor-pointer items-center justify-between gap-4">
+      <div className="min-w-0 space-y-1">
+        <div className="text-base font-semibold text-[var(--facet-text)]">{label}</div>
+        <p className="text-[15px] leading-relaxed text-[var(--facet-text-muted)]">{description}</p>
+      </div>
+      <span className="relative inline-flex shrink-0 items-center">
+        <input
+          id={id}
+          type="checkbox"
+          role="switch"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          className="peer sr-only"
+        />
+        <span
+          aria-hidden="true"
+          className="flex h-7 w-12 items-center rounded-full border border-[var(--app-edge-strong)] bg-[var(--facet-surface-elevated)] p-0.5 transition-colors peer-checked:bg-[var(--facet-accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--app-accent-fg)]"
+        >
+          <span
+            className={`size-5 rounded-full transition-transform ${
+              checked ? 'translate-x-5 bg-[var(--app-accent-ink)]' : 'translate-x-0 bg-[var(--facet-text-muted)]'
+            }`}
+          />
+        </span>
+      </span>
+    </label>
   );
 }
 
