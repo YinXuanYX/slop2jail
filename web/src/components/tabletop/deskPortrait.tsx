@@ -22,7 +22,7 @@ export async function portraitImage(person: DeskPerson): Promise<HTMLImageElemen
   );
   const photo = host.querySelector('img');
   const drawing = host.querySelector('svg');
-  let src = photo?.src;
+  let src = photo?.src ?? host.querySelector('canvas')?.toDataURL();
   if (drawing) {
     drawing.setAttribute('width', '256');
     drawing.setAttribute('height', '256');

@@ -137,6 +137,8 @@ function portrait(c: Pen, x: number, y: number, r: number, color: string, image?
     // Cover the circle without stretching the picture.
     const scale = 2 * r / Math.min(image.naturalWidth, image.naturalHeight);
     const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    // Portraits are pixel art at 128px or less. Smoothing would blur them.
+    c.imageSmoothingEnabled = image.naturalWidth > 128;
     c.drawImage(image, x - w / 2, y - h / 2, w, h);
     c.restore();
     return;
