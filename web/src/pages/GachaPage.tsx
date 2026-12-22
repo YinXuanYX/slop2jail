@@ -151,7 +151,8 @@ function collectionEntryToCard(entry: CollectionEntry, idx: number): HoloCardDat
     profileId: p.id,
     name: p.displayName,
     gender: p.gender,
-    subtitle: `${p.categoryName} · n=${p.ratingCount}`,
+    category: p.categoryName,
+    ratingCount: p.ratingCount,
     avatarSeed: p.avatarSeed || p.displayName,
     avatarUrl: p.hasAvatar ? p.avatarUrl : undefined,
     overallMarks: p.overallScore,
@@ -274,7 +275,7 @@ export function GachaPage() {
       featuredName: heroName,
       featuredInitials: getInitials(heroName),
       featuredOverall: featured5?.overallScore,
-      cardCountLabel: activeBatch ? `${activeBatch.count} Cards` : '10 Cards · 4★+ Guar.',
+      cardCountLabel: activeBatch ? `${activeBatch.count} ${activeBatch.count === 1 ? 'Card' : 'Cards'}` : '10 Cards · 4★+ Guar.',
       weekLabel: bannerKey === 'featured' ? state?.rotationWeekLabel : 'Permanent Series',
     };
   }, [activeBatch, bannerKey, currentBanner?.title, featured5?.displayName, featured5?.overallScore, state?.rotationWeekLabel]);
@@ -481,13 +482,15 @@ export function GachaPage() {
               </button>
 
               <div className="w-[250px] sm:w-[270px] h-[375px] sm:h-[395px] mx-auto">
-                <BoosterPack3D
-                  artwork={packArtwork}
-                  mode="showcase"
-                  reducedMotion={isReduced}
-                  allowFlip
-                  className="w-full h-full"
-                />
+                {!activeBatch && (
+                  <BoosterPack3D
+                    artwork={packArtwork}
+                    mode="showcase"
+                    reducedMotion={isReduced}
+                    allowFlip
+                    className="w-full h-full"
+                  />
+                )}
               </div>
 
               <button

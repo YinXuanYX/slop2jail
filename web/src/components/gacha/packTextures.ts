@@ -84,36 +84,36 @@ function drawSoftFoilHeader(ctx: CanvasRenderingContext2D, w: number, h: number,
   }
   ctx.restore();
 
-  for (let x = 0; x < w; x += 14) {
+  for (let x = 0; x < w; x += w / 42) {
     ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    ctx.fillRect(x, 0, 4, 34);
+    ctx.fillRect(x, 0, 5, 52);
     ctx.fillStyle = 'rgba(0,0,0,0.10)';
-    ctx.fillRect(x + 6, 0, 4, 34);
+    ctx.fillRect(x + 6, 0, 5, 52);
   }
 
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.font = '900 72px "Space Grotesk", system-ui, sans-serif';
-  ctx.lineWidth = 14;
+  ctx.font = '700 100px "Space Grotesk", system-ui, sans-serif';
+  ctx.lineWidth = 9;
   ctx.strokeStyle = isGold ? '#3b2406' : '#1e1042';
-  ctx.strokeText('FACET', w / 2 - 20, headerH * 0.44);
+  ctx.strokeText('FACET', w / 2, headerH * 0.45);
   const logoGrad = ctx.createLinearGradient(0, headerH * 0.25, 0, headerH * 0.62);
   logoGrad.addColorStop(0, '#ffffff');
   logoGrad.addColorStop(0.55, isGold ? '#fef08a' : '#f3e8ff');
   logoGrad.addColorStop(1, isGold ? '#facc15' : '#c4b5fd');
   ctx.fillStyle = logoGrad;
-  ctx.fillText('FACET', w / 2 - 20, headerH * 0.44);
+  ctx.fillText('FACET', w / 2, headerH * 0.45);
 
-  drawRoundedRect(ctx, w / 2 - 154, headerH * 0.62, 268, 34, 17);
+  drawRoundedRect(ctx, w / 2 - 146, headerH * 0.68, 292, 40, 18);
   ctx.fillStyle = isGold ? '#3b2406' : '#1d103b';
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 17px "JetBrains Mono", monospace';
-  ctx.fillText('COLLECTIBLE PACK', w / 2 - 20, headerH * 0.62 + 18);
+  ctx.font = '700 23px "JetBrains Mono", monospace';
+  ctx.fillText('COLLECTIBLE PACK', w / 2, headerH * 0.68 + 21);
 
-  drawRoundedRect(ctx, w - 138, headerH * 0.56, 98, 44, 12);
+  drawRoundedRect(ctx, w - 146, headerH * 0.68, 98, 44, 12);
   ctx.fillStyle = 'rgba(15, 14, 24, 0.88)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.6)';
@@ -121,11 +121,11 @@ function drawSoftFoilHeader(ctx: CanvasRenderingContext2D, w: number, h: number,
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 22px "JetBrains Mono", monospace';
-  ctx.fillText(seriesCode, w - 89, headerH * 0.56 + 23);
+  ctx.fillText(seriesCode, w - 97, headerH * 0.68 + 23);
   ctx.restore();
 
   ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.fillRect(0, headerH - 18, w, 9);
+  ctx.fillRect(0, headerH - 10, w, 3);
   ctx.fillStyle = isGold ? 'rgba(254,240,138,0.55)' : 'rgba(216,180,254,0.55)';
   ctx.fillRect(0, headerH - 6, w, 6);
 }
@@ -145,7 +145,7 @@ function drawSoftBottomCrimp(ctx: CanvasRenderingContext2D, w: number, h: number
   }
   ctx.fillStyle = grad;
   ctx.fillRect(0, yStart, w, bh);
-  for (let x = 0; x < w; x += 14) {
+  for (let x = 0; x < w; x += w / 42) {
     ctx.fillStyle = 'rgba(255,255,255,0.16)';
     ctx.fillRect(x, yStart, 4, bh);
     ctx.fillStyle = 'rgba(0,0,0,0.12)';
@@ -175,6 +175,37 @@ function drawSoftSatinShading(ctx: CanvasRenderingContext2D, w: number, h: numbe
   ctx.fillStyle = veil;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
+
+  // Fine pressed seams and paired streaks where the foil gathers into the seals.
+  for (const side of [0, 1]) {
+    ctx.save();
+    if (side) {
+      ctx.translate(w, h);
+      ctx.rotate(Math.PI);
+    }
+    ctx.fillStyle = '#fff4';
+    ctx.fillRect(13, 0, 2, h);
+    ctx.fillStyle = '#130f243b';
+    ctx.fillRect(17, 0, 3, h);
+    const y = side ? 68 : 52;
+    for (let i = 0; i < 31; i++) {
+      const x = (i * 293) % w;
+      const len = 28 + (i * 43) % 86;
+      const shift = (w / 2 - x) * 0.08 + Math.sin(i * 17) * 15;
+      for (const offset of [0, 4]) {
+        const fold = ctx.createLinearGradient(x, y, x, y + len);
+        fold.addColorStop(0, offset ? '#fff5' : '#140d303b');
+        fold.addColorStop(1, 'transparent');
+        ctx.fillStyle = fold;
+        ctx.beginPath();
+        ctx.moveTo(x + offset, y);
+        ctx.lineTo(x + offset + 4, y);
+        ctx.lineTo(x + offset + shift, y + len);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 }
 
 export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackTextures {
@@ -258,7 +289,7 @@ export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackT
 
     // Centered Hero Portrait Cutout with warm luminous rim-glow!
     if (heroImg && heroImg.naturalWidth > 0) {
-      const targetH = Math.round(bodyH * 0.78);
+      const targetH = Math.round(bodyH * 0.83);
       const targetW = Math.round((heroImg.naturalWidth / heroImg.naturalHeight) * targetH);
       const drawX = Math.round((W - targetW) / 2);
       const drawY = headerH + 28;
@@ -271,12 +302,12 @@ export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackT
     }
 
     // Soft bottom vignette for clean metallic pack title legibility
-    const botGrad = fctx.createLinearGradient(0, H - bottomCrimpH - 250, 0, H - bottomCrimpH);
+    const botGrad = fctx.createLinearGradient(0, H - bottomCrimpH - 320, 0, H - bottomCrimpH);
     botGrad.addColorStop(0, 'rgba(12,12,24,0)');
     botGrad.addColorStop(0.55, 'rgba(12,12,24,0.68)');
     botGrad.addColorStop(1, 'rgba(12,12,24,0.92)');
     fctx.fillStyle = botGrad;
-    fctx.fillRect(0, H - bottomCrimpH - 250, W, 250);
+    fctx.fillRect(0, H - bottomCrimpH - 320, W, 320);
 
     // Bold Pocket-style pack title & series info near bottom
     fctx.save();
@@ -286,23 +317,23 @@ export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackT
     fctx.shadowColor = isGold ? 'rgba(250,204,21,0.55)' : 'rgba(192,132,252,0.55)';
     fctx.shadowBlur = 16;
     fctx.font = '800 50px "Space Grotesk", system-ui, sans-serif';
-    fctx.fillText(info.bannerTitle.toUpperCase(), cx, H - bottomCrimpH - 122);
+    fctx.fillText(info.bannerTitle.toUpperCase(), cx, H - bottomCrimpH - 142, W - 118);
     fctx.shadowBlur = 0;
 
     fctx.fillStyle = isGold ? '#fef08a' : '#e9d5ff';
-    fctx.font = '700 22px "JetBrains Mono", monospace';
+    fctx.font = '700 28px "JetBrains Mono", monospace';
     const sub =
       info.featuredOverall !== undefined
         ? `★ ${info.featuredName.toUpperCase()} · ${info.featuredOverall.toFixed(1)} PTS`
         : `★ ${info.featuredName.toUpperCase()}`;
-    fctx.fillText(sub, cx, H - bottomCrimpH - 76);
+    fctx.fillText(sub, cx, H - bottomCrimpH - 90, W - 110);
 
     drawRoundedRect(fctx, 130, H - bottomCrimpH - 52, W - 260, 36, 18);
     fctx.fillStyle = 'rgba(255,255,255,0.12)';
     fctx.fill();
     fctx.fillStyle = 'rgba(255,255,255,0.92)';
-    fctx.font = '700 16px "JetBrains Mono", monospace';
-    fctx.fillText('1★–5★ EDITION · MIHOYO PITY', cx, H - bottomCrimpH - 33);
+    fctx.font = '700 22px "JetBrains Mono", monospace';
+    fctx.fillText(info.cardCountLabel.toUpperCase(), cx, H - bottomCrimpH - 33);
     fctx.restore();
 
     drawSoftFoilHeader(fctx, W, H, isGold, isGold ? 'S1' : 'P1');
@@ -317,7 +348,7 @@ export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackT
   backCanvas.width = W;
   backCanvas.height = H;
   const bctx = backCanvas.getContext('2d')!;
-  bctx.fillStyle = isGold ? '#15346e' : '#2d1e5c';
+  bctx.fillStyle = isGold ? '#65421f' : '#2d1e5c';
   bctx.fillRect(0, 0, W, H);
   drawSoftFoilHeader(bctx, W, H, isGold, isGold ? 'S1' : 'P1');
   drawSoftBottomCrimp(bctx, W, H, isGold);
@@ -331,11 +362,11 @@ export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackT
   bctx.fillRect(W / 2 - 42, headerH, 84, bodyH);
 
   bctx.fillStyle = 'rgba(255,255,255,0.9)';
-  bctx.font = '700 24px "Space Grotesk", sans-serif';
+  bctx.font = '700 32px "Space Grotesk", sans-serif';
   bctx.textAlign = 'center';
-  bctx.fillText('FACET 5-RARITY BOOSTER PACK', W / 2, 410);
+  bctx.fillText('FACET  ·  COLLECTOR SERIES', W / 2, 410);
   bctx.fillStyle = 'rgba(255,255,255,0.68)';
-  bctx.font = '500 18px "JetBrains Mono", monospace';
+  bctx.font = '500 22px "JetBrains Mono", monospace';
   bctx.fillText('5★ 80+ (0.6%) · 4★ 70+ (5.1%)', W / 2, 456);
   bctx.fillText('3★ 60+ (18%) · 2★ 45+ (34.3%) · 1★ (42%)', W / 2, 490);
   bctx.fillText('SOFT PITY @ 74 · HARD @ 90 · 4★+ EVERY 10', W / 2, 524);
@@ -361,10 +392,10 @@ export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackT
   mctx.fillRect(0, 0, 512, 896);
 
   for (const [ys, bh] of [
-    [0, 28],
+    [0, 35],
     [896 - 44, 44],
   ] as const) {
-    for (let x = 0; x < 512; x += 10) {
+    for (let x = 0; x < 512; x += 512 / 42) {
       mctx.fillStyle = '#a8a8a8';
       mctx.fillRect(x, ys, 3, bh);
       mctx.fillStyle = '#606060';
@@ -390,8 +421,13 @@ export function createBoosterPackTextures(info: PackArtworkInfo): GeneratedPackT
   roughCanvas.width = 512;
   roughCanvas.height = 896;
   const rctx = roughCanvas.getContext('2d')!;
-  rctx.fillStyle = '#969696';
+  rctx.fillStyle = '#cdcdcd';
   rctx.fillRect(0, 0, 512, 896);
+
+  for (const y of [0, 852]) {
+    rctx.fillStyle = '#a5a5a5';
+    rctx.fillRect(0, y, 512, 44);
+  }
 
   const makeTex = (canvas: HTMLCanvasElement, isColor: boolean) => {
     const t = new THREE.CanvasTexture(canvas);

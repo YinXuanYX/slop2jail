@@ -11,6 +11,7 @@ interface AvatarProps {
   className?: string;
   decorative?: boolean;
   appearance?: AvatarStyle;
+  cutout?: boolean;
   emblem?: boolean;
 }
 
@@ -22,7 +23,7 @@ const SIZE_CLASSES: Record<NonNullable<AvatarProps['size']>, string> = {
   xl: 'w-28 h-28 text-2xl rounded-2xl',
 };
 
-export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', className = '', decorative = false, appearance, emblem = false }: AvatarProps) {
+export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', className = '', decorative = false, cutout, appearance, emblem = false }: AvatarProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const spec = useMemo(() => buildAvatarSpec(baseAvatarSeed(seed), name), [seed, name]);
   const savedAppearance = useMemo(() => readAvatarStyle(seed), [seed]);
@@ -45,7 +46,7 @@ export function Avatar({ seed, name, avatarUrl, hasAvatar, size = 'md', classNam
           className="h-full w-full object-cover"
         />
       ) : !emblem ? (
-        <PlayerPortrait style={style} palette={spec} name={name} decorative={decorative} />
+        <PlayerPortrait cutout={cutout} style={style} palette={spec} name={name} decorative={decorative} />
       ) : (
         <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={decorative ? undefined : name}>
           <rect width="100" height="100" fill={spec.deep} />

@@ -128,10 +128,11 @@ function Glasses({ kind }: { kind: string }) {
   );
 }
 
-export function PlayerPortrait({ style, palette, name, decorative }: {
+export function PlayerPortrait({ style, palette, name, decorative, cutout }: {
   style: AvatarStyle;
   palette: FacetAvatarSpec;
   name: string;
+  cutout?: boolean;
   decorative?: boolean;
 }) {
   const skin = avatarStyleColor('skin', style.skin);
@@ -139,9 +140,11 @@ export function PlayerPortrait({ style, palette, name, decorative }: {
   const background = avatarStyleColor('background', style.background);
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label={decorative ? undefined : name}>
-      <rect width="100" height="100" fill={background || palette.deep} />
-      <circle cx="50" cy="49" r="42" fill={background ? "#FFFFFF" : palette.primary} opacity=".12" />
-      <path d="M0 75L100 36V100H0Z" fill={background ? "#FFFFFF" : palette.mid} opacity=".23" />
+      {!cutout && <>
+        <rect width="100" height="100" fill={background || palette.deep} />
+        <circle cx="50" cy="49" r="42" fill={background ? "#FFFFFF" : palette.primary} opacity=".12" />
+        <path d="M0 75L100 36V100H0Z" fill={background ? "#FFFFFF" : palette.mid} opacity=".23" />
+      </>}
       {BACK_HAIR_PATHS[style.hair] && <path d={BACK_HAIR_PATHS[style.hair]} fill={hair} />}
       {style.hair === 'bun' && <circle cx="64" cy="13" r="12" fill={hair} />}
       {style.hair === 'spacebuns' && <g fill={hair}><circle cx="25" cy="15" r="12" /><circle cx="75" cy="15" r="12" /></g>}
