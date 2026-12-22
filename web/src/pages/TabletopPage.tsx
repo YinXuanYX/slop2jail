@@ -5,6 +5,7 @@ import { FacetLogo } from '../components/FacetLogo';
 import { UnreadDot } from '../components/Layout';
 import { changesRoster, useApp } from '../context/AppContext';
 import { apiFetch } from '../lib/api';
+import { deskBackdropOn, setDeskBackdrop } from '../lib/deskBackdrop';
 import { deskStats, destinations, statFor, type StudioStats, type Target } from '../components/tabletop/tabletopConfig';
 import type { HomeData } from './HomePage';
 import type { TabletopScene } from '../components/tabletop/tabletopScene';
@@ -12,7 +13,7 @@ import '../components/tabletop/tabletop.css';
 
 export function TabletopPage() {
   const { member, preferences, effectiveMotion, isOnline, sseConnected, subscribeLive, chatUnread, unseenMentions, quickAddOpen,
-    setQuickAddOpen, logout } = useApp();
+    setQuickAddOpen, logout, toast } = useApp();
   const navigate = useNavigate();
   const admin = member?.role === 'admin';
   const items = destinations.filter(item => admin || item.to !== '/admin');
@@ -26,6 +27,7 @@ export function TabletopPage() {
   const [hover, setHover] = useState<Target | null>(null);
   const [away, setAway] = useState(false);
   const [bright, setBright] = useState(false);
+  const [backdrop, setBackdrop] = useState(deskBackdropOn);
 
   useEffect(() => {
     let request: AbortController | undefined;
@@ -65,8 +67,13 @@ export function TabletopPage() {
       if (cancelled) return;
       scene.current = createTabletop({
         stage: stage.current!, header: header.current!, dock: dock.current!, labels: labels.current,
-        motion: effectiveMotion, admin, onOpen: navigate, onHover: setHover, onOrbit: setAway,
+        motion: effectiveMotion, admin, backdrop, onOpen: navigate, onHover: setHover, onOrbit: setAway,
         onLight: setBright, onUnavailable: fallback,
+        onBackdropFailed() {
+          setDeskBackdrop(false);
+          setBackdrop(false);
+          toast('Space background turned off: too heavy for this device. You can turn it back on in Settings.');
+        },
       });
       setView('ready');
     }).catch(fallback);
@@ -75,7 +82,7 @@ export function TabletopPage() {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [admin, preferences.theme, preferences.customAccent, effectiveMotion, navigate]);
+  }, [admin, preferences.theme, preferences.customAccent, effectiveMotion, backdrop, navigate, toast]);
 
   useEffect(() => {
     if (view === 'ready') scene.current?.update(stats);
@@ -97,7 +104,7 @@ export function TabletopPage() {
   });
 
   return (
-    <main className="desk" data-reduced={reduced} data-view={view} inert={quickAddOpen}>
+    <main className="desk" data-reduced={reduced} data-view={view} data-backdrop={backdrop} inert={quickAddOpen}>
       <header ref={header} className="desk-header">
         <Link to="/" className="desk-brand" aria-label="FACET Desk"><FacetLogo size="sm" /></Link>
         <div className="desk-welcome">
@@ -172,7 +179,10 @@ export function TabletopPage() {
       </section>}
 
       <nav ref={dock} className="desk-dock" aria-label="Quick jump">
-        {view === 'ready' && <span className="desk-hint"><Move size={13} /> Drag to orbit</span>}
+        {view === 'ready' && <span className="desk-hint"><Move size={13} />
+          <span className="mouse">Drag to orbit · Scroll to zoom · Right-drag to move</span>
+          <span className="touch">Drag to orbit · Pinch to zoom</span>
+        </span>}
         {items.map(({ to, label, icon: Icon }) => (
           <button key={to} data-active={hover === to} {...bind(to)} aria-label={label}
             aria-description={statFor(to, stats, preferences.theme)}>

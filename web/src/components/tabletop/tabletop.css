@@ -3,6 +3,8 @@
   --edge: color-mix(in srgb, var(--facet-text) 16%, transparent);
   --tint: color-mix(in srgb, var(--facet-accent) 12%, transparent);
   --margin: clamp(16px, 2.8vw, 54px);
+  /* Darker than the page, so the edges sink into space instead of hazing over it. */
+  --shade: color-mix(in srgb, var(--facet-bg) 45%, #020308cc);
   position: relative;
   isolation: isolate;
   width: 100%;
@@ -16,6 +18,9 @@
   user-select: none;
 }
 
+.desk[data-backdrop=false] { --shade: var(--facet-bg); }
+[data-theme=daylight] .desk[data-backdrop=true] { --shade: color-mix(in srgb, var(--facet-bg) 88%, transparent); }
+
 .desk button { cursor: pointer; }
 .desk-stage, .desk-stage canvas, .desk-stage::after, .desk-loading {
   position: absolute;
@@ -23,15 +28,15 @@
   width: 100%;
   height: 100%;
 }
-.desk-stage { z-index: 0; }
+.desk-stage { z-index: 0; touch-action: none; }
 .desk-loading { display: grid; place-items: center; font: 500 12px 'JetBrains Mono', monospace; }
-.desk-stage canvas { cursor: grab; touch-action: none; }
+.desk-stage canvas { cursor: grab; }
 .desk-stage::after {
   content: '';
   pointer-events: none;
   background:
-    linear-gradient(var(--facet-bg), transparent 18%, transparent 77%, var(--facet-bg)),
-    radial-gradient(ellipse at 50% 48%, transparent 50%, color-mix(in srgb, var(--facet-bg) 36%, transparent));
+    linear-gradient(var(--shade), transparent 17%, transparent 80%, var(--shade)),
+    radial-gradient(ellipse at 50% 48%, transparent 58%, color-mix(in srgb, var(--shade) 34%, transparent));
 }
 .desk-header {
   position: relative;
@@ -119,7 +124,10 @@
   border-radius: 30px;
   font: 600 12px 'Inter', sans-serif;
   will-change: transform;
+  transition: opacity 0.16s, visibility 0.16s;
 }
+.desk-label.away { opacity: 0; visibility: hidden; }
+.desk[data-reduced=true] .desk-label { transition: none; }
 .desk-dot {
   width: 5px;
   height: 5px;
@@ -183,7 +191,9 @@
 .desk-dock button svg { color: var(--facet-text-muted); }
 .desk-dock button:is([data-active=true], :hover, :focus-visible) { color: var(--facet-accent); background: var(--tint); }
 .desk-dock button:is([data-active=true], :hover, :focus-visible) svg { color: inherit; }
-.desk-hint { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.desk-hint .touch { display: none; }
+@media (pointer: coarse) { .desk-hint .mouse { display: none; } .desk-hint .touch { display: inline; } }
+.desk-hint { text-shadow: 0 1px 6px var(--facet-bg); position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 .desk-fallback {
   position: relative;
   overflow: auto;
