@@ -133,6 +133,21 @@ export interface ChatMention {
   isMe: boolean;
 }
 
+export interface ChatReaction {
+  emoji: string;
+  names: string[];
+  mine: boolean;
+}
+
+/** The start of the message a reply answers. The author is null once that message is deleted. */
+export interface ChatQuote {
+  id: number;
+  author: AuthorView | null;
+  body: string;
+  mentions: ChatMention[];
+  attachmentName?: string;
+}
+
 export interface ChatMessage {
   id: number;
   /** Empty when the message is only attachments. */
@@ -141,6 +156,9 @@ export interface ChatMessage {
   mentions: ChatMention[];
   author: AuthorView;
   createdAt: string;
+  editedAt?: string;
+  replyTo?: ChatQuote;
+  reactions: ChatReaction[];
 }
 
 export interface ChatPage {

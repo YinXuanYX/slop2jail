@@ -1,24 +1,23 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowDown, AtSign, Loader2, Paperclip, Send, Trash2 } from 'lucide-react';
+import { ArrowDown, AtSign, Check, Loader2, Paperclip, Pencil, Reply, Send, X } from 'lucide-react';
 import { apiFetch, ApiError, uploadForm } from '../lib/api';
 import { useApp } from '../context/AppContext';
-import { AttachmentList } from '../components/chat/AttachmentList';
 import { MentionInput } from '../components/chat/MentionInput';
-import { MessageText, TagReveal } from '../components/chat/MessageText';
+import { MessageMenu } from '../components/chat/MessageMenu';
+import { MessageRow, QuoteText } from '../components/chat/MessageRow';
 import { PendingFiles } from '../components/chat/PendingFiles';
 import { Dialog } from '../components/ui/Dialog';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { prepareFile } from '../lib/chatFiles';
-import type { ChatMention, ChatMessage, ChatPage as ChatPageData } from '../types/facet';
+import { flashMessage, popEmoji } from '../lib/tagEffects';
+import type { ChatMention, ChatMessage, ChatPage as ChatPageData, ChatQuote } from '../types/facet';
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 /** Close enough to the end that new messages should keep the view pinned there. */
 const NEAR_BOTTOM_PX = 80;
 
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
-
-const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { timeStyle: 'short' });
 
 const dayLabel = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -36,6 +35,37 @@ function mergeNewest(prev: ChatPageData | null, page: ChatPageData): ChatPageDat
   return { messages: [...older, ...page.messages], hasMore: older.length > 0 ? prev.hasMore : page.hasMore };
 }
 
+const quoteOf = (message: ChatMessage): ChatQuote => ({
+  id: message.id,
+  author: message.author,
+  body: message.body.slice(0, 200),
+  mentions: message.mentions,
+  attachmentName: message.attachments.at(0)?.name,
+});
+
+/** Puts a changed message in place, also where it is quoted. */
+function withUpdated(prev: ChatPageData | null, message: ChatMessage): ChatPageData | null {
+  return prev && {
+    ...prev,
+    messages: prev.messages.map((m) => {
+      if (m.id === message.id) return message;
+      return m.replyTo?.id === message.id ? { ...m, replyTo: quoteOf(message) } : m;
+    }),
+  };
+}
+
+function withoutMessage(prev: ChatPageData | null, id: number | undefined): ChatPageData | null {
+  return prev && {
+    ...prev,
+    messages: prev.messages
+      .filter((m) => m.id !== id)
+      .map((m) => (m.replyTo?.id === id ? { ...m, replyTo: { ...m.replyTo!, author: null, body: '' } } : m)),
+  };
+}
+
+/** What the message box is for, when it is not for a new message. An edit keeps the draft it pushed aside. */
+type Compose = { kind: 'reply'; message: ChatMessage } | { kind: 'edit'; message: ChatMessage; stash: string };
+
 export function ChatPage() {
   const { member, subscribeLive, sseConnected, markChatRead, unseenMentions, markMentionSeen, effectiveMotion, toast } = useApp();
   const [chat, setChat] = useState<ChatPageData | null>(null);
@@ -49,9 +79,13 @@ export function ChatPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
   const [newBelow, setNewBelow] = useState(false);
+  const [menu, setMenu] = useState<{ id: number; anchor: HTMLElement } | null>(null);
+  const [compose, setCompose] = useState<Compose | null>(null);
+  const [saving, setSaving] = useState(false);
   const [taggable, setTaggable] = useState<ChatMention[]>([]);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef<AbortController | null>(null);
   const atBottomRef = useRef(true);
@@ -78,9 +112,15 @@ export function ChatPage() {
   useEffect(() => {
     void loadNewest();
     const unsubscribe = subscribeLive((ev) => {
-      if (ev.type !== 'chat_message' && ev.type !== 'chat_deleted') return;
-      if (ev.type === 'chat_deleted') {
-        setChat((prev) => prev && { ...prev, messages: prev.messages.filter((m) => m.id !== ev.chatId) });
+      if (!ev.type.startsWith('chat_')) return;
+      if (ev.type === 'chat_deleted') setChat((prev) => withoutMessage(prev, ev.chatId));
+      if (ev.type === 'chat_updated' && ev.chatId) {
+        // The message can be further back than the newest page.
+        void apiFetch<ChatPageData>(`/api/chat?before=${ev.chatId + 1}&limit=1`)
+          .then(({ messages: [message] }) => {
+            if (message?.id === ev.chatId) setChat((prev) => withUpdated(prev, message));
+          })
+          .catch(() => undefined);
       }
       void loadNewest();
     });
@@ -99,9 +139,10 @@ export function ChatPage() {
   const scrollToMessage = useCallback(
     (id: number) => {
       atBottomRef.current = false;
-      document
-        .getElementById(`message-${id}`)
-        ?.scrollIntoView({ block: 'center', behavior: effectiveMotion === 'reduced' ? 'auto' : 'smooth' });
+      const row = document.getElementById(`message-${id}`);
+      if (!row) return;
+      row.scrollIntoView({ block: 'center', behavior: effectiveMotion === 'reduced' ? 'auto' : 'smooth' });
+      flashMessage(row);
     },
     [effectiveMotion],
   );
@@ -152,6 +193,11 @@ export function ChatPage() {
     if (atBottomRef.current) setNewBelow(false);
   };
 
+  const reportMissing = (id: number) => {
+    if (unseenMentions.includes(id)) markMentionSeen(id);
+    toast('That message was deleted.', 'info');
+  };
+
   /** Loads one more page, or as many as it takes to reach the message "until". */
   const loadOlder = async (until?: number) => {
     const firstId = chat?.messages.at(0)?.id;
@@ -165,7 +211,7 @@ export function ChatPage() {
       }
       if (until) {
         if (page.messages.some((m) => m.id === until)) jumpRef.current = until;
-        else markMentionSeen(until);
+        else reportMissing(until);
       }
       const list = listRef.current;
       if (list) holdRef.current = list.scrollHeight - list.scrollTop;
@@ -181,10 +227,10 @@ export function ChatPage() {
     }
   };
 
-  const showTag = (id: number) => {
+  const showMessage = (id: number) => {
     if (messages.some((m) => m.id === id)) scrollToMessage(id);
     else if (chat?.hasMore) void loadOlder(id);
-    else markMentionSeen(id);
+    else reportMissing(id);
   };
 
   const addFiles = async (picked: File[]) => {
@@ -200,15 +246,92 @@ export function ChatPage() {
   };
 
   // Text can still be sent while files upload. A second batch of files waits its turn.
-  const canSend = preparing === 0 && (files.length > 0 ? !upload : draft.trim() !== '');
+  const canSend =
+    compose?.kind === 'edit'
+      ? !saving && (draft.trim() !== '' || compose.message.attachments.length > 0)
+      : preparing === 0 && (files.length > 0 ? !upload : draft.trim() !== '');
+
+  const focusInput = () => {
+    // After the new text is in, so the caret lands at its end.
+    requestAnimationFrame(() => {
+      const input = inputRef.current;
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+    });
+  };
+
+  const cancelCompose = () => {
+    if (compose?.kind === 'edit') setDraft(compose.stash);
+    setCompose(null);
+    setSendError(null);
+  };
+
+  const startReply = (message: ChatMessage) => {
+    cancelCompose();
+    setCompose({ kind: 'reply', message });
+    focusInput();
+  };
+
+  const startEdit = (message: ChatMessage) => {
+    setCompose({ kind: 'edit', message, stash: compose?.kind === 'edit' ? compose.stash : draft });
+    setDraft(message.body);
+    setSendError(null);
+    focusInput();
+  };
+
+  const saveEdit = async ({ message, stash }: Extract<Compose, { kind: 'edit' }>) => {
+    setSaving(true);
+    setSendError(null);
+    try {
+      const res = await apiFetch<{ message: ChatMessage }>(`/api/chat/${message.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ body: draft.trim() }),
+      });
+      setChat((prev) => withUpdated(prev, res.message));
+      setDraft(stash);
+      setCompose(null);
+    } catch (err) {
+      setSendError(errorText(err, 'Could not save that change.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const react = async (message: ChatMessage, emoji: string, on: boolean, from: HTMLElement) => {
+    if (on) popEmoji(from, emoji, effectiveMotion);
+    try {
+      const res = await apiFetch<{ message: ChatMessage }>(`/api/chat/${message.id}/reactions`, {
+        method: 'POST',
+        body: JSON.stringify({ emoji, on }),
+      });
+      setChat((prev) => withUpdated(prev, res.message));
+    } catch (err) {
+      toast(errorText(err, 'Could not save that reaction.'), 'error');
+    }
+  };
+
+  const copyText = async (message: ChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(message.body);
+      toast('Copied.', 'success');
+    } catch {
+      toast('This browser did not allow copying.', 'error');
+    }
+  };
 
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSend) return;
+    if (compose?.kind === 'edit') {
+      await saveEdit(compose);
+      return;
+    }
+    const replyTo = compose?.message.id;
     const body = draft.trim();
     const sent = files;
     setDraft('');
     setFiles([]);
+    setCompose(null);
     setSendError(null);
     atBottomRef.current = true;
     const cancel = new AbortController();
@@ -216,17 +339,19 @@ export function ChatPage() {
       if (sent.length > 0) {
         const form = new FormData();
         form.append('body', body);
+        if (replyTo) form.append('replyTo', String(replyTo));
         for (const file of sent) form.append('files', file, file.name);
         const showProgress = (done: number) =>
           setUpload({ percent: Math.floor(done * 100), cancel: () => cancel.abort() });
         showProgress(0);
         await uploadForm('/api/chat', form, showProgress, cancel.signal);
       } else {
-        await apiFetch('/api/chat', { method: 'POST', body: JSON.stringify({ body }) });
+        await apiFetch('/api/chat', { method: 'POST', body: JSON.stringify({ body, replyTo }) });
       }
       void loadNewest();
     } catch (err) {
       setDraft((current) => current || body);
+      setCompose((current) => current ?? compose);
       setFiles((current) => (current.length > 0 ? current : sent));
       if (!cancel.signal.aborted) setSendError(errorText(err, 'Could not send that message.'));
     } finally {
@@ -240,7 +365,8 @@ export function ChatPage() {
     setDeleting(null);
     try {
       await apiFetch(`/api/chat/${id}`, { method: 'DELETE' });
-      setChat((prev) => prev && { ...prev, messages: prev.messages.filter((m) => m.id !== id) });
+      setChat((prev) => withoutMessage(prev, id));
+      if (compose?.message.id === id) cancelCompose();
     } catch (err) {
       toast(errorText(err, 'Could not delete that message.'), 'error');
     }
@@ -248,6 +374,8 @@ export function ChatPage() {
 
   // A tag on screen counts as seen at once, so whatever is left is out of view.
   const hiddenTag = chat ? unseenMentions.at(-1) : undefined;
+  const menuMessage = menu && messages.find((m) => m.id === menu.id);
+  const editing = compose?.kind === 'edit';
 
   return (
     <>
@@ -321,8 +449,6 @@ export function ChatPage() {
                 newDay ||
                 previous!.author.username !== message.author.username ||
                 Date.parse(message.createdAt) - Date.parse(previous!.createdAt) > GROUP_GAP_MS;
-              const { isMine, displayName } = message.author;
-              const canDelete = isMine || member?.role === 'admin';
 
               return (
                 <li key={message.id} id={`message-${message.id}`}>
@@ -331,48 +457,15 @@ export function ChatPage() {
                       {dayLabel(message.createdAt)}
                     </p>
                   )}
-                  <div className={`group flex gap-2.5 ${isMine ? 'flex-row-reverse' : ''} ${startsGroup ? 'mt-3' : 'mt-1'}`}>
-                    {!isMine && (
-                      <span
-                        aria-hidden="true"
-                        className={`grid size-9 shrink-0 place-items-center rounded-full bg-[var(--facet-surface-elevated)] text-sm font-bold text-[var(--app-secondary-fg)] ${startsGroup ? '' : 'invisible'}`}
-                      >
-                        {[...displayName][0]?.toUpperCase()}
-                      </span>
-                    )}
-                    <div className={`flex max-w-[82%] min-w-0 flex-col sm:max-w-[70%] ${isMine ? 'items-end' : 'items-start'}`}>
-                      {startsGroup && (
-                        <p className="mb-1 text-sm text-[var(--facet-text-muted)]">
-                          <span className="font-bold text-[var(--facet-text)]">{isMine ? 'You' : displayName}</span>{' '}
-                          <time dateTime={message.createdAt}>{timeLabel(message.createdAt)}</time>
-                        </p>
-                      )}
-                      {message.body && (
-                        <p
-                          data-bubble
-                          title={new Date(message.createdAt).toLocaleString()}
-                          className={`rounded-lg px-3.5 py-2 text-base leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] ${
-                            isMine ? 'bg-[var(--facet-accent)] text-[var(--app-accent-ink)]' : 'paper sheet'
-                          } ${message.mentions.some((m) => m.isMe) ? 'tags-me' : ''}`}
-                        >
-                          <TagReveal message={message}>
-                            <MessageText message={message} />
-                          </TagReveal>
-                        </p>
-                      )}
-                      <AttachmentList attachments={message.attachments} alignEnd={isMine} />
-                    </div>
-                    {canDelete && (
-                      <button
-                        type="button"
-                        onClick={() => setDeleting(message)}
-                        aria-label={`Delete message from ${isMine ? 'you' : displayName}`}
-                        className="app-btn-ghost grid size-8 shrink-0 place-items-center self-end opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-60"
-                      >
-                        <Trash2 aria-hidden="true" className="size-3.5" />
-                      </button>
-                    )}
-                  </div>
+                  <MessageRow
+                    message={message}
+                    startsGroup={startsGroup}
+                    menuOpen={menu?.id === message.id}
+                    onMenu={(anchor) => setMenu({ id: message.id, anchor })}
+                    onReply={() => startReply(message)}
+                    onReact={(emoji, on, from) => void react(message, emoji, on, from)}
+                    onShowOriginal={showMessage}
+                  />
                 </li>
               );
             })}
@@ -385,14 +478,14 @@ export function ChatPage() {
               key="tag"
               type="button"
               disabled={loadingOlder}
-              onClick={() => showTag(hiddenTag)}
+              onClick={() => showMessage(hiddenTag)}
               initial={{ opacity: 0, x: '-50%', y: -30, scale: 0.8 }}
               animate={{ opacity: 1, x: '-50%', y: 0, scale: 1, transition: { delay: 0.35, type: 'spring', stiffness: 460, damping: 18 } }}
               exit={{ opacity: 0, x: '-50%', y: -20, scale: 0.9, transition: { duration: 0.16 } }}
               className="app-btn-primary absolute top-4 left-1/2 z-10 inline-flex min-h-10 items-center gap-1.5 px-4 text-sm"
             >
               <AtSign aria-hidden="true" className="tag-wiggle size-4" />
-              {unseenMentions.length > 1 ? `You were tagged ${unseenMentions.length} times` : 'You were tagged'}
+              {unseenMentions.length > 1 ? `${unseenMentions.length} messages for you` : 'Message for you'}
             </motion.button>
           )}
         </AnimatePresence>
@@ -436,6 +529,33 @@ export function ChatPage() {
               </button>
             </div>
           )}
+          <AnimatePresence initial={false}>
+            {compose && (
+              <motion.div
+                key={compose.kind + compose.message.id}
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                className="overflow-hidden"
+              >
+                <div className="mb-2 flex items-center gap-3 border-l-3 border-[var(--app-accent-fg)] pl-3">
+                  {editing ? <Pencil aria-hidden="true" className="size-4 shrink-0" /> : <Reply aria-hidden="true" className="size-4 shrink-0" />}
+                  <p className="min-w-0 flex-1 text-sm">
+                    <span className="block font-bold">
+                      {editing ? 'Editing your message' : `Replying to ${compose.message.author.isMine ? 'yourself' : compose.message.author.displayName}`}
+                    </span>
+                    <span className="block truncate text-[var(--facet-text-muted)]">
+                      <QuoteText quote={quoteOf(compose.message)} />
+                    </span>
+                  </p>
+                  <button type="button" onClick={cancelCompose} aria-label={editing ? 'Cancel editing' : 'Cancel reply'} className="app-btn-ghost grid size-10 shrink-0 place-items-center">
+                    <X aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <PendingFiles files={files} onRemove={(file) => setFiles((prev) => prev.filter((item) => item !== file))} />
           <div className="flex items-end gap-2">
             <input
@@ -451,6 +571,7 @@ export function ChatPage() {
             />
             <button
               type="button"
+              disabled={editing}
               onClick={() => pickerRef.current?.click()}
               aria-label="Attach files"
               title="Attach files"
@@ -463,6 +584,12 @@ export function ChatPage() {
               onChange={setDraft}
               onSubmit={() => void send()}
               members={taggable}
+              inputRef={inputRef}
+              onCancel={cancelCompose}
+              onEditLast={() => {
+                const last = [...messages].reverse().find((m) => m.author.isMine);
+                if (last && !compose) startEdit(last);
+              }}
               onPaste={(event) => {
                 const pasted = [...event.clipboardData.files];
                 // Office apps put a picture of copied text next to the text itself. The text wins.
@@ -474,14 +601,29 @@ export function ChatPage() {
             <button
               type="submit"
               disabled={!canSend}
-              aria-label="Send"
+              aria-label={editing ? 'Save' : 'Send'}
               className="app-btn-primary grid size-12 shrink-0 place-items-center"
             >
-              <Send aria-hidden="true" className="size-4.5" />
+              {editing ? <Check aria-hidden="true" className="size-5" /> : <Send aria-hidden="true" className="size-4.5" />}
             </button>
           </div>
         </form>
       </section>
+
+      {menu && menuMessage && (
+        <MessageMenu
+          key={menu.id}
+          message={menuMessage}
+          anchor={menu.anchor}
+          canDelete={menuMessage.author.isMine || member?.role === 'admin'}
+          onClose={() => setMenu(null)}
+          onReact={(emoji, on, from) => void react(menuMessage, emoji, on, from)}
+          onReply={() => startReply(menuMessage)}
+          onCopy={() => void copyText(menuMessage)}
+          onEdit={() => startEdit(menuMessage)}
+          onDelete={() => setDeleting(menuMessage)}
+        />
+      )}
 
       <Dialog
         open={deleting !== null}

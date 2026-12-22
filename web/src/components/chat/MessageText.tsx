@@ -4,14 +4,14 @@ import { splitMentions } from '../../lib/mentions';
 import { strikeTag } from '../../lib/tagEffects';
 import type { ChatMessage } from '../../types/facet';
 
-/** A message with its "@username" tags drawn as names. */
-export function MessageText({ message }: { message: ChatMessage }) {
+/** Text with its "@username" tags drawn as names. Plain leaves the viewer's own name without a highlight. */
+export function MessageText({ message, plain = false }: { message: Pick<ChatMessage, 'body' | 'mentions'>; plain?: boolean }) {
   const parts = splitMentions(message.body, message.mentions.map((m) => m.username));
   return parts.map((part, index) => {
     if (index % 2 === 0) return part;
     const mention = message.mentions.find((m) => m.username.toLowerCase() === part.toLowerCase())!;
     return (
-      <span key={index} title={`@${mention.username}`} className={`tag-name ${mention.isMe ? 'marker' : ''}`}>
+      <span key={index} title={`@${mention.username}`} className={`tag-name ${mention.isMe && !plain ? 'marker' : ''}`}>
         @{mention.displayName}
       </span>
     );

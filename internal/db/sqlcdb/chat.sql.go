@@ -7,8 +7,24 @@ package sqlcdb
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 )
+
+const addChatReaction = `-- name: AddChatReaction :exec
+INSERT OR IGNORE INTO chat_reactions (message_id, member_id, emoji) VALUES (?, ?, ?)
+`
+
+type AddChatReactionParams struct {
+	MessageID int64  `json:"message_id"`
+	MemberID  string `json:"member_id"`
+	Emoji     string `json:"emoji"`
+}
+
+func (q *Queries) AddChatReaction(ctx context.Context, arg AddChatReactionParams) error {
+	_, err := q.db.ExecContext(ctx, addChatReaction, arg.MessageID, arg.MemberID, arg.Emoji)
+	return err
+}
 
 const createChatAttachment = `-- name: CreateChatAttachment :exec
 INSERT INTO chat_attachments (id, message_id, name, mime, size, width, height)
@@ -53,27 +69,42 @@ func (q *Queries) CreateChatMention(ctx context.Context, arg CreateChatMentionPa
 }
 
 const createChatMessage = `-- name: CreateChatMessage :one
-INSERT INTO chat_messages (member_id, body, created_at)
-VALUES (?, ?, ?)
-RETURNING id, member_id, body, created_at
+INSERT INTO chat_messages (member_id, body, created_at, reply_to)
+VALUES (?, ?, ?, ?)
+RETURNING id
 `
 
 type CreateChatMessageParams struct {
-	MemberID  string `json:"member_id"`
-	Body      string `json:"body"`
-	CreatedAt string `json:"created_at"`
+	MemberID  string        `json:"member_id"`
+	Body      string        `json:"body"`
+	CreatedAt string        `json:"created_at"`
+	ReplyTo   sql.NullInt64 `json:"reply_to"`
 }
 
-func (q *Queries) CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) (ChatMessage, error) {
-	row := q.db.QueryRowContext(ctx, createChatMessage, arg.MemberID, arg.Body, arg.CreatedAt)
-	var i ChatMessage
-	err := row.Scan(
-		&i.ID,
-		&i.MemberID,
-		&i.Body,
-		&i.CreatedAt,
+func (q *Queries) CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createChatMessage,
+		arg.MemberID,
+		arg.Body,
+		arg.CreatedAt,
+		arg.ReplyTo,
 	)
-	return i, err
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deleteChatMention = `-- name: DeleteChatMention :exec
+DELETE FROM chat_mentions WHERE message_id = ? AND member_id = ?
+`
+
+type DeleteChatMentionParams struct {
+	MessageID int64  `json:"message_id"`
+	MemberID  string `json:"member_id"`
+}
+
+func (q *Queries) DeleteChatMention(ctx context.Context, arg DeleteChatMentionParams) error {
+	_, err := q.db.ExecContext(ctx, deleteChatMention, arg.MessageID, arg.MemberID)
+	return err
 }
 
 const deleteChatMessage = `-- name: DeleteChatMessage :exec
@@ -105,7 +136,7 @@ func (q *Queries) GetChatAttachment(ctx context.Context, id string) (ChatAttachm
 }
 
 const getChatMessage = `-- name: GetChatMessage :one
-SELECT id, member_id, body, created_at FROM chat_messages WHERE id = ?
+SELECT id, member_id, body, created_at, reply_to, edited_at FROM chat_messages WHERE id = ?
 `
 
 func (q *Queries) GetChatMessage(ctx context.Context, id int64) (ChatMessage, error) {
@@ -116,6 +147,8 @@ func (q *Queries) GetChatMessage(ctx context.Context, id int64) (ChatMessage, er
 		&i.MemberID,
 		&i.Body,
 		&i.CreatedAt,
+		&i.ReplyTo,
+		&i.EditedAt,
 	)
 	return i, err
 }
@@ -222,7 +255,7 @@ func (q *Queries) ListChatMentions(ctx context.Context, messageIds []int64) ([]L
 }
 
 const listChatMessages = `-- name: ListChatMessages :many
-SELECT cm.id, cm.member_id, cm.body, cm.created_at, m.display_name, m.username
+SELECT cm.id, cm.member_id, cm.body, cm.created_at, cm.reply_to, cm.edited_at, m.display_name, m.username
 FROM chat_messages cm
 JOIN members m ON m.id = cm.member_id
 WHERE cm.id < ?1
@@ -236,12 +269,14 @@ type ListChatMessagesParams struct {
 }
 
 type ListChatMessagesRow struct {
-	ID          int64  `json:"id"`
-	MemberID    string `json:"member_id"`
-	Body        string `json:"body"`
-	CreatedAt   string `json:"created_at"`
-	DisplayName string `json:"display_name"`
-	Username    string `json:"username"`
+	ID          int64          `json:"id"`
+	MemberID    string         `json:"member_id"`
+	Body        string         `json:"body"`
+	CreatedAt   string         `json:"created_at"`
+	ReplyTo     sql.NullInt64  `json:"reply_to"`
+	EditedAt    sql.NullString `json:"edited_at"`
+	DisplayName string         `json:"display_name"`
+	Username    string         `json:"username"`
 }
 
 func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesParams) ([]ListChatMessagesRow, error) {
@@ -258,8 +293,117 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 			&i.MemberID,
 			&i.Body,
 			&i.CreatedAt,
+			&i.ReplyTo,
+			&i.EditedAt,
 			&i.DisplayName,
 			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listChatQuotes = `-- name: ListChatQuotes :many
+SELECT cm.id, cm.member_id, CAST(substr(cm.body, 1, 200) AS TEXT) AS body, m.display_name, m.username
+FROM chat_messages cm
+JOIN members m ON m.id = cm.member_id
+WHERE cm.id IN (/*SLICE:message_ids*/?)
+`
+
+type ListChatQuotesRow struct {
+	ID          int64  `json:"id"`
+	MemberID    string `json:"member_id"`
+	Body        string `json:"body"`
+	DisplayName string `json:"display_name"`
+	Username    string `json:"username"`
+}
+
+func (q *Queries) ListChatQuotes(ctx context.Context, messageIds []int64) ([]ListChatQuotesRow, error) {
+	query := listChatQuotes
+	var queryParams []interface{}
+	if len(messageIds) > 0 {
+		for _, v := range messageIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:message_ids*/?", strings.Repeat(",?", len(messageIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:message_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChatQuotesRow{}
+	for rows.Next() {
+		var i ListChatQuotesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MemberID,
+			&i.Body,
+			&i.DisplayName,
+			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listChatReactions = `-- name: ListChatReactions :many
+SELECT cr.message_id, cr.member_id, cr.emoji, m.display_name
+FROM chat_reactions cr
+JOIN members m ON m.id = cr.member_id
+WHERE cr.message_id IN (/*SLICE:message_ids*/?)
+ORDER BY cr.message_id, cr.rowid
+`
+
+type ListChatReactionsRow struct {
+	MessageID   int64  `json:"message_id"`
+	MemberID    string `json:"member_id"`
+	Emoji       string `json:"emoji"`
+	DisplayName string `json:"display_name"`
+}
+
+func (q *Queries) ListChatReactions(ctx context.Context, messageIds []int64) ([]ListChatReactionsRow, error) {
+	query := listChatReactions
+	var queryParams []interface{}
+	if len(messageIds) > 0 {
+		for _, v := range messageIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:message_ids*/?", strings.Repeat(",?", len(messageIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:message_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChatReactionsRow{}
+	for rows.Next() {
+		var i ListChatReactionsRow
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.MemberID,
+			&i.Emoji,
+			&i.DisplayName,
 		); err != nil {
 			return nil, err
 		}
@@ -345,5 +489,35 @@ type MarkMentionSeenParams struct {
 
 func (q *Queries) MarkMentionSeen(ctx context.Context, arg MarkMentionSeenParams) error {
 	_, err := q.db.ExecContext(ctx, markMentionSeen, arg.MessageID, arg.MemberID)
+	return err
+}
+
+const removeChatReaction = `-- name: RemoveChatReaction :exec
+DELETE FROM chat_reactions WHERE message_id = ? AND member_id = ? AND emoji = ?
+`
+
+type RemoveChatReactionParams struct {
+	MessageID int64  `json:"message_id"`
+	MemberID  string `json:"member_id"`
+	Emoji     string `json:"emoji"`
+}
+
+func (q *Queries) RemoveChatReaction(ctx context.Context, arg RemoveChatReactionParams) error {
+	_, err := q.db.ExecContext(ctx, removeChatReaction, arg.MessageID, arg.MemberID, arg.Emoji)
+	return err
+}
+
+const updateChatMessage = `-- name: UpdateChatMessage :exec
+UPDATE chat_messages SET body = ?, edited_at = ? WHERE id = ?
+`
+
+type UpdateChatMessageParams struct {
+	Body     string         `json:"body"`
+	EditedAt sql.NullString `json:"edited_at"`
+	ID       int64          `json:"id"`
+}
+
+func (q *Queries) UpdateChatMessage(ctx context.Context, arg UpdateChatMessageParams) error {
+	_, err := q.db.ExecContext(ctx, updateChatMessage, arg.Body, arg.EditedAt, arg.ID)
 	return err
 }

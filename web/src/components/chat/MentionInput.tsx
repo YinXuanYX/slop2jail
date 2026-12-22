@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import { matchMembers, mentionQuery, splitMentions } from '../../lib/mentions';
@@ -13,13 +13,17 @@ interface MentionInputProps {
   onSubmit: () => void;
   onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
   members: ChatMention[];
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  /** Escape, while no member list is open. */
+  onCancel: () => void;
+  /** Arrow up in an empty box. */
+  onEditLast: () => void;
 }
 
 /** The message box. Typing "@" opens a list of members, and finished tags light up in the text. */
-export function MentionInput({ value, onChange, onSubmit, onPaste, members }: MentionInputProps) {
+export function MentionInput({ value, onChange, onSubmit, onPaste, members, inputRef, onCancel, onEditLast }: MentionInputProps) {
   const { effectiveMotion } = useApp();
   const listId = useId();
-  const inputRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
   /** Where the caret goes once the picked name is in the text. */
   const caretRef = useRef<number | null>(null);
@@ -53,7 +57,7 @@ export function MentionInput({ value, onChange, onSubmit, onPaste, members }: Me
     const tags = mirrorRef.current!.querySelectorAll<HTMLElement>('mark[data-fresh]');
     const tag = tags[tags.length - 1];
     if (tag) burst(tag, effectiveMotion, 8);
-  }, [value, effectiveMotion]);
+  }, [value, effectiveMotion, inputRef]);
 
   const [freshTag, setFreshTag] = useState<number | null>(null);
 
@@ -179,6 +183,11 @@ export function MentionInput({ value, onChange, onSubmit, onPaste, members }: Me
               setClosedAt(typing!.start);
               return;
             }
+          }
+          if (event.key === 'Escape') onCancel();
+          if (event.key === 'ArrowUp' && value === '') {
+            event.preventDefault();
+            onEditLast();
           }
           if (event.key !== 'Enter' || event.shiftKey) return;
           event.preventDefault();

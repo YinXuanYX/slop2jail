@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -45,6 +47,52 @@ func findMentions(body string, members []sqlcdb.ListMentionableMembersRow) []sql
 		}
 	}
 	return found
+}
+
+// syncMentions makes the stored tags of a message match its text and the message it replies to, whose author
+// counts as tagged. It returns the members who were not tagged before. Tagging yourself does nothing.
+func syncMentions(ctx context.Context, q *sqlcdb.Queries, messageID int64, authorID, body string, replyTo sql.NullInt64) (added []string, err error) {
+	members, err := q.ListMentionableMembers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var wanted []string
+	for _, m := range findMentions(body, members) {
+		wanted = append(wanted, m.ID)
+	}
+	if replyTo.Valid {
+		original, err := q.GetChatMessage(ctx, replyTo.Int64)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		active := slices.ContainsFunc(members, func(m sqlcdb.ListMentionableMembersRow) bool { return m.ID == original.MemberID })
+		if active && !slices.Contains(wanted, original.MemberID) {
+			wanted = append(wanted, original.MemberID)
+		}
+	}
+	rows, err := q.ListChatMentions(ctx, []int64{messageID})
+	if err != nil {
+		return nil, err
+	}
+	var stored []string
+	for _, m := range rows {
+		stored = append(stored, m.MemberID)
+		if !slices.Contains(wanted, m.MemberID) {
+			if err := q.DeleteChatMention(ctx, sqlcdb.DeleteChatMentionParams{MessageID: messageID, MemberID: m.MemberID}); err != nil {
+				return nil, err
+			}
+		}
+	}
+	for _, id := range wanted {
+		if id == authorID || slices.Contains(stored, id) {
+			continue
+		}
+		if err := q.CreateChatMention(ctx, sqlcdb.CreateChatMentionParams{MessageID: messageID, MemberID: id}); err != nil {
+			return nil, err
+		}
+		added = append(added, id)
+	}
+	return added, nil
 }
 
 func (s *Server) chatMentions(ctx context.Context, viewerID string, messageIDs ...int64) (map[int64][]chatMentionView, error) {
@@ -92,13 +140,10 @@ func (s *Server) handleUnseenMentions(w http.ResponseWriter, r *http.Request) {
 	}
 	var latest *chatMessageView
 	if len(ids) > 0 {
-		page, _, err := s.chatPage(r.Context(), u.MemberID, ids[len(ids)-1]+1, 1)
-		if err != nil {
+		latest, err = s.chatMessage(r.Context(), u.MemberID, ids[len(ids)-1])
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			writeError(w, http.StatusInternalServerError, "failed to load mentions")
 			return
-		}
-		if len(page) > 0 {
-			latest = &page[0]
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ids": ids, "latest": latest})

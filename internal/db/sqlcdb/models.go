@@ -52,10 +52,18 @@ type ChatMention struct {
 }
 
 type ChatMessage struct {
-	ID        int64  `json:"id"`
+	ID        int64          `json:"id"`
+	MemberID  string         `json:"member_id"`
+	Body      string         `json:"body"`
+	CreatedAt string         `json:"created_at"`
+	ReplyTo   sql.NullInt64  `json:"reply_to"`
+	EditedAt  sql.NullString `json:"edited_at"`
+}
+
+type ChatReaction struct {
+	MessageID int64  `json:"message_id"`
 	MemberID  string `json:"member_id"`
-	Body      string `json:"body"`
-	CreatedAt string `json:"created_at"`
+	Emoji     string `json:"emoji"`
 }
 
 type DiscussionComment struct {

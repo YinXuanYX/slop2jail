@@ -7,6 +7,8 @@ import { burst } from '../../lib/tagEffects';
 import type { ChatMessage } from '../../types/facet';
 import { MessageText } from './MessageText';
 
+const attachmentNames = (message: ChatMessage) => message.attachments.map((a) => a.name).join(', ');
+
 const SHOWN_MS = 8000;
 
 const watchVisibility = (onChange: () => void) => {
@@ -90,11 +92,11 @@ function PaperTag({ message, onClose }: { message: ChatMessage; onClose: () => v
               animate={{ scale: 1, opacity: 1 }}
               transition={{ delay: 0.5, type: 'spring', stiffness: 700, damping: 24 }}
             >
-              tagged you
+              {message.replyTo?.author?.isMine ? 'replied to you' : 'tagged you'}
             </motion.span>
           </span>
           <span className="mt-1 line-clamp-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
-            <MessageText message={message} />
+            {message.body ? <MessageText message={message} /> : attachmentNames(message)}
           </span>
         </span>
       </button>
