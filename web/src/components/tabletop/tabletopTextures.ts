@@ -1,5 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import type { Palette, StudioStats } from './tabletopConfig';
+import { ATTRIBUTES } from '../../lib/attributes';
+import { portraitImage } from './deskPortrait';
+import type { DeskPerson, Palette, StudioStats } from './tabletopConfig';
 
 type Pen = CanvasRenderingContext2D;
 
@@ -120,11 +122,25 @@ export function emblem(c: Pen, x: number, y: number, r: number, p: Palette) {
   pentagon(c, x, y, r * 0.1, p.accent, true);
 }
 
-function portrait(c: Pen, x: number, y: number, r: number, color: string) {
+/** Shrinks the type until the text fits, so long names stay on the card. */
+function fitText(c: Pen, value: string, x: number, y: number, size: number, color: string, width: number) {
+  c.font = 'bold ' + size + 'px Arial, sans-serif';
+  text(c, value, x, y, Math.min(size, Math.floor(size * width / c.measureText(value).width)), color);
+}
+
+function portrait(c: Pen, x: number, y: number, r: number, color: string, image?: HTMLImageElement) {
   c.save();
   c.beginPath();
   c.arc(x, y, r, 0, Math.PI * 2);
   c.clip();
+  if (image) {
+    // Cover the circle without stretching the picture.
+    const scale = 2 * r / Math.min(image.naturalWidth, image.naturalHeight);
+    const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    c.drawImage(image, x - w / 2, y - h / 2, w, h);
+    c.restore();
+    return;
+  }
   c.fillStyle = color + '33';
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
   c.beginPath();
@@ -137,22 +153,27 @@ function portrait(c: Pen, x: number, y: number, r: number, color: string) {
   c.restore();
 }
 
-export function fighter(color: string, side: string) {
-  return texture(384, 512, c => {
-    const g = c.createLinearGradient(0, 0, 390, 512);
-    g.addColorStop(0, color);
-    g.addColorStop(1, '#141428');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 384, 512);
-    c.fillStyle = '#111626bb';
-    c.fillRect(10, 10, 364, 492);
-    c.strokeStyle = color + '35';
-    c.lineWidth = 5;
-    for (let i = 0; i < 35; i++) line(c, 0, i * 27, 384, i * 27 - 384);
-    portrait(c, 192, 204, 128, color);
-    text(c, side, 30, 448, 66, color, true);
+function paintFighter(c: Pen, color: string, side: string, person?: DeskPerson, image?: HTMLImageElement) {
+  const g = c.createLinearGradient(0, 0, 390, 512);
+  g.addColorStop(0, color);
+  g.addColorStop(1, '#141428');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 384, 512);
+  c.fillStyle = '#111626bb';
+  c.fillRect(10, 10, 364, 492);
+  c.strokeStyle = color + '35';
+  c.lineWidth = 5;
+  for (let i = 0; i < 35; i++) line(c, 0, i * 27, 384, i * 27 - 384);
+  portrait(c, 192, 168, 128, color, image);
+  if (person) fitText(c, person.displayName, 30, 340, 46, '#ffffff', 324);
+  text(c, side, 30, 440, 66, color, true);
+  ATTRIBUTES.forEach(({ key }, i) => {
+    const x = 128 + i * 47;
+    c.fillStyle = color + '40';
+    c.fillRect(x, 388, 34, 92);
+    const height = 0.92 * (person?.stats[key] ?? 0);
     c.fillStyle = color;
-    for (let i = 0; i < 10; i++) c.fillRect(156 + i * 19, 424, 11, 41);
+    c.fillRect(x, 480 - height, 34, height);
   });
 }
 
@@ -181,11 +202,52 @@ export function adminBadge(color: string) {
   });
 }
 
-// Repaint just the two displays on live updates, preserving camera and interaction state.
+// Repaint just the printed displays on live updates, preserving camera and interaction state.
 export function displays(p: Palette) {
   const screen = texture(1024, 576, () => {});
   const roster = texture(512, 640, () => {});
-  function update(data: StudioStats | null) {
+  const fighters = [texture(384, 512, () => {}), texture(384, 512, () => {})];
+  let shown: Partial<StudioStats> | null = null;
+
+  function paintPeople(count: string, people: DeskPerson[], images: (HTMLImageElement | undefined)[]) {
+    fighters.forEach((map, i) => {
+      paintFighter(map.image.getContext('2d')!, i ? p.secondary : p.accent, 'AB'[i], people[i], images[i]);
+      map.needsUpdate = true;
+    });
+
+    const card = roster.image.getContext('2d')!;
+    const person = people.at(0);
+    card.fillStyle = '#eeeadd';
+    card.fillRect(0, 0, 512, 640);
+    text(card, 'ROSTER', 43, 77, 54, '#232437', true);
+    text(card, count, 310, 76, count.length > 3 ? 45 : 68, '#232437', true);
+    card.fillStyle = '#272636';
+    card.fillRect(43, 132, 426, 6);
+    portrait(card, 146, 278, 103, '#414453', images[0]);
+    card.lineWidth = 5;
+    for (const radius of [35, 70, 105]) pentagon(card, 372, 285, radius, '#9698ad');
+    if (person) {
+      card.beginPath();
+      ATTRIBUTES.forEach(({ key }, i) => {
+        const r = 1.05 * (person.stats[key] ?? 0);
+        const angle = Math.PI * 0.4 * i;
+        card.lineTo(372 + r * Math.sin(angle), 285 - r * Math.cos(angle));
+      });
+      card.closePath();
+      card.fillStyle = p.secondary + 'bf';
+      card.fill();
+      fitText(card, person.displayName, 43, 440, 58, '#232437', 426);
+    }
+    ATTRIBUTES.forEach(({ key, shortLabel }, i) => {
+      const x = 43 + i * 87;
+      text(card, person?.stats[key]?.toFixed(0) ?? '—', x, 525, 50, '#232437', true);
+      text(card, shortLabel, x, 578, 21, '#5a5966');
+    });
+    roster.needsUpdate = true;
+  }
+
+  function update(data: Partial<StudioStats> | null, redraw?: () => void) {
+    shown = data;
     const summary = data?.summary;
     const count = summary ? String(summary.totalProfiles).padStart(2, '0') : '—';
     const rated = summary ? summary.myRatedCount + ' / ' + summary.eligibleCount : '— / —';
@@ -214,25 +276,15 @@ export function displays(p: Palette) {
     }
     screen.needsUpdate = true;
 
-    const card = roster.image.getContext('2d')!;
-    card.fillStyle = '#eeeadd';
-    card.fillRect(0, 0, 512, 640);
-    text(card, 'ROSTER', 43, 77, 54, '#232437', true);
-    text(card, count, 310, 76, count.length > 3 ? 45 : 68, '#232437', true);
-    card.fillStyle = '#272636';
-    card.fillRect(43, 132, 426, 6);
-    portrait(card, 156, 321, 119, '#414453');
-    card.lineWidth = 5;
-    for (const radius of [35, 70, 105]) pentagon(card, 372, 328, radius, '#9698ad');
-    card.fillStyle = p.secondary + 'bf';
-    card.fill(new Path2D('M372 232 L434 306 L425 401 L346 369 L283 298 Z'));
-    for (let i = 0; i < 48; i++) {
-      card.fillStyle = '#30313d';
-      card.fillRect(45 + i * 6, 508, 2 + i % 4, 70);
-    }
-    pentagon(card, 424, 542, 42, '#30313d', true);
-    roster.needsUpdate = true;
+    const people = data?.people ?? [];
+    paintPeople(count, people, []);
+    if (people.length === 0) return;
+    void Promise.all(people.slice(0, 2).map(portraitImage)).then((images) => {
+      if (shown !== data) return;
+      paintPeople(count, people, images);
+      redraw?.();
+    });
   }
   update(null);
-  return { screen, roster, update };
+  return { screen, roster, fighters, update };
 }

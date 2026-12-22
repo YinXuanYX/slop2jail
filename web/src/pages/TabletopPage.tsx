@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Home, LampDesk, LogOut, Move, PackageOpen, Plus, RotateCcw, Sun, WifiOff } from 'lucide-react';
+import { ArrowRight, Home, LampDesk, LogOut, MessagesSquare, Move, PackageOpen, Plus, RotateCcw, Sun, WifiOff } from 'lucide-react';
 import { FacetLogo } from '../components/FacetLogo';
-import { useApp } from '../context/AppContext';
+import { UnreadDot } from '../components/Layout';
+import { changesRoster, useApp } from '../context/AppContext';
 import { apiFetch } from '../lib/api';
-import { destinations, statFor, type StudioStats, type Target } from '../components/tabletop/tabletopConfig';
+import { deskStats, destinations, statFor, type StudioStats, type Target } from '../components/tabletop/tabletopConfig';
+import type { HomeData } from './HomePage';
 import type { TabletopScene } from '../components/tabletop/tabletopScene';
 import '../components/tabletop/tabletop.css';
 
 export function TabletopPage() {
-  const { member, preferences, effectiveMotion, isOnline, sseConnected, subscribeLive, quickAddOpen,
+  const { member, preferences, effectiveMotion, isOnline, sseConnected, subscribeLive, chatUnread, quickAddOpen,
     setQuickAddOpen, logout } = useApp();
   const navigate = useNavigate();
   const admin = member?.role === 'admin';
@@ -31,14 +33,14 @@ export function TabletopPage() {
       request?.abort();
       const controller = request = new AbortController();
       try {
-        const data = await apiFetch<StudioStats>('/api/home', { signal: controller.signal });
-        if (!controller.signal.aborted) setStats(data);
+        const data = await apiFetch<HomeData>('/api/home', { signal: controller.signal });
+        if (!controller.signal.aborted) setStats(deskStats(data));
       } catch {
         // Keep the last good counts while offline. Navigation remains available.
       }
     }
     void refresh();
-    const unsubscribe = subscribeLive(refresh);
+    const unsubscribe = subscribeLive(ev => { if (changesRoster(ev)) void refresh(); });
     return () => {
       request?.abort();
       unsubscribe();
@@ -114,6 +116,9 @@ export function TabletopPage() {
           )}
           <Link className="desk-action" to="/dashboard" aria-label="Dashboard">
             <Home /><span>Dashboard</span>
+          </Link>
+          <Link className="desk-action" to="/chat" aria-label={chatUnread ? 'Chat, unread messages' : 'Chat'}>
+            <span className="desk-icon"><MessagesSquare />{chatUnread && <UnreadDot />}</span><span>Chat</span>
           </Link>
           <Link className="desk-action" to="/gacha" aria-label="Gacha Packs">
             <PackageOpen /><span>Gacha</span>

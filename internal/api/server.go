@@ -26,6 +26,7 @@ type Server struct {
 	Hub       *sse.Hub
 	LoginLim  *auth.RateLimiter
 	InviteLim *auth.RateLimiter
+	ChatLim   *auth.RateLimiter
 	Router    chi.Router
 }
 
@@ -37,6 +38,7 @@ func NewServer(cfg config.Config, store *db.Store, uploadStore *uploads.Store, h
 		Hub:       hub,
 		LoginLim:  auth.NewRateLimiter(15, 5*time.Minute),
 		InviteLim: auth.NewRateLimiter(10, 10*time.Minute),
+		ChatLim:   auth.NewRateLimiter(20, 30*time.Second),
 	}
 	s.Router = s.buildRouter()
 	return s
@@ -92,9 +94,15 @@ func (s *Server) buildRouter() chi.Router {
 		r.Get("/api/gacha/history", s.handleGachaHistory)
 		r.Get("/api/gacha/collection", s.handleGachaCollection)
 
-		// Personal Tier List
+		// Shared tier list, edited one card at a time so members never overwrite each other's moves
 		r.Get("/api/tiers", s.handleGetTiers)
-		r.Put("/api/tiers", s.handleSaveTiers)
+		r.Put("/api/tiers/{profileId}", s.handlePlaceInTier)
+		r.Delete("/api/tiers/{profileId}", s.handleRemoveFromTier)
+
+		// Group chat
+		r.Get("/api/chat", s.handleListChat)
+		r.Post("/api/chat", s.handleSendChat)
+		r.Delete("/api/chat/{messageId}", s.handleDeleteChat)
 
 		// Profiles
 		r.Get("/api/profiles", s.handleListProfiles)

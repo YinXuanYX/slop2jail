@@ -298,11 +298,17 @@ export function VersusPage() {
     [profiles],
   );
 
+  const objectStats = useMemo(
+    () => ({ people: profiles.map(({ scores, ...profile }) => ({ ...profile, stats: scores })) }),
+    [profiles],
+  );
+
   return (
     <div className="space-y-10">
       <PageHeader
         title="Versus"
         object="/versus"
+        objectStats={objectStats}
         description={
           <>
             Stand two to four people next to each other and see who takes each attribute.

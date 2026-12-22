@@ -8,7 +8,7 @@ interface PageHeaderProps {
   actions?: ReactNode;
   /** The prop on the desk this page was opened from. */
   object?: Target;
-  objectStats?: StudioStats | null;
+  objectStats?: Partial<StudioStats> | null;
   children?: ReactNode;
 }
 

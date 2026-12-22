@@ -299,7 +299,7 @@ export function createTabletop(options: Options) {
     return {
       dispose, highlight, activate,
       update(data: Parameters<typeof artifacts.update>[0]) {
-        artifacts.update(data);
+        artifacts.update(data, requestFrame);
         labelsDirty = true;
         requestFrame();
       },

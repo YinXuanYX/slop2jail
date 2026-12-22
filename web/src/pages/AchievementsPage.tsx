@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Lock, RefreshCw } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
-import { useApp } from '../context/AppContext';
+import { changesRoster, useApp } from '../context/AppContext';
 import { Medal } from '../components/studio/Medal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatusBanner } from '../components/ui/StatusBanner';
@@ -70,8 +70,8 @@ export function AchievementsPage() {
   useEffect(() => {
     const controller = new AbortController();
     void loadAchievements(controller.signal);
-    const unsubscribe = subscribeLive(() => {
-      void loadAchievements();
+    const unsubscribe = subscribeLive((ev) => {
+      if (changesRoster(ev)) void loadAchievements();
     });
     return () => {
       controller.abort();

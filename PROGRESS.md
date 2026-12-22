@@ -12,7 +12,7 @@
 | M1 | SQLite schema (18 tables), embedded migrations, sqlc, Argon2id auth, invites, CSRF, rate limit, profiles, strict 0..100 ratings, revisions, uploads + Go tests | Done |
 | M2 | Reviews, discussion, moderation, duplicate merge (conflict preview + explicit resolution + self-rating recheck), Home/People/Leaderboard/Versus/Tiers/Random/Badges, SSE + Go tests | Done |
 | M3 | Visual system (`#101015` / `#D1FF65` / `#B29AFF`, self-hosted Space Grotesk/Inter/JetBrains Mono), 4 themes + auto-contrast custom accent, motion modes, custom SVG live radar, deterministic faceted avatars, Quick Add, unset-first Rating Editor | Done |
-| M4 | All 8 product areas (Home, People with scroll/filter restore & multi-select, Profile sheet, Leaderboard with ties/movement/history/gated overall, Versus, Personal S–F Tier List with DnD + touch + keyboard Move menu, Random pack draw, Achievements, Admin, Settings, PWA) | Done |
+| M4 | All 8 product areas (Home, People with scroll/filter restore & multi-select, Profile sheet, Leaderboard with ties/movement/history/gated overall, Versus, shared S–F Tier List with DnD + touch + keyboard Move menu, Random pack draw, Achievements, Admin, Settings, PWA) | Done |
 | M5 | Go `embed` single binary, opt-in demo seed, Playwright E2E (2 simultaneous sessions, live SSE, anonymity, Blind Mode, offline draft preservation, 360/390/768/1440px responsive checks) & visual screenshot QA | Done |
 | M6 | 5,000-profile + 9-session scale benchmark, encrypted backup/restore to empty dir, Raspberry Pi `arm64`/`armv7` cross-compile (`CGO_ENABLED=0`), CI workflow & Pi operating guide | Done |
 

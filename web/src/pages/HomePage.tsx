@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { apiFetch } from '../lib/api';
-import { useApp } from '../context/AppContext';
+import { changesRoster, useApp } from '../context/AppContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { UnratedQueue } from '../components/dashboard/UnratedQueue';
@@ -78,8 +78,8 @@ export function HomePage() {
 
   useEffect(() => {
     void loadHome();
-    return subscribeLive(() => {
-      void loadHome();
+    return subscribeLive((ev) => {
+      if (changesRoster(ev)) void loadHome();
     });
   }, [loadHome, subscribeLive]);
 

@@ -157,8 +157,8 @@ export function createDeskObject(host: HTMLElement, id: Target, reduced: boolean
 
   return {
     canvas,
-    update(stats: StudioStats) {
-      props.update(stats);
+    update(stats: Partial<StudioStats>) {
+      props.update(stats, request);
       request();
     },
     setRolling(next: boolean) {

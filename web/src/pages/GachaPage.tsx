@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
-import { useApp } from '../context/AppContext';
+import { changesRoster, useApp } from '../context/AppContext';
 import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
@@ -204,7 +204,7 @@ function PityMeter({
 }
 
 export function GachaPage() {
-  const { toast, effectiveMotion } = useApp();
+  const { toast, effectiveMotion, subscribeLive } = useApp();
   const isReduced = effectiveMotion === 'reduced';
 
   const [bannerKey, setBannerKey] = useState<'featured' | 'standard'>('featured');
@@ -276,6 +276,17 @@ export function GachaPage() {
     if (subTab === 'collection') void loadCollection();
     if (subTab === 'history') void loadHistory(historyPage);
   }, [subTab, historyPage, loadCollection, loadHistory]);
+
+  // Card scores are live group averages, so a new rating anywhere changes them.
+  useEffect(
+    () =>
+      subscribeLive((ev) => {
+        if (!changesRoster(ev)) return;
+        void loadState();
+        if (subTab === 'collection') void loadCollection();
+      }),
+    [subscribeLive, subTab, loadState, loadCollection],
+  );
 
   const handlePull = async (count: 1 | 10) => {
     if (pulling || !state) return;

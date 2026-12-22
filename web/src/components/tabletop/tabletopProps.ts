@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { box, decal, disc, group, halo, lit, mesh, mount, outline, rod, surface, type Point } from './geometry';
-import { adminBadge, dieNumbers, displays, emblem, fighter, stamp, texture } from './tabletopTextures';
+import { adminBadge, dieNumbers, displays, emblem, stamp, texture } from './tabletopTextures';
 import type { Palette, Target } from './tabletopConfig';
 
 type Pose = (hover: number, time: number) => void;
@@ -199,7 +199,7 @@ export function buildArtifacts(scene: THREE.Scene, p: Palette, admin: boolean) {
       const card = group(holder);
       card.rotation.x = -0.47;
       box(card, side < 0 ? accent : violet, [1, 1.32, 0.09], [0, 0.68, 0]);
-      decal(card, fighter(side < 0 ? p.accent : p.secondary, side < 0 ? 'A' : 'B'),
+      decal(card, live.fighters[side < 0 ? 0 : 1],
         0.96, 1.28, [0, 0.68, 0.047]);
       return card;
     });

@@ -7,7 +7,6 @@ import {
   Check,
   Layers,
   Loader2,
-  RotateCcw,
   Search,
   X,
 } from 'lucide-react';
@@ -49,108 +48,26 @@ type SaveStatus =
   | { kind: 'saved' }
   | { kind: 'error'; message: string };
 
-interface TiersResponse {
-  tiers: Partial<TierMap>;
+interface Board {
+  tiers: TierMap;
+  /** The server returns at most 40 of these, filtered by the search box. */
   unplaced: TierCardItem[];
 }
+
+/** Changes made by anyone in the group that alter what this board shows. */
+const BOARD_EVENTS = new Set([
+  'tiers_updated',
+  'profile_created',
+  'profile_updated',
+  'profile_deleted',
+  'profile_merged',
+]);
 
 interface ActiveMoveLocation {
   item: TierCardItem;
   from: DropTarget;
   index: number;
   siblingCount: number;
-}
-
-function emptyTiers(): TierMap {
-  return { S: [], A: [], B: [], C: [], D: [], F: [] };
-}
-
-function normalizeTiers(raw?: Partial<TierMap>): TierMap {
-  return {
-    S: [...(raw?.S ?? [])],
-    A: [...(raw?.A ?? [])],
-    B: [...(raw?.B ?? [])],
-    C: [...(raw?.C ?? [])],
-    D: [...(raw?.D ?? [])],
-    F: [...(raw?.F ?? [])],
-  };
-}
-
-function cloneTiers(source: TierMap): TierMap {
-  return {
-    S: source.S.map((item) => ({ ...item })),
-    A: source.A.map((item) => ({ ...item })),
-    B: source.B.map((item) => ({ ...item })),
-    C: source.C.map((item) => ({ ...item })),
-    D: source.D.map((item) => ({ ...item })),
-    F: source.F.map((item) => ({ ...item })),
-  };
-}
-
-function cloneUnplaced(source: TierCardItem[]): TierCardItem[] {
-  return source.map((item) => ({ ...item }));
-}
-
-// The server only ever returns a bounded slice of the unplaced pool.
-const POOL_PAGE_CAP = 40;
-// Below this many locally-known unplaced cards we may still be missing server-side cards.
-const POOL_REFILL_THRESHOLD = 8;
-
-function collectPlacedIds(map: TierMap): Set<string> {
-  const ids = new Set<string>();
-  for (const spec of TIER_SPECS) {
-    for (const item of map[spec.letter]) {
-      ids.add(item.profileId);
-    }
-  }
-  return ids;
-}
-
-function matchesPoolQuery(item: TierCardItem, query: string): boolean {
-  const trimmed = query.trim().toLowerCase();
-  if (!trimmed) return true;
-  return (
-    item.displayName.toLowerCase().includes(trimmed) ||
-    item.nickname.toLowerCase().includes(trimmed)
-  );
-}
-
-function mergeServerUnplaced(
-  res: TiersResponse,
-  localTiers: TierMap,
-  query: string,
-): TierCardItem[] {
-  const placedIds = collectPlacedIds(localTiers);
-  const seen = new Set<string>();
-  const merged: TierCardItem[] = [];
-
-  for (const spec of TIER_SPECS) {
-    for (const item of res.tiers?.[spec.letter] ?? []) {
-      if (!placedIds.has(item.profileId) && !seen.has(item.profileId) && matchesPoolQuery(item, query)) {
-        seen.add(item.profileId);
-        merged.push({ ...item, tier: undefined, position: undefined });
-      }
-    }
-  }
-
-  for (const item of res.unplaced ?? []) {
-    if (!placedIds.has(item.profileId) && !seen.has(item.profileId)) {
-      seen.add(item.profileId);
-      merged.push(item);
-    }
-  }
-
-  return merged;
-}
-
-function serializePlacements(map: TierMap) {
-  const placements: { profileId: string; tier: TierLetter; position: number }[] = [];
-  for (const spec of TIER_SPECS) {
-    map[spec.letter].forEach((card, position) => {
-      placements.push({ profileId: card.profileId, tier: spec.letter, position });
-    });
-  }
-  return placements;
 }
 
 function useIsCompactViewport(): boolean {
@@ -173,7 +90,6 @@ interface UnplacedPoolContentProps {
   query: string;
   onQueryChange: (next: string) => void;
   searching: boolean;
-  refilling?: boolean;
   error: string | null;
   onRetrySearch: () => void;
   onPlace: (item: TierCardItem) => void;
@@ -187,7 +103,6 @@ function UnplacedPoolContent({
   query,
   onQueryChange,
   searching,
-  refilling = false,
   error,
   onRetrySearch,
   onPlace,
@@ -245,16 +160,12 @@ function UnplacedPoolContent({
           <p className="text-base font-bold">
             {query.trim()
               ? 'No matching unplaced profiles'
-              : refilling
-                ? 'Checking for more unplaced profiles...'
-                : 'Everyone is placed'}
+              : 'Everyone is placed'}
           </p>
           <p className="mt-1 text-sm text-[var(--facet-text-muted)]">
             {query.trim()
               ? 'Try another name or clear your search filter.'
-              : refilling
-                ? 'The pool is refilling from the server.'
-                : 'Remove a profile from any tier to return it here.'}
+              : 'Remove a profile from any tier to return it here.'}
           </p>
           {query.trim() && (
             <button
@@ -313,17 +224,13 @@ function UnplacedPoolContent({
 }
 
 export function TierListPage() {
-  const { effectiveMotion } = useApp();
+  const { effectiveMotion, subscribeLive, sseConnected } = useApp();
   const isCompactViewport = useIsCompactViewport();
 
-  const [tiers, setTiers] = useState<TierMap>(emptyTiers);
-  const [unplaced, setUnplaced] = useState<TierCardItem[]>([]);
+  const [board, setBoard] = useState<Board | null>(null);
   const [poolQuery, setPoolQuery] = useState('');
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [initialError, setInitialError] = useState<string | null>(null);
   const [poolSearching, setPoolSearching] = useState(false);
-  const [poolRefilling, setPoolRefilling] = useState(false);
-  const [poolError, setPoolError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ kind: 'idle' });
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverDest, setDragOverDest] = useState<DropTarget | null>(null);
@@ -333,313 +240,162 @@ export function TierListPage() {
   } | null>(null);
   const [mobilePoolOpen, setMobilePoolOpen] = useState(false);
 
-  const mountedRef = useRef(true);
-  const hasLoadedRef = useRef(false);
-  const latestTiersRef = useRef<TierMap>(emptyTiers());
-  const latestUnplacedRef = useRef<TierCardItem[]>([]);
-  const committedTiersRef = useRef<TierMap>(emptyTiers());
-  const committedUnplacedRef = useRef<TierCardItem[]>([]);
-  // True while the last server response was capped, so the pool may hold more cards.
-  const hitPoolCapRef = useRef(false);
-  const refillAbortRef = useRef<AbortController | null>(null);
-  const poolQueryRef = useRef('');
-  const searchAbortRef = useRef<AbortController | null>(null);
-  const pendingSaveRef = useRef<{ tiers: TierMap; unplaced: TierCardItem[]; gen: number } | null>(null);
-  const saveLoopRunningRef = useRef(false);
-  const saveGenRef = useRef(0);
+  const boardRef = useRef<Board | null>(null);
+  const serverBoardRef = useRef<Board | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const unsavedRef = useRef(0);
+  const saveErrorRef = useRef<string | null>(null);
+  const draggingRef = useRef(false);
 
-  useEffect(() => {
-    poolQueryRef.current = poolQuery;
-  }, [poolQuery]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      searchAbortRef.current?.abort();
-      refillAbortRef.current?.abort();
-    };
+  const showBoard = useCallback((next: Board | null) => {
+    boardRef.current = next;
+    setBoard(next);
   }, []);
 
-  const fetchBoard = useCallback(async (query: string, mode: 'initial' | 'pool') => {
-    searchAbortRef.current?.abort();
-    const controller = new AbortController();
-    searchAbortRef.current = controller;
-
-    if (mode === 'initial') {
-      setInitialLoading(true);
-      setInitialError(null);
-    } else {
-      setPoolSearching(true);
-      setPoolError(null);
-    }
-
+  const loadBoard = useCallback(async () => {
+    requestRef.current?.abort();
+    const controller = (requestRef.current = new AbortController());
+    const query = poolQuery.trim();
     try {
-      const trimmed = query.trim();
-      const url = `/api/tiers${trimmed ? `?q=${encodeURIComponent(trimmed)}` : ''}`;
-      const res = await apiFetch<TiersResponse>(url, { signal: controller.signal });
-      if (controller.signal.aborted || !mountedRef.current) return;
-
-      hitPoolCapRef.current = (res.unplaced ?? []).length >= POOL_PAGE_CAP;
-
-      if (mode === 'initial') {
-        const nextTiers = normalizeTiers(res.tiers);
-        const nextUnplaced = mergeServerUnplaced(res, nextTiers, trimmed);
-        committedTiersRef.current = cloneTiers(nextTiers);
-        committedUnplacedRef.current = cloneUnplaced(nextUnplaced);
-        latestTiersRef.current = cloneTiers(nextTiers);
-        latestUnplacedRef.current = nextUnplaced;
-        hasLoadedRef.current = true;
-        setTiers(nextTiers);
-        setUnplaced(nextUnplaced);
-        setInitialError(null);
-      } else {
-        const mergedUnplaced = mergeServerUnplaced(res, latestTiersRef.current, trimmed);
-        latestUnplacedRef.current = mergedUnplaced;
-        setUnplaced(mergedUnplaced);
-        setPoolError(null);
-      }
-    } catch (err: unknown) {
-      if (controller.signal.aborted || !mountedRef.current) return;
-      const message = err instanceof ApiError ? err.message : 'Could not load tier list.';
-      if (mode === 'initial') {
-        setInitialError(message);
-      } else {
-        setPoolError(message);
-      }
+      const res = await apiFetch<Board>(`/api/tiers${query ? `?q=${encodeURIComponent(query)}` : ''}`, {
+        signal: controller.signal,
+      });
+      // A card in hand or a move still being saved is newer than this response. Both reload when they finish.
+      if (controller.signal.aborted || unsavedRef.current > 0 || draggingRef.current) return;
+      serverBoardRef.current = res;
+      showBoard(res);
+      setLoadError(null);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setLoadError(err instanceof ApiError ? err.message : 'Could not load the tier list.');
     } finally {
-      if (!controller.signal.aborted && mountedRef.current) {
-        if (mode === 'initial') setInitialLoading(false);
-        else setPoolSearching(false);
-      }
+      if (!controller.signal.aborted) setPoolSearching(false);
     }
-  }, []);
+  }, [poolQuery, showBoard]);
 
+  const loadBoardRef = useRef(loadBoard);
   useEffect(() => {
-    if (!hasLoadedRef.current) {
-      void fetchBoard(poolQuery, 'initial');
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void fetchBoard(poolQuery, 'pool');
-    }, 160);
+    loadBoardRef.current = loadBoard;
+  }, [loadBoard]);
+
+  // Reruns when the live connection returns, to pick up moves made while it was down.
+  useEffect(() => {
+    setPoolSearching(true);
+    const timer = window.setTimeout(() => void loadBoard(), poolQuery ? 160 : 0);
     return () => window.clearTimeout(timer);
-  }, [fetchBoard, poolQuery]);
+  }, [loadBoard, poolQuery, sseConnected]);
 
-  // Quiet background pool refill: pulls the next server slice without touching tier edits.
-  const refillPool = useCallback(async () => {
-    refillAbortRef.current?.abort();
-    const controller = new AbortController();
-    refillAbortRef.current = controller;
-    const genAtStart = saveGenRef.current;
-    const trimmed = poolQueryRef.current.trim();
+  useEffect(() => () => requestRef.current?.abort(), []);
 
-    if (mountedRef.current) setPoolRefilling(true);
-    try {
-      const url = `/api/tiers${trimmed ? `?q=${encodeURIComponent(trimmed)}` : ''}`;
-      const res = await apiFetch<TiersResponse>(url, { signal: controller.signal });
-      if (controller.signal.aborted || !mountedRef.current) return;
-
-      hitPoolCapRef.current = (res.unplaced ?? []).length >= POOL_PAGE_CAP;
-      // Newer edits landed while we were fetching — never clobber them.
-      if (saveGenRef.current !== genAtStart) return;
-
-      const merged = mergeServerUnplaced(res, latestTiersRef.current, trimmed);
-      latestUnplacedRef.current = merged;
-      setUnplaced(merged);
-    } catch {
-      // Quiet refill: keep the current pool and let the user retry via search if needed.
-    } finally {
-      if (!controller.signal.aborted && mountedRef.current) {
-        setPoolRefilling(false);
-      }
-      if (refillAbortRef.current === controller) {
-        refillAbortRef.current = null;
-      }
-    }
-  }, []);
-
-  const flushSaveQueue = useCallback(async () => {
-    if (saveLoopRunningRef.current) return;
-    saveLoopRunningRef.current = true;
-
-    try {
-      while (pendingSaveRef.current) {
-        const job = pendingSaveRef.current;
-        pendingSaveRef.current = null;
-        if (mountedRef.current) {
-          setSaveStatus({ kind: 'saving' });
-        }
-
-        try {
-          await apiFetch('/api/tiers', {
-            method: 'PUT',
-            body: JSON.stringify({ placements: serializePlacements(job.tiers) }),
-          });
-          committedTiersRef.current = cloneTiers(job.tiers);
-          committedUnplacedRef.current = cloneUnplaced(job.unplaced);
-          if (!pendingSaveRef.current && mountedRef.current && job.gen === saveGenRef.current) {
-            setSaveStatus({ kind: 'saved' });
-          }
-          // The pool was capped and we have drained it locally: pull the next slice
-          // instead of telling the user everyone is placed.
-          if (
-            !pendingSaveRef.current &&
-            hitPoolCapRef.current &&
-            latestUnplacedRef.current.length < POOL_REFILL_THRESHOLD
-          ) {
-            void refillPool();
-          }
-        } catch (err: unknown) {
-          if (pendingSaveRef.current) {
-            continue;
-          }
-          if (mountedRef.current && job.gen === saveGenRef.current) {
-            const message =
-              err instanceof ApiError
-                ? err.message
-                : 'Could not save tier placements. Retry or discard unsaved changes.';
-            setSaveStatus({ kind: 'error', message });
-          }
-          break;
-        }
-      }
-    } finally {
-      saveLoopRunningRef.current = false;
-      if (pendingSaveRef.current) {
-        void flushSaveQueue();
-      }
-    }
-  }, [refillPool]);
-
-  const enqueueSave = useCallback(
-    (nextTiers: TierMap) => {
-      const gen = ++saveGenRef.current;
-      pendingSaveRef.current = {
-        tiers: cloneTiers(nextTiers),
-        unplaced: cloneUnplaced(latestUnplacedRef.current),
-        gen,
-      };
-      setSaveStatus({ kind: 'saving' });
-      void flushSaveQueue();
-    },
-    [flushSaveQueue],
+  useEffect(
+    () =>
+      subscribeLive((ev) => {
+        if (BOARD_EVENTS.has(ev.type)) void loadBoardRef.current();
+      }),
+    [subscribeLive],
   );
 
-  const retrySave = useCallback(() => {
-    enqueueSave(latestTiersRef.current);
-  }, [enqueueSave]);
+  const queueSave = useCallback(
+    (profileId: string, init: RequestInit) => {
+      unsavedRef.current += 1;
+      setSaveStatus({ kind: 'saving' });
+      saveQueueRef.current = saveQueueRef.current
+        .then(() => apiFetch(`/api/tiers/${encodeURIComponent(profileId)}`, init))
+        .catch((err: unknown) => {
+          saveErrorRef.current = err instanceof ApiError ? err.message : 'Try again in a moment.';
+        })
+        .then(() => {
+          unsavedRef.current -= 1;
+          if (unsavedRef.current > 0) return;
+          const message = saveErrorRef.current;
+          saveErrorRef.current = null;
+          if (message) showBoard(serverBoardRef.current);
+          setSaveStatus(message ? { kind: 'error', message } : { kind: 'saved' });
+          void loadBoardRef.current();
+        });
+    },
+    [showBoard],
+  );
 
-  const discardChanges = useCallback(() => {
-    pendingSaveRef.current = null;
-    saveGenRef.current += 1;
-    refillAbortRef.current?.abort();
-    refillAbortRef.current = null;
-    setPoolRefilling(false);
-    // Restore both halves synchronously so an offline discard can never drop or duplicate cards.
-    const restored = cloneTiers(committedTiersRef.current);
-    const restoredUnplaced = cloneUnplaced(committedUnplacedRef.current);
-    latestTiersRef.current = restored;
-    latestUnplacedRef.current = restoredUnplaced;
-    setTiers(restored);
-    setUnplaced(restoredUnplaced);
-    setSaveStatus({ kind: 'idle' });
-    setActiveMoveTarget(null);
-    void fetchBoard(poolQueryRef.current, 'pool');
-  }, [fetchBoard]);
+  const moveCard = useCallback(
+    (profileId: string, dest: DropTarget, position?: number) => {
+      const current = boardRef.current;
+      if (!current) return;
+      const card = [...Object.values(current.tiers).flat(), ...current.unplaced].find(
+        (item) => item.profileId === profileId,
+      );
+      if (!card) return;
+
+      const without = (items: TierCardItem[]) => items.filter((item) => item.profileId !== profileId);
+      const next: Board = {
+        tiers: {
+          S: without(current.tiers.S),
+          A: without(current.tiers.A),
+          B: without(current.tiers.B),
+          C: without(current.tiers.C),
+          D: without(current.tiers.D),
+          F: without(current.tiers.F),
+        },
+        unplaced: without(current.unplaced),
+      };
+      if (dest === 'unplaced') {
+        next.unplaced.unshift(card);
+        queueSave(profileId, { method: 'DELETE' });
+      } else {
+        const at = position ?? next.tiers[dest].length;
+        next.tiers[dest].splice(at, 0, card);
+        queueSave(profileId, { method: 'PUT', body: JSON.stringify({ tier: dest, position: at }) });
+      }
+      showBoard(next);
+    },
+    [queueSave, showBoard],
+  );
 
   const moveCardTo = useCallback(
     (profileId: string, dest: DropTarget) => {
-      const currTiers = latestTiersRef.current;
-      const currUnplaced = latestUnplacedRef.current;
-
-      let source: DropTarget | null = null;
-      let found: TierCardItem | null = null;
-
-      for (const spec of TIER_SPECS) {
-        const hit = currTiers[spec.letter].find((c) => c.profileId === profileId);
-        if (hit) {
-          source = spec.letter;
-          found = hit;
-          break;
-        }
-      }
-      if (!found) {
-        const hit = currUnplaced.find((c) => c.profileId === profileId);
-        if (hit) {
-          source = 'unplaced';
-          found = hit;
-        }
-      }
-
-      if (!found || source === dest) {
-        setActiveMoveTarget(null);
-        return;
-      }
-
-      const nextTiers = cloneTiers(currTiers);
-      let nextUnplaced = currUnplaced.filter((c) => c.profileId !== profileId);
-
-      if (source !== 'unplaced' && source !== null) {
-        nextTiers[source] = nextTiers[source].filter((c) => c.profileId !== profileId);
-      }
-
-      if (dest === 'unplaced') {
-        const returnedCard: TierCardItem = { ...found, tier: undefined, position: undefined };
-        if (matchesPoolQuery(returnedCard, poolQueryRef.current)) {
-          nextUnplaced = [returnedCard, ...nextUnplaced];
-        }
-      } else {
-        nextTiers[dest].push({ ...found, tier: dest, position: nextTiers[dest].length });
-      }
-
-      latestTiersRef.current = nextTiers;
-      latestUnplacedRef.current = nextUnplaced;
-      setTiers(nextTiers);
-      setUnplaced(nextUnplaced);
       setActiveMoveTarget(null);
-      enqueueSave(nextTiers);
+      const current = boardRef.current;
+      const destItems = dest === 'unplaced' ? current?.unplaced : current?.tiers[dest];
+      if (destItems?.some((item) => item.profileId === profileId)) return;
+      moveCard(profileId, dest);
     },
-    [enqueueSave],
+    [moveCard],
   );
 
   const nudgeWithinTier = useCallback(
     (tier: TierLetter, profileId: string, delta: -1 | 1) => {
-      const currTiers = latestTiersRef.current;
-      const list = [...currTiers[tier]];
-      const idx = list.findIndex((c) => c.profileId === profileId);
-      const target = idx + delta;
-      if (idx < 0 || target < 0 || target >= list.length) return;
-
-      [list[idx], list[target]] = [list[target], list[idx]];
-      const nextTiers: TierMap = { ...cloneTiers(currTiers), [tier]: list };
-      latestTiersRef.current = nextTiers;
-      setTiers(nextTiers);
-      enqueueSave(nextTiers);
+      const items = boardRef.current?.tiers[tier] ?? [];
+      const index = items.findIndex((item) => item.profileId === profileId);
+      const target = index + delta;
+      if (index < 0 || target < 0 || target >= items.length) return;
+      moveCard(profileId, tier, target);
     },
-    [enqueueSave],
+    [moveCard],
   );
 
   const handleDragStart = useCallback((event: DragEvent<HTMLDivElement>, profileId: string) => {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', profileId);
+    draggingRef.current = true;
     setDraggingId(profileId);
   }, []);
 
   const handleDragEnd = useCallback(() => {
+    draggingRef.current = false;
     setDraggingId(null);
     setDragOverDest(null);
+    void loadBoardRef.current();
   }, []);
 
   const handleDropOnDest = useCallback(
     (event: DragEvent<HTMLElement>, dest: DropTarget) => {
       event.preventDefault();
       const pid = event.dataTransfer.getData('text/plain') || draggingId;
-      setDraggingId(null);
-      setDragOverDest(null);
+      handleDragEnd();
       if (pid) moveCardTo(pid, dest);
     },
-    [draggingId, moveCardTo],
+    [draggingId, handleDragEnd, moveCardTo],
   );
 
   const openMoveDialog = useCallback((item: TierCardItem) => {
@@ -648,7 +404,8 @@ export function TierListPage() {
   }, []);
 
   const activeMoveLocation = useMemo<ActiveMoveLocation | null>(() => {
-    if (!activeMoveTarget) return null;
+    if (!activeMoveTarget || !board) return null;
+    const { tiers, unplaced } = board;
     const { profileId, fallback } = activeMoveTarget;
     for (const spec of TIER_SPECS) {
       const idx = tiers[spec.letter].findIndex((c) => c.profileId === profileId);
@@ -668,12 +425,10 @@ export function TierListPage() {
       index: poolIdx,
       siblingCount: unplaced.length,
     };
-  }, [activeMoveTarget, tiers, unplaced]);
+  }, [activeMoveTarget, board]);
 
-  const totalPlaced = useMemo(
-    () => TIER_SPECS.reduce((sum, spec) => sum + tiers[spec.letter].length, 0),
-    [tiers],
-  );
+  const unplaced = board?.unplaced ?? [];
+  const totalPlaced = board ? Object.values(board.tiers).flat().length : 0;
 
   const reducedMotion = effectiveMotion === 'reduced';
 
@@ -692,19 +447,9 @@ export function TierListPage() {
             Saved
           </span>
         )}
-        {saveStatus.kind === 'error' && (
-          <button
-            type="button"
-            onClick={retrySave}
-            className="app-btn-danger inline-flex min-h-9 items-center gap-1.5 px-3 text-sm"
-          >
-            <RotateCcw aria-hidden="true" className="size-3.5" />
-            Retry save
-          </button>
-        )}
       </div>
 
-      {isCompactViewport && !initialLoading && !initialError && (
+      {isCompactViewport && board && (
         <button
           type="button"
           onClick={() => setMobilePoolOpen(true)}
@@ -722,38 +467,29 @@ export function TierListPage() {
       <PageHeader
         title="Tier List"
         object="/tiers"
-        description="Yours alone, nobody else sees it. Drag people between blocks, or tap one to place it."
+        description="One list for the whole group. Anyone can move anyone, and everyone sees it happen. Drag people between blocks, or tap one to place it."
         actions={headerActions}
       />
 
       {saveStatus.kind === 'error' && (
         <StatusBanner
           tone="danger"
-          title="Could not save tier changes"
+          title="That move was not saved"
           action={
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={retrySave}
-                className="app-btn-secondary min-h-9 px-3 text-sm"
-              >
-                Retry save
-              </button>
-              <button
-                type="button"
-                onClick={discardChanges}
-                className="app-btn-ghost min-h-9 px-3 text-sm text-[var(--app-status-danger-fg)]"
-              >
-                Discard changes
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSaveStatus({ kind: 'idle' })}
+              className="app-btn-secondary min-h-9 shrink-0 px-3 text-sm"
+            >
+              Dismiss
+            </button>
           }
         >
           {saveStatus.message}
         </StatusBanner>
       )}
 
-      {initialLoading ? (
+      {!board && !loadError ? (
         <div
           aria-busy="true"
           aria-label="Loading tier list"
@@ -768,28 +504,28 @@ export function TierListPage() {
             className={`app-panel h-[420px] lg:col-span-4 ${reducedMotion ? '' : 'animate-pulse'}`}
           />
         </div>
-      ) : initialError ? (
+      ) : !board ? (
         <StatusBanner
           tone="danger"
           title="Tier list unavailable"
           action={
             <button
               type="button"
-              onClick={() => void fetchBoard(poolQuery, 'initial')}
+              onClick={() => void loadBoard()}
               className="app-btn-secondary min-h-9 shrink-0 px-3.5 text-sm"
             >
               Retry
             </button>
           }
         >
-          {initialError}
+          {loadError}
         </StatusBanner>
       ) : (
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           <section aria-label="Tier board" className="lg:col-span-8">
             <div className="space-y-4">
               {TIER_SPECS.map((spec) => {
-                const items = tiers[spec.letter];
+                const items = board.tiers[spec.letter];
                 const isDropActive = dragOverDest === spec.letter;
 
                 return (
@@ -933,9 +669,8 @@ export function TierListPage() {
                 query={poolQuery}
                 onQueryChange={setPoolQuery}
                 searching={poolSearching}
-                refilling={poolRefilling}
-                error={poolError}
-                onRetrySearch={() => void fetchBoard(poolQuery, 'pool')}
+                error={loadError}
+                onRetrySearch={() => void loadBoard()}
                 onPlace={openMoveDialog}
                 onDragStartItem={handleDragStart}
                 onDragEndItem={handleDragEnd}
@@ -959,9 +694,8 @@ export function TierListPage() {
             query={poolQuery}
             onQueryChange={setPoolQuery}
             searching={poolSearching}
-            refilling={poolRefilling}
-            error={poolError}
-            onRetrySearch={() => void fetchBoard(poolQuery, 'pool')}
+            error={loadError}
+            onRetrySearch={() => void loadBoard()}
             onPlace={openMoveDialog}
             onDragStartItem={handleDragStart}
             onDragEndItem={handleDragEnd}

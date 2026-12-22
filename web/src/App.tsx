@@ -25,6 +25,9 @@ const VersusPage = lazy(() =>
 const TierListPage = lazy(() =>
   import('./pages/TierListPage').then((m) => ({ default: m.TierListPage })),
 );
+const ChatPage = lazy(() =>
+  import('./pages/ChatPage').then((m) => ({ default: m.ChatPage })),
+);
 const RandomPage = lazy(() =>
   import('./pages/RandomPage').then((m) => ({ default: m.RandomPage })),
 );
@@ -95,6 +98,7 @@ function AppRoutes() {
                     <Route path="/leaderboard" element={<LeaderboardPage />} />
                     <Route path="/versus" element={<VersusPage />} />
                     <Route path="/tiers" element={<TierListPage />} />
+                    <Route path="/chat" element={<ChatPage />} />
                     <Route path="/random" element={<RandomPage />} />
                     <Route path="/gacha" element={<GachaPage />} />
                     <Route path="/achievements" element={<AchievementsPage />} />

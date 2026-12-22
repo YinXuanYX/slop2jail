@@ -5,8 +5,8 @@ import type { DeskObjectScene } from './deskObjectScene';
 
 interface DeskObjectProps {
   id: Target;
-  /** Live numbers for props with a printed display (tablet, roster card). */
-  stats?: StudioStats | null;
+  /** Live numbers for props with a printed display (tablet, roster card, versus cards). */
+  stats?: Partial<StudioStats> | null;
   rolling?: boolean;
   className?: string;
 }
