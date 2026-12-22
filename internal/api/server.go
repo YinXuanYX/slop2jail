@@ -103,6 +103,7 @@ func (s *Server) buildRouter() chi.Router {
 		r.Get("/api/chat", s.handleListChat)
 		r.Post("/api/chat", s.handleSendChat)
 		r.Delete("/api/chat/{messageId}", s.handleDeleteChat)
+		r.Get("/api/chat/attachments/{attachmentId}", s.handleServeChatAttachment)
 
 		// Profiles
 		r.Get("/api/profiles", s.handleListProfiles)

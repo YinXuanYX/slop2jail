@@ -35,6 +35,16 @@ type Category struct {
 	CreatedAt string `json:"created_at"`
 }
 
+type ChatAttachment struct {
+	ID        string `json:"id"`
+	MessageID int64  `json:"message_id"`
+	Name      string `json:"name"`
+	Mime      string `json:"mime"`
+	Size      int64  `json:"size"`
+	Width     int64  `json:"width"`
+	Height    int64  `json:"height"`
+}
+
 type ChatMessage struct {
 	ID        int64  `json:"id"`
 	MemberID  string `json:"member_id"`

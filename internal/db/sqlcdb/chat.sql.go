@@ -7,7 +7,36 @@ package sqlcdb
 
 import (
 	"context"
+	"strings"
 )
+
+const createChatAttachment = `-- name: CreateChatAttachment :exec
+INSERT INTO chat_attachments (id, message_id, name, mime, size, width, height)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type CreateChatAttachmentParams struct {
+	ID        string `json:"id"`
+	MessageID int64  `json:"message_id"`
+	Name      string `json:"name"`
+	Mime      string `json:"mime"`
+	Size      int64  `json:"size"`
+	Width     int64  `json:"width"`
+	Height    int64  `json:"height"`
+}
+
+func (q *Queries) CreateChatAttachment(ctx context.Context, arg CreateChatAttachmentParams) error {
+	_, err := q.db.ExecContext(ctx, createChatAttachment,
+		arg.ID,
+		arg.MessageID,
+		arg.Name,
+		arg.Mime,
+		arg.Size,
+		arg.Width,
+		arg.Height,
+	)
+	return err
+}
 
 const createChatMessage = `-- name: CreateChatMessage :one
 INSERT INTO chat_messages (member_id, body, created_at)
@@ -42,6 +71,25 @@ func (q *Queries) DeleteChatMessage(ctx context.Context, id int64) error {
 	return err
 }
 
+const getChatAttachment = `-- name: GetChatAttachment :one
+SELECT id, message_id, name, mime, size, width, height FROM chat_attachments WHERE id = ?
+`
+
+func (q *Queries) GetChatAttachment(ctx context.Context, id string) (ChatAttachment, error) {
+	row := q.db.QueryRowContext(ctx, getChatAttachment, id)
+	var i ChatAttachment
+	err := row.Scan(
+		&i.ID,
+		&i.MessageID,
+		&i.Name,
+		&i.Mime,
+		&i.Size,
+		&i.Width,
+		&i.Height,
+	)
+	return i, err
+}
+
 const getChatMessage = `-- name: GetChatMessage :one
 SELECT id, member_id, body, created_at FROM chat_messages WHERE id = ?
 `
@@ -56,6 +104,54 @@ func (q *Queries) GetChatMessage(ctx context.Context, id int64) (ChatMessage, er
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listChatAttachments = `-- name: ListChatAttachments :many
+SELECT id, message_id, name, mime, size, width, height
+FROM chat_attachments
+WHERE message_id IN (/*SLICE:message_ids*/?)
+ORDER BY message_id, rowid
+`
+
+func (q *Queries) ListChatAttachments(ctx context.Context, messageIds []int64) ([]ChatAttachment, error) {
+	query := listChatAttachments
+	var queryParams []interface{}
+	if len(messageIds) > 0 {
+		for _, v := range messageIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:message_ids*/?", strings.Repeat(",?", len(messageIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:message_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChatAttachment{}
+	for rows.Next() {
+		var i ChatAttachment
+		if err := rows.Scan(
+			&i.ID,
+			&i.MessageID,
+			&i.Name,
+			&i.Mime,
+			&i.Size,
+			&i.Width,
+			&i.Height,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listChatMessages = `-- name: ListChatMessages :many
