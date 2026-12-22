@@ -4,6 +4,7 @@ import { applyTheme } from '../lib/theme';
 import type {
   AppSettings,
   AuthMeResponse,
+  ChatMessage,
   ChatPage,
   Category,
   Member,
@@ -15,6 +16,8 @@ export interface LiveEvent {
   type: string;
   profileId?: string;
   chatId?: number;
+  /** The chat message tags the viewer. */
+  mentioned?: boolean;
   at: string;
 }
 
@@ -51,6 +54,12 @@ interface AppContextValue {
   subscribeLive: (fn: (ev: LiveEvent) => void) => () => void;
   chatUnread: boolean;
   markChatRead: () => void;
+  /** Ids of messages that tag the viewer and have not been on screen yet. */
+  unseenMentions: number[];
+  markMentionSeen: (id: number) => void;
+  /** The newest of those, until it is dismissed. */
+  newTag: ChatMessage | null;
+  dismissTag: () => void;
 }
 
 const DEFAULT_PREFS: Preferences = {
@@ -94,6 +103,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [latestChatId, setLatestChatId] = useState(0);
   const [readChatId, setReadChatId] = useState(0);
+  const [unseenMentions, setUnseenMentions] = useState<number[]>([]);
+  const [newTag, setNewTag] = useState<ChatMessage | null>(null);
+  const announcedTagRef = useRef(0);
+  /** Reported as seen, but a list requested earlier may still contain them. */
+  const seenMentionsRef = useRef(new Set<number>());
 
   const listenersRef = useRef<Set<(ev: LiveEvent) => void>>(new Set());
   const committedPrefsRef = useRef<Preferences>(preferences);
@@ -154,8 +168,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [preferences]);
 
   useEffect(() => {
-    document.title = settings.app_title || 'FACET';
-  }, [settings.app_title]);
+    const title = settings.app_title || 'FACET';
+    document.title = unseenMentions.length > 0 ? `(@${unseenMentions.length}) ${title}` : title;
+  }, [settings.app_title, unseenMentions.length]);
 
   const refreshCategories = useCallback(async () => {
     try {
@@ -277,6 +292,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [chatReadKey, latestChatId, readChatId]);
 
+  // Reconnecting reloads the list too, so a tag sent while this device was asleep is still announced.
+  useEffect(() => {
+    if (!sseConnected) return;
+    let request: AbortController | undefined;
+    const load = async () => {
+      request?.abort();
+      const controller = (request = new AbortController());
+      try {
+        const res = await apiFetch<{ ids: number[]; latest: ChatMessage | null }>('/api/chat/mentions', {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        setUnseenMentions(res.ids.filter((id) => !seenMentionsRef.current.has(id)));
+        if (res.latest && res.latest.id > announcedTagRef.current) {
+          announcedTagRef.current = res.latest.id;
+          setNewTag(res.latest);
+        }
+      } catch {
+        // The next event or reconnect loads it again.
+      }
+    };
+    void load();
+    const unsubscribe = subscribeLive((ev) => {
+      if (ev.mentioned || ev.type === 'chat_deleted') void load();
+    });
+    return () => {
+      unsubscribe();
+      request?.abort();
+    };
+  }, [sseConnected, subscribeLive]);
+
+  const markMentionSeen = useCallback((id: number) => {
+    if (seenMentionsRef.current.has(id)) return;
+    seenMentionsRef.current.add(id);
+    setUnseenMentions((prev) => prev.filter((item) => item !== id));
+    apiFetch(`/api/chat/${id}/seen`, { method: 'POST' }).catch(() => seenMentionsRef.current.delete(id));
+  }, []);
+
+  const dismissTag = useCallback(() => setNewTag(null), []);
+
   // Drains the latest-pending preference target so only one PUT is ever in flight.
   const drainPreferenceWrites = useCallback(async () => {
     while (pendingPrefsRef.current) {
@@ -351,6 +406,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCategories([]);
     setLatestChatId(0);
     setReadChatId(0);
+    setUnseenMentions([]);
+    setNewTag(null);
+    announcedTagRef.current = 0;
+    seenMentionsRef.current.clear();
     try {
       sessionStorage.clear();
       localStorage.removeItem('facet_people_state');
@@ -392,6 +451,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       subscribeLive,
       chatUnread: latestChatId > readChatId,
       markChatRead,
+      unseenMentions,
+      markMentionSeen,
+      newTag,
+      dismissTag,
     }),
     [
       loading,
@@ -415,6 +478,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       latestChatId,
       readChatId,
       markChatRead,
+      unseenMentions,
+      markMentionSeen,
+      newTag,
+      dismissTag,
     ],
   );
 

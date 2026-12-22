@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowDown, Loader2, Paperclip, Send, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowDown, AtSign, Loader2, Paperclip, Send, Trash2 } from 'lucide-react';
 import { apiFetch, ApiError, uploadForm } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { AttachmentList } from '../components/chat/AttachmentList';
+import { MentionInput } from '../components/chat/MentionInput';
+import { MessageText, TagReveal } from '../components/chat/MessageText';
 import { PendingFiles } from '../components/chat/PendingFiles';
 import { Dialog } from '../components/ui/Dialog';
 import { StatusBanner } from '../components/ui/StatusBanner';
 import { prepareFile } from '../lib/chatFiles';
-import type { ChatMessage, ChatPage as ChatPageData } from '../types/facet';
+import type { ChatMention, ChatMessage, ChatPage as ChatPageData } from '../types/facet';
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 /** Close enough to the end that new messages should keep the view pinned there. */
@@ -34,7 +37,7 @@ function mergeNewest(prev: ChatPageData | null, page: ChatPageData): ChatPageDat
 }
 
 export function ChatPage() {
-  const { member, subscribeLive, sseConnected, markChatRead, toast } = useApp();
+  const { member, subscribeLive, sseConnected, markChatRead, unseenMentions, markMentionSeen, effectiveMotion, toast } = useApp();
   const [chat, setChat] = useState<ChatPageData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -46,6 +49,7 @@ export function ChatPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
   const [newBelow, setNewBelow] = useState(false);
+  const [taggable, setTaggable] = useState<ChatMention[]>([]);
 
   const listRef = useRef<HTMLDivElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
@@ -54,6 +58,8 @@ export function ChatPage() {
   const lastIdRef = useRef(0);
   /** Distance from the end to hold while older messages are added above. */
   const holdRef = useRef<number | null>(null);
+  /** Message to scroll to once it has been loaded. */
+  const jumpRef = useRef<number | null>(null);
 
   const loadNewest = useCallback(async () => {
     requestRef.current?.abort();
@@ -84,6 +90,22 @@ export function ChatPage() {
     };
   }, [loadNewest, subscribeLive, sseConnected]);
 
+  useEffect(() => {
+    apiFetch<{ members: ChatMention[] }>('/api/chat/members')
+      .then((res) => setTaggable(res.members))
+      .catch(() => undefined);
+  }, [sseConnected]);
+
+  const scrollToMessage = useCallback(
+    (id: number) => {
+      atBottomRef.current = false;
+      document
+        .getElementById(`message-${id}`)
+        ?.scrollIntoView({ block: 'center', behavior: effectiveMotion === 'reduced' ? 'auto' : 'smooth' });
+    },
+    [effectiveMotion],
+  );
+
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list || !chat) return;
@@ -97,7 +119,11 @@ export function ChatPage() {
       setNewBelow(true);
     }
     lastIdRef.current = lastId;
-  }, [chat]);
+    if (jumpRef.current !== null) {
+      scrollToMessage(jumpRef.current);
+      jumpRef.current = null;
+    }
+  }, [chat, scrollToMessage]);
 
   // The list shrinks when the composer grows or a keyboard opens. Keep the newest message in view.
   useEffect(() => {
@@ -113,6 +139,8 @@ export function ChatPage() {
     if (chat) markChatRead();
   }, [chat, markChatRead]);
 
+  const messages = chat?.messages ?? [];
+
   const scrollToEnd = () => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
@@ -124,12 +152,21 @@ export function ChatPage() {
     if (atBottomRef.current) setNewBelow(false);
   };
 
-  const loadOlder = async () => {
+  /** Loads one more page, or as many as it takes to reach the message "until". */
+  const loadOlder = async (until?: number) => {
     const firstId = chat?.messages.at(0)?.id;
     if (!firstId || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const page = await apiFetch<ChatPageData>(`/api/chat?before=${firstId}`);
+      let page = await apiFetch<ChatPageData>(`/api/chat?before=${firstId}`);
+      while (until && page.hasMore && page.messages[0].id > until) {
+        const older = await apiFetch<ChatPageData>(`/api/chat?before=${page.messages[0].id}`);
+        page = { messages: [...older.messages, ...page.messages], hasMore: older.hasMore };
+      }
+      if (until) {
+        if (page.messages.some((m) => m.id === until)) jumpRef.current = until;
+        else markMentionSeen(until);
+      }
       const list = listRef.current;
       if (list) holdRef.current = list.scrollHeight - list.scrollTop;
       setChat((prev) =>
@@ -142,6 +179,12 @@ export function ChatPage() {
     } finally {
       setLoadingOlder(false);
     }
+  };
+
+  const showTag = (id: number) => {
+    if (messages.some((m) => m.id === id)) scrollToMessage(id);
+    else if (chat?.hasMore) void loadOlder(id);
+    else markMentionSeen(id);
   };
 
   const addFiles = async (picked: File[]) => {
@@ -203,7 +246,8 @@ export function ChatPage() {
     }
   };
 
-  const messages = chat?.messages ?? [];
+  // A tag on screen counts as seen at once, so whatever is left is out of view.
+  const hiddenTag = chat ? unseenMentions.at(-1) : undefined;
 
   return (
     <>
@@ -234,7 +278,7 @@ export function ChatPage() {
           aria-label="Messages"
           aria-busy={!chat && !loadError}
           tabIndex={0}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 lg:rounded-t-xl [overflow-anchor:none] sm:px-6"
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3 lg:rounded-t-xl [overflow-anchor:none] sm:px-6"
         >
           {loadError && (
             <StatusBanner
@@ -281,7 +325,7 @@ export function ChatPage() {
               const canDelete = isMine || member?.role === 'admin';
 
               return (
-                <li key={message.id}>
+                <li key={message.id} id={`message-${message.id}`}>
                   {newDay && (
                     <p className="flex items-center gap-3 py-4 text-sm font-semibold text-[var(--facet-text-muted)] before:h-px before:flex-1 before:bg-[var(--app-edge)] after:h-px after:flex-1 after:bg-[var(--app-edge)]">
                       {dayLabel(message.createdAt)}
@@ -305,12 +349,15 @@ export function ChatPage() {
                       )}
                       {message.body && (
                         <p
+                          data-bubble
                           title={new Date(message.createdAt).toLocaleString()}
                           className={`rounded-lg px-3.5 py-2 text-base leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] ${
                             isMine ? 'bg-[var(--facet-accent)] text-[var(--app-accent-ink)]' : 'paper sheet'
-                          }`}
+                          } ${message.mentions.some((m) => m.isMe) ? 'tags-me' : ''}`}
                         >
-                          {message.body}
+                          <TagReveal message={message}>
+                            <MessageText message={message} />
+                          </TagReveal>
                         </p>
                       )}
                       <AttachmentList attachments={message.attachments} alignEnd={isMine} />
@@ -331,6 +378,24 @@ export function ChatPage() {
             })}
           </ol>
         </div>
+
+        <AnimatePresence>
+          {hiddenTag !== undefined && (
+            <motion.button
+              key="tag"
+              type="button"
+              disabled={loadingOlder}
+              onClick={() => showTag(hiddenTag)}
+              initial={{ opacity: 0, x: '-50%', y: -30, scale: 0.8 }}
+              animate={{ opacity: 1, x: '-50%', y: 0, scale: 1, transition: { delay: 0.35, type: 'spring', stiffness: 460, damping: 18 } }}
+              exit={{ opacity: 0, x: '-50%', y: -20, scale: 0.9, transition: { duration: 0.16 } }}
+              className="app-btn-primary absolute top-4 left-1/2 z-10 inline-flex min-h-10 items-center gap-1.5 px-4 text-sm"
+            >
+              <AtSign aria-hidden="true" className="tag-wiggle size-4" />
+              {unseenMentions.length > 1 ? `You were tagged ${unseenMentions.length} times` : 'You were tagged'}
+            </motion.button>
+          )}
+        </AnimatePresence>
 
         {newBelow && (
           <button
@@ -393,11 +458,11 @@ export function ChatPage() {
             >
               <Paperclip aria-hidden="true" className="size-4.5" />
             </button>
-            <textarea
-              aria-label="Message the group"
-              rows={1}
+            <MentionInput
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={setDraft}
+              onSubmit={() => void send()}
+              members={taggable}
               onPaste={(event) => {
                 const pasted = [...event.clipboardData.files];
                 // Office apps put a picture of copied text next to the text itself. The text wins.
@@ -405,14 +470,6 @@ export function ChatPage() {
                 event.preventDefault();
                 void addFiles(pasted);
               }}
-              onKeyDown={(event) => {
-                // Enter also confirms a candidate in Chinese and Japanese keyboards. That must not send.
-                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                void send();
-              }}
-              placeholder="Message everyone"
-              className="app-input field-sizing-content max-h-36 min-h-12 min-w-0 flex-1 resize-none px-4 py-3 text-base leading-snug placeholder:text-[var(--facet-text-muted)]"
             />
             <button
               type="submit"

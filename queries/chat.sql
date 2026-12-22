@@ -29,3 +29,22 @@ SELECT id, message_id, name, mime, size, width, height
 FROM chat_attachments
 WHERE message_id IN (sqlc.slice(message_ids))
 ORDER BY message_id, rowid;
+
+-- name: ListMentionableMembers :many
+SELECT id, username, display_name FROM members WHERE is_active = 1 ORDER BY display_name COLLATE NOCASE;
+
+-- name: CreateChatMention :exec
+INSERT INTO chat_mentions (message_id, member_id) VALUES (?, ?);
+
+-- name: ListChatMentions :many
+SELECT cm.message_id, cm.member_id, m.username, m.display_name
+FROM chat_mentions cm
+JOIN members m ON m.id = cm.member_id
+WHERE cm.message_id IN (sqlc.slice(message_ids))
+ORDER BY cm.message_id, cm.rowid;
+
+-- name: ListUnseenMentions :many
+SELECT message_id FROM chat_mentions WHERE member_id = ? AND seen = 0 ORDER BY message_id;
+
+-- name: MarkMentionSeen :exec
+UPDATE chat_mentions SET seen = 1 WHERE message_id = ? AND member_id = ?;

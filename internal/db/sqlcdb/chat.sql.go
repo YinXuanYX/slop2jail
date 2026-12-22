@@ -38,6 +38,20 @@ func (q *Queries) CreateChatAttachment(ctx context.Context, arg CreateChatAttach
 	return err
 }
 
+const createChatMention = `-- name: CreateChatMention :exec
+INSERT INTO chat_mentions (message_id, member_id) VALUES (?, ?)
+`
+
+type CreateChatMentionParams struct {
+	MessageID int64  `json:"message_id"`
+	MemberID  string `json:"member_id"`
+}
+
+func (q *Queries) CreateChatMention(ctx context.Context, arg CreateChatMentionParams) error {
+	_, err := q.db.ExecContext(ctx, createChatMention, arg.MessageID, arg.MemberID)
+	return err
+}
+
 const createChatMessage = `-- name: CreateChatMessage :one
 INSERT INTO chat_messages (member_id, body, created_at)
 VALUES (?, ?, ?)
@@ -154,6 +168,59 @@ func (q *Queries) ListChatAttachments(ctx context.Context, messageIds []int64) (
 	return items, nil
 }
 
+const listChatMentions = `-- name: ListChatMentions :many
+SELECT cm.message_id, cm.member_id, m.username, m.display_name
+FROM chat_mentions cm
+JOIN members m ON m.id = cm.member_id
+WHERE cm.message_id IN (/*SLICE:message_ids*/?)
+ORDER BY cm.message_id, cm.rowid
+`
+
+type ListChatMentionsRow struct {
+	MessageID   int64  `json:"message_id"`
+	MemberID    string `json:"member_id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+}
+
+func (q *Queries) ListChatMentions(ctx context.Context, messageIds []int64) ([]ListChatMentionsRow, error) {
+	query := listChatMentions
+	var queryParams []interface{}
+	if len(messageIds) > 0 {
+		for _, v := range messageIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:message_ids*/?", strings.Repeat(",?", len(messageIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:message_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChatMentionsRow{}
+	for rows.Next() {
+		var i ListChatMentionsRow
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.MemberID,
+			&i.Username,
+			&i.DisplayName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listChatMessages = `-- name: ListChatMessages :many
 SELECT cm.id, cm.member_id, cm.body, cm.created_at, m.display_name, m.username
 FROM chat_messages cm
@@ -205,4 +272,78 @@ func (q *Queries) ListChatMessages(ctx context.Context, arg ListChatMessagesPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const listMentionableMembers = `-- name: ListMentionableMembers :many
+SELECT id, username, display_name FROM members WHERE is_active = 1 ORDER BY display_name COLLATE NOCASE
+`
+
+type ListMentionableMembersRow struct {
+	ID          string `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+}
+
+func (q *Queries) ListMentionableMembers(ctx context.Context) ([]ListMentionableMembersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMentionableMembers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMentionableMembersRow{}
+	for rows.Next() {
+		var i ListMentionableMembersRow
+		if err := rows.Scan(&i.ID, &i.Username, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnseenMentions = `-- name: ListUnseenMentions :many
+SELECT message_id FROM chat_mentions WHERE member_id = ? AND seen = 0 ORDER BY message_id
+`
+
+func (q *Queries) ListUnseenMentions(ctx context.Context, memberID string) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listUnseenMentions, memberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var message_id int64
+		if err := rows.Scan(&message_id); err != nil {
+			return nil, err
+		}
+		items = append(items, message_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markMentionSeen = `-- name: MarkMentionSeen :exec
+UPDATE chat_mentions SET seen = 1 WHERE message_id = ? AND member_id = ?
+`
+
+type MarkMentionSeenParams struct {
+	MessageID int64  `json:"message_id"`
+	MemberID  string `json:"member_id"`
+}
+
+func (q *Queries) MarkMentionSeen(ctx context.Context, arg MarkMentionSeenParams) error {
+	_, err := q.db.ExecContext(ctx, markMentionSeen, arg.MessageID, arg.MemberID)
+	return err
 }

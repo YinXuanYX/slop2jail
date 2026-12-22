@@ -2,6 +2,7 @@ package sse
 
 import (
 	"encoding/json"
+	"slices"
 	"sync"
 	"time"
 )
@@ -12,6 +13,8 @@ type Event struct {
 	Type      string `json:"type"`
 	ProfileID string `json:"profileId,omitempty"`
 	ChatID    int64  `json:"chatId,omitempty"`
+	// Mentioned is set only on the copy sent to a member the message tags.
+	Mentioned bool   `json:"mentioned,omitempty"`
 	At        string `json:"at"`
 }
 
@@ -55,15 +58,16 @@ func (h *Hub) Broadcast(eventType, profileID string) {
 	h.send(Event{Type: eventType, ProfileID: profileID})
 }
 
-func (h *Hub) BroadcastChat(eventType string, messageID int64) {
-	h.send(Event{Type: eventType, ChatID: messageID})
+func (h *Hub) BroadcastChat(eventType string, messageID int64, mentionedMemberIDs ...string) {
+	h.send(Event{Type: eventType, ChatID: messageID}, mentionedMemberIDs...)
 }
 
-func (h *Hub) send(ev Event) {
+func (h *Hub) send(ev Event, mentionedMemberIDs ...string) {
 	ev.At = time.Now().UTC().Format(time.RFC3339)
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for c := range h.clients {
+		ev.Mentioned = slices.Contains(mentionedMemberIDs, c.memberID)
 		select {
 		case c.ch <- ev:
 		default:
