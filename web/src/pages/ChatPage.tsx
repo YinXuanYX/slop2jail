@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowDown, Send, Trash2 } from 'lucide-react';
+import { ArrowDown, Loader2, Paperclip, Send, Trash2 } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
 import { useApp } from '../context/AppContext';
+import { AttachmentList } from '../components/chat/AttachmentList';
+import { PendingFiles } from '../components/chat/PendingFiles';
 import { Dialog } from '../components/ui/Dialog';
-import { PageHeader } from '../components/ui/PageHeader';
 import { StatusBanner } from '../components/ui/StatusBanner';
+import { fileProblem, MAX_FILES, prepareFile } from '../lib/chatFiles';
 import type { ChatMessage, ChatPage as ChatPageData } from '../types/facet';
 
-const MAX_LENGTH = 1000;
 const GROUP_GAP_MS = 5 * 60 * 1000;
 /** Close enough to the end that new messages should keep the view pinned there. */
 const NEAR_BOTTOM_PX = 80;
@@ -38,11 +39,16 @@ export function ChatPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
+  const [preparing, setPreparing] = useState(0);
+  const [uploading, setUploading] = useState(0);
+  const [dropping, setDropping] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
   const [newBelow, setNewBelow] = useState(false);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const pickerRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef<AbortController | null>(null);
   const atBottomRef = useRef(true);
   const lastIdRef = useRef(0);
@@ -93,6 +99,16 @@ export function ChatPage() {
     lastIdRef.current = lastId;
   }, [chat]);
 
+  // The list shrinks when the composer grows or a keyboard opens. Keep the newest message in view.
+  useEffect(() => {
+    const list = listRef.current!;
+    const observer = new ResizeObserver(() => {
+      if (atBottomRef.current) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     if (chat) markChatRead();
   }, [chat, markChatRead]);
@@ -128,19 +144,46 @@ export function ChatPage() {
     }
   };
 
+  const addFiles = async (picked: File[]) => {
+    if (picked.length === 0) return;
+    setSendError(null);
+    setPreparing((n) => n + 1);
+    const ready = await Promise.all(picked.map(prepareFile));
+    setPreparing((n) => n - 1);
+    const problem = ready.map(fileProblem).find(Boolean);
+    if (problem) setSendError(problem);
+    const usable = ready.filter((file) => !fileProblem(file));
+    if (files.length + usable.length > MAX_FILES) setSendError(`You can attach up to ${MAX_FILES} files per message.`);
+    setFiles((prev) => [...prev, ...usable].slice(0, MAX_FILES));
+  };
+
+  const canSend = preparing === 0 && (draft.trim() !== '' || files.length > 0);
+
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
+    if (!canSend) return;
     const body = draft.trim();
-    if (!body) return;
+    const sent = files;
     setDraft('');
+    setFiles([]);
     setSendError(null);
     atBottomRef.current = true;
+    if (sent.length > 0) setUploading((n) => n + 1);
     try {
-      await apiFetch('/api/chat', { method: 'POST', body: JSON.stringify({ body }) });
+      let payload: FormData | string = JSON.stringify({ body });
+      if (sent.length > 0) {
+        payload = new FormData();
+        payload.append('body', body);
+        for (const file of sent) payload.append('files', file, file.name);
+      }
+      await apiFetch('/api/chat', { method: 'POST', body: payload });
       void loadNewest();
     } catch (err) {
       setDraft((current) => current || body);
+      setFiles((current) => (current.length > 0 ? current : sent));
       setSendError(errorText(err, 'Could not send that message.'));
+    } finally {
+      if (sent.length > 0) setUploading((n) => n - 1);
     }
   };
 
@@ -159,10 +202,27 @@ export function ChatPage() {
   const messages = chat?.messages ?? [];
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Chat" description="One room for the whole group. Everyone here reads everything, under their own name." />
+    <>
+      <h1 className="sr-only">Chat</h1>
 
-      <section aria-label="Group chat" className="tray relative flex h-[max(340px,calc(100dvh-330px))] flex-col lg:h-[max(420px,calc(100dvh-390px))]">
+      <section
+        aria-label="Group chat"
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return;
+          event.preventDefault();
+          setDropping(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return;
+          event.preventDefault();
+          setDropping(false);
+          void addFiles([...event.dataTransfer.files]);
+        }}
+        className={`${dropping ? 'outline-3 outline-[var(--app-accent-fg)]' : ''} tray relative flex min-h-0 flex-1 flex-col max-lg:rounded-none`}
+      >
         <div
           ref={listRef}
           onScroll={handleScroll}
@@ -170,7 +230,7 @@ export function ChatPage() {
           aria-label="Messages"
           aria-busy={!chat && !loadError}
           tabIndex={0}
-          className="flex-1 overflow-y-auto overscroll-contain rounded-t-xl px-3 py-4 [overflow-anchor:none] sm:px-6"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 lg:rounded-t-xl [overflow-anchor:none] sm:px-6"
         >
           {loadError && (
             <StatusBanner
@@ -201,7 +261,7 @@ export function ChatPage() {
 
           {chat && messages.length === 0 && (
             <p className="grid h-full place-items-center text-center text-base text-[var(--facet-text-muted)]">
-              Nobody has said anything yet. Go first.
+              One room for the whole group, under your own names. Nobody has said anything yet.
             </p>
           )}
 
@@ -223,7 +283,7 @@ export function ChatPage() {
                       {dayLabel(message.createdAt)}
                     </p>
                   )}
-                  <div className={`group flex gap-2.5 ${isMine ? 'flex-row-reverse' : ''} ${startsGroup ? 'mt-4' : 'mt-1'}`}>
+                  <div className={`group flex gap-2.5 ${isMine ? 'flex-row-reverse' : ''} ${startsGroup ? 'mt-3' : 'mt-1'}`}>
                     {!isMine && (
                       <span
                         aria-hidden="true"
@@ -239,14 +299,17 @@ export function ChatPage() {
                           <time dateTime={message.createdAt}>{timeLabel(message.createdAt)}</time>
                         </p>
                       )}
-                      <p
-                        title={new Date(message.createdAt).toLocaleString()}
-                        className={`rounded-lg px-3.5 py-2 text-base leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] ${
-                          isMine ? 'bg-[var(--facet-accent)] text-[var(--app-accent-ink)]' : 'paper sheet'
-                        }`}
-                      >
-                        {message.body}
-                      </p>
+                      {message.body && (
+                        <p
+                          title={new Date(message.createdAt).toLocaleString()}
+                          className={`rounded-lg px-3.5 py-2 text-base leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] ${
+                            isMine ? 'bg-[var(--facet-accent)] text-[var(--app-accent-ink)]' : 'paper sheet'
+                          }`}
+                        >
+                          {message.body}
+                        </p>
+                      )}
+                      <AttachmentList attachments={message.attachments} alignEnd={isMine} />
                     </div>
                     {canDelete && (
                       <button
@@ -276,19 +339,52 @@ export function ChatPage() {
           </button>
         )}
 
-        <form onSubmit={(event) => void send(event)} className="border-t border-[var(--app-edge)] p-3 sm:px-6 sm:py-4">
+        <form onSubmit={(event) => void send(event)} className="border-t border-[var(--app-edge)] p-3 sm:px-6">
           {sendError && (
             <p role="alert" className="mb-2 text-sm text-[var(--app-status-danger-fg)]">
               {sendError}
             </p>
           )}
+          {(preparing > 0 || uploading > 0) && (
+            <p role="status" className="mb-2 flex items-center gap-2 text-sm text-[var(--facet-text-muted)]">
+              <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+              {preparing > 0 ? 'Preparing files...' : 'Sending files...'}
+            </p>
+          )}
+          <PendingFiles files={files} onRemove={(file) => setFiles((prev) => prev.filter((item) => item !== file))} />
           <div className="flex items-end gap-2">
+            <input
+              ref={pickerRef}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => {
+                void addFiles([...(event.target.files ?? [])]);
+                // Lets the same file be picked again after it was removed.
+                event.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => pickerRef.current?.click()}
+              aria-label="Attach files"
+              title="Attach files"
+              className="app-btn-secondary grid size-12 shrink-0 place-items-center"
+            >
+              <Paperclip aria-hidden="true" className="size-4.5" />
+            </button>
             <textarea
               aria-label="Message the group"
               rows={1}
-              maxLength={MAX_LENGTH}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
+              onPaste={(event) => {
+                const pasted = [...event.clipboardData.files];
+                // Office apps put a picture of copied text next to the text itself. The text wins.
+                if (pasted.length === 0 || event.clipboardData.types.includes('text/plain')) return;
+                event.preventDefault();
+                void addFiles(pasted);
+              }}
               onKeyDown={(event) => {
                 // Enter also confirms a candidate in Chinese and Japanese keyboards. That must not send.
                 if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -296,11 +392,11 @@ export function ChatPage() {
                 void send();
               }}
               placeholder="Message everyone"
-              className="app-input field-sizing-content max-h-36 min-h-12 flex-1 resize-none px-4 py-3 text-base leading-snug placeholder:text-[var(--facet-text-muted)]"
+              className="app-input field-sizing-content max-h-36 min-h-12 min-w-0 flex-1 resize-none px-4 py-3 text-base leading-snug placeholder:text-[var(--facet-text-muted)]"
             />
             <button
               type="submit"
-              disabled={!draft.trim()}
+              disabled={!canSend}
               aria-label="Send"
               className="app-btn-primary grid size-12 shrink-0 place-items-center"
             >
@@ -327,8 +423,8 @@ export function ChatPage() {
           </div>
         }
       >
-        <p className="line-clamp-4 text-base whitespace-pre-wrap [overflow-wrap:anywhere]">{deleting?.body}</p>
+        <p className="line-clamp-4 text-base whitespace-pre-wrap [overflow-wrap:anywhere]">{deleting?.body || deleting?.attachments.map((a) => a.name).join(', ')}</p>
       </Dialog>
-    </div>
+    </>
   );
 }

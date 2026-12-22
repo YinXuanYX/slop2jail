@@ -115,9 +115,21 @@ export interface CommentItem {
   updatedAt: string;
 }
 
+export interface ChatAttachment {
+  id: string;
+  url: string;
+  name: string;
+  size: number;
+  /** Set only for images that can be shown inline. */
+  width?: number;
+  height?: number;
+}
+
 export interface ChatMessage {
   id: number;
+  /** Empty when the message is only attachments. */
   body: string;
+  attachments: ChatAttachment[];
   author: AuthorView;
   createdAt: string;
 }

@@ -71,11 +71,12 @@ func TestChatIsSharedPagedAndModerated(t *testing.T) {
 	if code, _ := m2.say("   "); code != http.StatusBadRequest {
 		t.Fatalf("blank message returned %d, want 400", code)
 	}
-	if code, _ := m2.say(strings.Repeat("好", 1001)); code != http.StatusBadRequest {
-		t.Fatalf("1001 characters returned %d, want 400", code)
+	long := strings.Repeat("好", 50_000)
+	if code, _ := m2.say(long); code != http.StatusCreated {
+		t.Fatalf("50,000 characters returned %d, want 201", code)
 	}
-	if code, _ := m2.say(strings.Repeat("好", 1000)); code != http.StatusCreated {
-		t.Fatalf("1000 characters returned %d, want 201", code)
+	if last, _ := admin.chat("?limit=1"); last[0]["body"] != long {
+		t.Fatalf("long message was cut to %d bytes", len(last[0]["body"].(string)))
 	}
 
 	page, hasMore := admin.chat("?limit=1")
