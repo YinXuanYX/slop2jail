@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ExternalLink, Star } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { GenderIcon } from '../GenderIcon';
+import { ATTRIBUTES, formatScore } from '../../lib/attributes';
+import type { AttributeKey } from '../../types/facet';
 
 import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
@@ -22,8 +24,7 @@ export interface HoloCardData {
   subtitle?: string;
   avatarSeed?: string;
   avatarUrl?: string;
-  overallMarks?: number;
-  attributeAverages?: Record<string, number>;
+  attributeAverages?: Partial<Record<AttributeKey, number | null>>;
   isNew?: boolean;
   constellation?: number;
   copies?: number;
@@ -41,11 +42,6 @@ interface HoloTradingCardProps {
   showProfileLink?: boolean;
   className?: string;
 }
-
-const statistics = [
-  ['looks', 'LKS'], ['competence', 'CMP'], ['real', 'REL'],
-  ['humble', 'HMB'], ['normality', 'NRM'], ['overall', 'OVR'],
-] as const;
 
 const tiers = {
   1: 'Common', 2: 'Emerald', 3: 'Rare', 4: 'Holo', 5: 'Icon',
@@ -84,7 +80,8 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
 
   const keepsake = card.itemType === 'keepsake';
   const compact = size === 'compact';
-  const rating = card.overallMarks?.toFixed(1) ?? '–';
+  const stats = ATTRIBUTES.map(({ key, label }) => ({ key, label, value: formatScore(card.attributeAverages?.[key]) }));
+  const spokenStats = stats.map(({ label, value }) => `${label} ${value}`).join(', ');
   const badge = card.isNew ? 'New' : card.constellation !== undefined ? `C${card.constellation}` : null;
   const nameLength = Array.from(card.name).reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 2 : 1), 0);
 
@@ -92,7 +89,7 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
     <div
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? `${card.name}, ${card.rarity} stars, ${keepsake ? 'keepsake' : rating}` : undefined}
+      aria-label={onClick ? `${card.name}, ${card.rarity} stars, ${keepsake ? 'keepsake' : spokenStats}` : undefined}
       data-rarity={card.rarity}
       data-size={size}
       onClick={onClick}
@@ -128,7 +125,6 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
           />
         </div>
         <div className={`holo-ranking ${keepsake ? 'holo-item' : ''}`}>
-          {!keepsake && <strong style={{ fontSize: rating.length > 4 ? '13cqw' : '16cqw' }}>{rating}</strong>}
           <span className="holo-stars" aria-label={`${card.rarity} stars`}>
             {Array.from({ length: card.rarity }, (_, i) => <Star key={i} fill="currentColor" />)}
           </span>
@@ -151,14 +147,14 @@ export const HoloTradingCard: React.FC<HoloTradingCardProps> = ({
             <span>{card.subtitle || 'FACET Series Collectible Keepsake'}</span>
           </div>
         ) : (
-          <div className="holo-stats">
-            {statistics.map(([key, label]) => (
-              <div key={key} title={key}>
-                <b>{key === 'overall' ? rating : card.attributeAverages?.[key]?.toFixed(1) ?? '–'}</b>
-                {label}
+          <dl className="holo-stats">
+            {stats.map(({ key, label, value }) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         )}
         {!compact && (
           <div className="holo-imprint">
