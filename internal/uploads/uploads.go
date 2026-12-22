@@ -33,7 +33,9 @@ func NewStore(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, err
 	}
-	return &Store{Dir: dir}, nil
+	s := &Store{Dir: dir}
+	s.removeUnfinishedChatFiles()
+	return s, nil
 }
 
 // SaveAvatar validates bytes, magic header, dimensions, resizes if needed,

@@ -1,5 +1,3 @@
-export const MAX_FILES = 4;
-const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_EDGE = 2048;
 /** Above this a PNG is almost certainly a photo, where JPEG is far smaller. */
 const MAX_PNG_BYTES = 3 * 1024 * 1024;
@@ -7,13 +5,8 @@ const MAX_PNG_BYTES = 3 * 1024 * 1024;
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function fileProblem(file: File): string | null {
-  if (file.size === 0) return `${file.name} is empty.`;
-  if (file.size > MAX_BYTES) return `${file.name} is ${formatBytes(file.size)}. The limit is 10 MB.`;
-  return null;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
 /**

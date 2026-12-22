@@ -7,12 +7,15 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"mime"
 	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/YinXuanYX/slop2jail/internal/auth"
 )
@@ -28,7 +31,13 @@ func (c *testClient) sayWithFiles(body string, files ...testFile) (int, map[stri
 	form := multipart.NewWriter(&buf)
 	_ = form.WriteField("body", body)
 	for _, f := range files {
-		part, _ := form.CreateFormFile("files", f.name)
+		header := textproto.MIMEHeader{}
+		header.Set("Content-Disposition", mime.FormatMediaType("form-data", map[string]string{"name": "files", "filename": f.name}))
+		header.Set("Content-Type", "application/octet-stream")
+		if strings.HasSuffix(f.name, ".MOV") {
+			header.Set("Content-Type", "video/quicktime")
+		}
+		part, _ := form.CreatePart(header)
 		_, _ = part.Write(f.data)
 	}
 	_ = form.Close()
@@ -99,20 +108,22 @@ func TestChatAttachments(t *testing.T) {
 		t.Fatalf("signed-out download returned %d, want 401", resp.StatusCode)
 	}
 
-	big := make([]byte, 10<<20+1)
-	small := testFile{"x.txt", []byte("x")}
-	for name, files := range map[string][]testFile{
-		"over 10 MB": {{"big.bin", big}},
-		"empty file": {{"empty.txt", nil}},
-		"five files": {small, small, small, small, small},
-		"nothing":    nil,
-	} {
-		if code, _ := a.sayWithFiles("", files...); code != http.StatusBadRequest {
-			t.Fatalf("%s returned %d, want 400", name, code)
-		}
+	if code, _ := a.sayWithFiles(""); code != http.StatusBadRequest {
+		t.Fatalf("empty message returned %d, want 400", code)
 	}
-	if code, _ := a.sayWithFiles("at the limit", testFile{"max.bin", big[1:]}); code != http.StatusCreated {
-		t.Fatalf("exactly 10 MB returned %d, want 201", code)
+
+	// Neither size nor count is limited.
+	many := []testFile{{"big.bin", make([]byte, 40<<20)}}
+	for i := range 12 {
+		many = append(many, testFile{fmt.Sprintf("%d.txt", i), []byte("x")})
+	}
+	code, res = a.sayWithFiles("many", many...)
+	if code != http.StatusCreated {
+		t.Fatalf("40 MB and 12 more files returned %d %v", code, res)
+	}
+	big := res["message"].(map[string]any)["attachments"].([]any)
+	if len(big) != 13 || big[0].(map[string]any)["size"] != float64(40<<20) {
+		t.Fatalf("stored %d files, first %v", len(big), big[0])
 	}
 
 	// Deleting a message removes its files from disk too. Rejected uploads left none behind.
@@ -128,5 +139,75 @@ func TestChatAttachments(t *testing.T) {
 	left, err := os.ReadDir(filepath.Join(env.dir, "uploads"))
 	if err != nil || len(left) != 0 {
 		t.Fatalf("files left on disk: %v %v", left, err)
+	}
+}
+
+func TestChatVideosPlayInTheBrowser(t *testing.T) {
+	env := newTestEnv(t)
+	env.createMemberDirect("a", "A", "member", "MemberPass123!")
+	a := env.newClient()
+	a.login("a", "MemberPass123!")
+
+	// An iPhone recording: QuickTime brand, which must still be offered as something Chrome plays.
+	movie := append([]byte("\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  "), make([]byte, 5000)...)
+	code, res := a.sayWithFiles("", testFile{"IMG_7.MOV", movie})
+	if code != http.StatusCreated {
+		t.Fatalf("send returned %d %v", code, res)
+	}
+	file := res["message"].(map[string]any)["attachments"].([]any)[0].(map[string]any)
+	if file["mime"] != "video/mp4" {
+		t.Fatalf("mime = %v, want video/mp4", file["mime"])
+	}
+
+	// Safari refuses to play video from a server that ignores ranges.
+	req, _ := http.NewRequest(http.MethodGet, a.base+file["url"].(string), nil)
+	req.Header.Set("Range", "bytes=4-7")
+	resp, err := a.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	part, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusPartialContent || string(part) != "ftyp" ||
+		!strings.HasPrefix(resp.Header.Get("Content-Disposition"), "inline") {
+		t.Fatalf("range request returned %d %q %v", resp.StatusCode, part, resp.Header)
+	}
+}
+
+func TestInterruptedChatUploadLeavesNothingBehind(t *testing.T) {
+	env := newTestEnv(t)
+	env.createMemberDirect("a", "A", "member", "MemberPass123!")
+	a := env.newClient()
+	a.login("a", "MemberPass123!")
+
+	body, send := io.Pipe()
+	form := multipart.NewWriter(send)
+	go func() {
+		done, _ := form.CreateFormFile("files", "first.bin")
+		_, _ = done.Write(make([]byte, 100_000))
+		cut, _ := form.CreateFormFile("files", "second.bin")
+		_, _ = cut.Write(make([]byte, 100_000))
+		_ = send.CloseWithError(io.ErrUnexpectedEOF)
+	}()
+	req, _ := http.NewRequest(http.MethodPost, a.base+"/api/chat", body)
+	req.Header.Set("Content-Type", form.FormDataContentType())
+	req.Header.Set(auth.CSRFHeaderName, a.csrf)
+	if resp, err := a.http.Do(req); err == nil {
+		_ = resp.Body.Close()
+		if resp.StatusCode < 400 {
+			t.Fatalf("a cut-off upload returned %d", resp.StatusCode)
+		}
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		left, _ := os.ReadDir(filepath.Join(env.dir, "uploads"))
+		if len(left) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("files left after an interrupted upload: %v", left)
+		}
+	}
+	if messages, _ := a.chat(""); len(messages) != 0 {
+		t.Fatalf("a cut-off upload posted a message: %v", messages)
 	}
 }

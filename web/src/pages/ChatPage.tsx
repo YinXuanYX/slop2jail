@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, Loader2, Paperclip, Send, Trash2 } from 'lucide-react';
-import { apiFetch, ApiError } from '../lib/api';
+import { apiFetch, ApiError, uploadForm } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { AttachmentList } from '../components/chat/AttachmentList';
 import { PendingFiles } from '../components/chat/PendingFiles';
 import { Dialog } from '../components/ui/Dialog';
 import { StatusBanner } from '../components/ui/StatusBanner';
-import { fileProblem, MAX_FILES, prepareFile } from '../lib/chatFiles';
+import { prepareFile } from '../lib/chatFiles';
 import type { ChatMessage, ChatPage as ChatPageData } from '../types/facet';
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
@@ -41,7 +41,7 @@ export function ChatPage() {
   const [draft, setDraft] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [preparing, setPreparing] = useState(0);
-  const [uploading, setUploading] = useState(0);
+  const [upload, setUpload] = useState<{ percent: number; cancel: () => void } | null>(null);
   const [dropping, setDropping] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
@@ -148,16 +148,16 @@ export function ChatPage() {
     if (picked.length === 0) return;
     setSendError(null);
     setPreparing((n) => n + 1);
-    const ready = await Promise.all(picked.map(prepareFile));
+    // One at a time: decoding a whole album at once can crash a phone browser.
+    for (const file of picked) {
+      const ready = await prepareFile(file);
+      setFiles((prev) => [...prev, ready]);
+    }
     setPreparing((n) => n - 1);
-    const problem = ready.map(fileProblem).find(Boolean);
-    if (problem) setSendError(problem);
-    const usable = ready.filter((file) => !fileProblem(file));
-    if (files.length + usable.length > MAX_FILES) setSendError(`You can attach up to ${MAX_FILES} files per message.`);
-    setFiles((prev) => [...prev, ...usable].slice(0, MAX_FILES));
   };
 
-  const canSend = preparing === 0 && (draft.trim() !== '' || files.length > 0);
+  // Text can still be sent while files upload. A second batch of files waits its turn.
+  const canSend = preparing === 0 && (files.length > 0 ? !upload : draft.trim() !== '');
 
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -168,22 +168,26 @@ export function ChatPage() {
     setFiles([]);
     setSendError(null);
     atBottomRef.current = true;
-    if (sent.length > 0) setUploading((n) => n + 1);
+    const cancel = new AbortController();
     try {
-      let payload: FormData | string = JSON.stringify({ body });
       if (sent.length > 0) {
-        payload = new FormData();
-        payload.append('body', body);
-        for (const file of sent) payload.append('files', file, file.name);
+        const form = new FormData();
+        form.append('body', body);
+        for (const file of sent) form.append('files', file, file.name);
+        const showProgress = (done: number) =>
+          setUpload({ percent: Math.floor(done * 100), cancel: () => cancel.abort() });
+        showProgress(0);
+        await uploadForm('/api/chat', form, showProgress, cancel.signal);
+      } else {
+        await apiFetch('/api/chat', { method: 'POST', body: JSON.stringify({ body }) });
       }
-      await apiFetch('/api/chat', { method: 'POST', body: payload });
       void loadNewest();
     } catch (err) {
       setDraft((current) => current || body);
       setFiles((current) => (current.length > 0 ? current : sent));
-      setSendError(errorText(err, 'Could not send that message.'));
+      if (!cancel.signal.aborted) setSendError(errorText(err, 'Could not send that message.'));
     } finally {
-      if (sent.length > 0) setUploading((n) => n - 1);
+      if (sent.length > 0) setUpload(null);
     }
   };
 
@@ -345,11 +349,27 @@ export function ChatPage() {
               {sendError}
             </p>
           )}
-          {(preparing > 0 || uploading > 0) && (
+          {preparing > 0 && (
             <p role="status" className="mb-2 flex items-center gap-2 text-sm text-[var(--facet-text-muted)]">
               <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
-              {preparing > 0 ? 'Preparing files...' : 'Sending files...'}
+              Preparing files...
             </p>
+          )}
+          {upload && (
+            <div className="mb-2 flex items-center gap-3 text-sm">
+              <progress
+                aria-label="Upload progress"
+                value={upload.percent}
+                max={100}
+                className="h-2 min-w-0 flex-1 accent-[var(--facet-accent)]"
+              />
+              <span className="w-24 text-right tabular-nums">
+                {upload.percent < 100 ? `${upload.percent}%` : 'Finishing...'}
+              </span>
+              <button type="button" onClick={upload.cancel} className="app-btn-ghost min-h-9 px-2.5 text-sm">
+                Cancel
+              </button>
+            </div>
           )}
           <PendingFiles files={files} onRemove={(file) => setFiles((prev) => prev.filter((item) => item !== file))} />
           <div className="flex items-end gap-2">

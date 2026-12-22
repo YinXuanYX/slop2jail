@@ -2,10 +2,9 @@ package api
 
 import (
 	"context"
-	"fmt"
+	"io"
 	"math"
 	"mime"
-	"mime/multipart"
 	"net/http"
 	"slices"
 	"strconv"
@@ -19,13 +18,13 @@ import (
 
 const (
 	chatPageSize = 50
-	chatMaxFiles = 4
 )
 
 type chatAttachmentView struct {
 	ID     string `json:"id"`
 	URL    string `json:"url"`
 	Name   string `json:"name"`
+	Mime   string `json:"mime"`
 	Size   int64  `json:"size"`
 	Width  int64  `json:"width,omitempty"`
 	Height int64  `json:"height,omitempty"`
@@ -50,7 +49,7 @@ func (s *Server) chatAttachments(ctx context.Context, messageIDs ...int64) (map[
 	}
 	for _, a := range rows {
 		byMessage[a.MessageID] = append(byMessage[a.MessageID], chatAttachmentView{
-			ID: a.ID, URL: "/api/chat/attachments/" + a.ID, Name: a.Name, Size: a.Size, Width: a.Width, Height: a.Height,
+			ID: a.ID, URL: "/api/chat/attachments/" + a.ID, Name: a.Name, Mime: a.Mime, Size: a.Size, Width: a.Width, Height: a.Height,
 		})
 	}
 	return byMessage, nil
@@ -106,51 +105,72 @@ func (s *Server) handleListChat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"messages": messages, "hasMore": hasMore})
 }
 
-// readChatForm accepts plain JSON, or a multipart form when files are attached.
-func readChatForm(w http.ResponseWriter, r *http.Request) (body string, files []*multipart.FileHeader, err error) {
+type chatUpload struct {
+	uploads.ChatFile
+	name string
+}
+
+// readChatForm accepts plain JSON, or a multipart form when files are attached. Files have no size limit:
+// they stream to disk as they arrive, so memory use stays flat. The caller owns the returned files, even on error.
+func (s *Server) readChatForm(r *http.Request) (body string, files []chatUpload, err error) {
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		var req struct {
 			Body string `json:"body"`
 		}
-		if err := decodeJSON(r, &req); err != nil {
-			return "", nil, fmt.Errorf("invalid chat message")
+		err := decodeJSON(r, &req)
+		return req.Body, nil, err
+	}
+	form, err := r.MultipartReader()
+	if err != nil {
+		return "", nil, err
+	}
+	for {
+		part, err := form.NextPart()
+		if err == io.EOF {
+			return body, files, nil
 		}
-		return req.Body, nil, nil
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, chatMaxFiles*uploads.MaxChatFileBytes+64*1024)
-	// Anything past 1 MB waits in a temp file, which keeps large uploads out of memory.
-	if err := r.ParseMultipartForm(1 << 20); err != nil {
-		return "", nil, fmt.Errorf("attachments are too large or the upload was interrupted")
-	}
-	files = r.MultipartForm.File["files"]
-	if len(files) > chatMaxFiles {
-		return "", nil, fmt.Errorf("attach at most %d files", chatMaxFiles)
-	}
-	for _, f := range files {
-		if f.Size == 0 {
-			return "", nil, fmt.Errorf("%s is empty", f.Filename)
+		if err != nil {
+			return "", files, err
 		}
-		if f.Size > uploads.MaxChatFileBytes {
-			return "", nil, fmt.Errorf("%s is larger than %d MB", f.Filename, uploads.MaxChatFileBytes>>20)
+		switch part.FormName() {
+		case "body":
+			text, err := io.ReadAll(http.MaxBytesReader(nil, part, 1<<20))
+			if err != nil {
+				return "", files, err
+			}
+			body = string(text)
+		case "files":
+			f, err := s.Uploads.SaveChatFile(part, part.Header.Get("Content-Type"))
+			if err != nil {
+				return "", files, err
+			}
+			files = append(files, chatUpload{f, part.FileName()})
 		}
 	}
-	return r.FormValue("body"), files, nil
 }
 
 func (s *Server) handleSendChat(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())
-	body, files, err := readChatForm(w, r)
+	if !s.ChatLim.Allow(u.MemberID) {
+		writeError(w, http.StatusTooManyRequests, "You are sending messages too fast. Wait a few seconds.")
+		return
+	}
+	body, files, err := s.readChatForm(r)
+	sent := false
+	defer func() {
+		if !sent {
+			for _, f := range files {
+				s.Uploads.DeleteChatFile(f.ID)
+			}
+		}
+	}()
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusBadRequest, "The message did not arrive. The upload was cut off, the text is over 1 MB, or the server is out of space.")
 		return
 	}
 	body = strings.TrimSpace(body)
 	if body == "" && len(files) == 0 {
 		writeError(w, http.StatusBadRequest, "write a message or attach a file")
-		return
-	}
-	if !s.ChatLim.Allow(u.MemberID) {
-		writeError(w, http.StatusTooManyRequests, "You are sending messages too fast. Wait a few seconds.")
 		return
 	}
 
@@ -159,6 +179,7 @@ func (s *Server) handleSendChat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to send message")
 		return
 	}
+	sent = true
 	attachments, err := s.chatAttachments(r.Context(), m.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load chat attachments")
@@ -174,30 +195,13 @@ func (s *Server) handleSendChat(w http.ResponseWriter, r *http.Request) {
 	}})
 }
 
-// saveChatMessage stores the message with all of its files, or nothing.
-func (s *Server) saveChatMessage(ctx context.Context, memberID, body string, files []*multipart.FileHeader) (msg sqlcdb.ChatMessage, err error) {
-	// Files are written before the transaction, so a slow disk never holds the only database connection.
-	saved := make([]uploads.ChatFile, 0, len(files))
-	defer func() {
-		if err != nil {
-			for _, f := range saved {
-				s.Uploads.Delete(f.ID)
-			}
-		}
-	}()
-	for _, header := range files {
-		src, err := header.Open()
-		if err != nil {
+// saveChatMessage records the message with all of its files, or nothing.
+func (s *Server) saveChatMessage(ctx context.Context, memberID, body string, files []chatUpload) (msg sqlcdb.ChatMessage, err error) {
+	for _, f := range files {
+		if err := s.Uploads.KeepChatFile(f.ID); err != nil {
 			return msg, err
 		}
-		f, err := s.Uploads.SaveChatFile(src)
-		_ = src.Close()
-		if err != nil {
-			return msg, err
-		}
-		saved = append(saved, f)
 	}
-
 	tx, err := s.Store.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return msg, err
@@ -212,9 +216,9 @@ func (s *Server) saveChatMessage(ctx context.Context, memberID, body string, fil
 	if err != nil {
 		return msg, err
 	}
-	for i, f := range saved {
+	for _, f := range files {
 		if err := q.CreateChatAttachment(ctx, sqlcdb.CreateChatAttachmentParams{
-			ID: f.ID, MessageID: msg.ID, Name: files[i].Filename, Mime: f.Mime,
+			ID: f.ID, MessageID: msg.ID, Name: f.name, Mime: f.Mime,
 			Size: f.Size, Width: int64(f.Width), Height: int64(f.Height),
 		}); err != nil {
 			return msg, err
@@ -229,9 +233,9 @@ func (s *Server) handleServeChatAttachment(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusNotFound, "attachment not found")
 		return
 	}
-	// Only verified images open in the browser. Anything else, HTML included, can only be downloaded.
+	// Pictures and videos open in the browser. Anything else, HTML included, can only be downloaded.
 	disposition := "attachment"
-	if a.Width > 0 {
+	if a.Width > 0 || strings.HasPrefix(a.Mime, "video/") {
 		disposition = "inline"
 	}
 	w.Header().Set("Content-Type", a.Mime)
@@ -266,7 +270,7 @@ func (s *Server) handleDeleteChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, a := range attachments[id] {
-		s.Uploads.Delete(a.ID)
+		s.Uploads.DeleteChatFile(a.ID)
 	}
 	s.Hub.BroadcastChat("chat_deleted", id)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
