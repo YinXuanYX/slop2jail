@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"io"
 	"math"
 	"mime"
@@ -37,6 +39,9 @@ type chatMessageView struct {
 	Mentions    []chatMentionView    `json:"mentions"`
 	Author      AuthorView           `json:"author"`
 	CreatedAt   string               `json:"createdAt"`
+	EditedAt    string               `json:"editedAt,omitempty"`
+	ReplyTo     *chatQuoteView       `json:"replyTo,omitempty"`
+	Reactions   []chatReactionView   `json:"reactions"`
 }
 
 func (s *Server) chatAttachments(ctx context.Context, messageIDs ...int64) (map[int64][]chatAttachmentView, error) {
@@ -93,14 +98,27 @@ func (s *Server) chatPage(ctx context.Context, viewerID string, before int64, li
 	slices.Reverse(rows)
 
 	ids := make([]int64, 0, len(rows))
+	var quotedIDs []int64
 	for _, m := range rows {
 		ids = append(ids, m.ID)
+		if m.ReplyTo.Valid {
+			quotedIDs = append(quotedIDs, m.ReplyTo.Int64)
+		}
 	}
 	attachments, err := s.chatAttachments(ctx, ids...)
 	if err != nil {
 		return nil, false, err
 	}
 	mentions, err := s.chatMentions(ctx, viewerID, ids...)
+	if err != nil {
+		return nil, false, err
+	}
+
+	reactions, err := s.chatReactions(ctx, viewerID, ids...)
+	if err != nil {
+		return nil, false, err
+	}
+	quotes, err := s.chatQuotes(ctx, viewerID, quotedIDs...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -114,9 +132,24 @@ func (s *Server) chatPage(ctx context.Context, viewerID string, before int64, li
 			Mentions:    mentions[m.ID],
 			Author:      sanitizeAuthor(m.MemberID, m.DisplayName, m.Username, false, viewerID),
 			CreatedAt:   m.CreatedAt,
+			EditedAt:    m.EditedAt.String,
+			ReplyTo:     quotes[m.ReplyTo.Int64],
+			Reactions:   reactions[m.ID],
 		})
 	}
 	return messages, hasMore, nil
+}
+
+// chatMessage loads one message as viewerID sees it.
+func (s *Server) chatMessage(ctx context.Context, viewerID string, id int64) (*chatMessageView, error) {
+	page, _, err := s.chatPage(ctx, viewerID, id+1, 1)
+	if err != nil {
+		return nil, err
+	}
+	if len(page) == 0 || page[0].ID != id {
+		return nil, sql.ErrNoRows
+	}
+	return &page[0], nil
 }
 
 type chatUpload struct {
@@ -124,41 +157,60 @@ type chatUpload struct {
 	name string
 }
 
+type chatDraft struct {
+	body    string
+	replyTo sql.NullInt64
+	files   []chatUpload
+}
+
 // readChatForm accepts plain JSON, or a multipart form when files are attached. Files have no size limit:
 // they stream to disk as they arrive, so memory use stays flat. The caller owns the returned files, even on error.
-func (s *Server) readChatForm(r *http.Request) (body string, files []chatUpload, err error) {
+func (s *Server) readChatForm(r *http.Request) (draft chatDraft, err error) {
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		var req struct {
-			Body string `json:"body"`
+			Body    string `json:"body"`
+			ReplyTo int64  `json:"replyTo"`
 		}
 		err := decodeJSON(r, &req)
-		return req.Body, nil, err
+		draft.body = req.Body
+		draft.replyTo = sql.NullInt64{Int64: req.ReplyTo, Valid: req.ReplyTo != 0}
+		return draft, err
 	}
 	form, err := r.MultipartReader()
 	if err != nil {
-		return "", nil, err
+		return draft, err
 	}
 	for {
 		part, err := form.NextPart()
 		if err == io.EOF {
-			return body, files, nil
+			return draft, nil
 		}
 		if err != nil {
-			return "", files, err
+			return draft, err
 		}
 		switch part.FormName() {
+		case "replyTo":
+			text, err := io.ReadAll(io.LimitReader(part, 32))
+			if err != nil {
+				return draft, err
+			}
+			id, err := strconv.ParseInt(string(text), 10, 64)
+			if err != nil {
+				return draft, err
+			}
+			draft.replyTo = sql.NullInt64{Int64: id, Valid: true}
 		case "body":
 			text, err := io.ReadAll(http.MaxBytesReader(nil, part, 1<<20))
 			if err != nil {
-				return "", files, err
+				return draft, err
 			}
-			body = string(text)
+			draft.body = string(text)
 		case "files":
 			f, err := s.Uploads.SaveChatFile(part, part.Header.Get("Content-Type"))
 			if err != nil {
-				return "", files, err
+				return draft, err
 			}
-			files = append(files, chatUpload{f, part.FileName()})
+			draft.files = append(draft.files, chatUpload{f, part.FileName()})
 		}
 	}
 }
@@ -169,11 +221,11 @@ func (s *Server) handleSendChat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "You are sending messages too fast. Wait a few seconds.")
 		return
 	}
-	body, files, err := s.readChatForm(r)
+	draft, err := s.readChatForm(r)
 	sent := false
 	defer func() {
 		if !sent {
-			for _, f := range files {
+			for _, f := range draft.files {
 				s.Uploads.DeleteChatFile(f.ID)
 			}
 		}
@@ -182,83 +234,81 @@ func (s *Server) handleSendChat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "The message did not arrive. The upload was cut off, the text is over 1 MB, or the server is out of space.")
 		return
 	}
-	body = strings.TrimSpace(body)
-	if body == "" && len(files) == 0 {
+	draft.body = strings.TrimSpace(draft.body)
+	if draft.body == "" && len(draft.files) == 0 {
 		writeError(w, http.StatusBadRequest, "write a message or attach a file")
 		return
 	}
 
-	m, mentioned, err := s.saveChatMessage(r.Context(), u.MemberID, body, files)
+	id, mentioned, err := s.saveChatMessage(r.Context(), u.MemberID, draft)
+	if errors.Is(err, errReplyGone) {
+		writeError(w, http.StatusConflict, "The message you are replying to was deleted.")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to send message")
 		return
 	}
 	sent = true
-	attachments, err := s.chatAttachments(r.Context(), m.ID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to load chat attachments")
-		return
-	}
-	mentions, err := s.chatMentions(r.Context(), u.MemberID, m.ID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to load chat mentions")
-		return
-	}
-	s.Hub.BroadcastChat("chat_message", m.ID, mentioned...)
-	writeJSON(w, http.StatusCreated, map[string]any{"message": chatMessageView{
-		ID:          m.ID,
-		Body:        m.Body,
-		Attachments: attachments[m.ID],
-		Mentions:    mentions[m.ID],
-		Author:      sanitizeAuthor(u.MemberID, u.DisplayName, u.Username, false, u.MemberID),
-		CreatedAt:   m.CreatedAt,
-	}})
+	s.Hub.BroadcastChat("chat_message", id, mentioned...)
+	s.writeChatMessage(w, r, http.StatusCreated, id)
 }
 
+func (s *Server) writeChatMessage(w http.ResponseWriter, r *http.Request, status int, id int64) {
+	u, _ := auth.UserFromContext(r.Context())
+	m, err := s.chatMessage(r.Context(), u.MemberID, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load message")
+		return
+	}
+	writeJSON(w, status, map[string]any{"message": m})
+}
+
+var errReplyGone = errors.New("replied-to message is gone")
+
 // saveChatMessage records the message with all of its files and tags, or nothing. mentioned holds the ids of
-// the tagged members. Tagging yourself does nothing.
-func (s *Server) saveChatMessage(ctx context.Context, memberID, body string, files []chatUpload) (msg sqlcdb.ChatMessage, mentioned []string, err error) {
-	for _, f := range files {
+// the members it notifies.
+func (s *Server) saveChatMessage(ctx context.Context, memberID string, draft chatDraft) (id int64, mentioned []string, err error) {
+	for _, f := range draft.files {
 		if err := s.Uploads.KeepChatFile(f.ID); err != nil {
-			return msg, nil, err
+			return 0, nil, err
 		}
 	}
 	tx, err := s.Store.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return msg, nil, err
+		return 0, nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := s.Store.Queries.WithTx(tx)
-	msg, err = q.CreateChatMessage(ctx, sqlcdb.CreateChatMessageParams{
+	if draft.replyTo.Valid {
+		if _, err := q.GetChatMessage(ctx, draft.replyTo.Int64); errors.Is(err, sql.ErrNoRows) {
+			return 0, nil, errReplyGone
+		} else if err != nil {
+			return 0, nil, err
+		}
+	}
+	id, err = q.CreateChatMessage(ctx, sqlcdb.CreateChatMessageParams{
 		MemberID:  memberID,
-		Body:      body,
+		Body:      draft.body,
 		CreatedAt: auth.NowUTC(),
+		ReplyTo:   draft.replyTo,
 	})
 	if err != nil {
-		return msg, nil, err
+		return 0, nil, err
 	}
-	for _, f := range files {
+	for _, f := range draft.files {
 		if err := q.CreateChatAttachment(ctx, sqlcdb.CreateChatAttachmentParams{
-			ID: f.ID, MessageID: msg.ID, Name: f.name, Mime: f.Mime,
+			ID: f.ID, MessageID: id, Name: f.name, Mime: f.Mime,
 			Size: f.Size, Width: int64(f.Width), Height: int64(f.Height),
 		}); err != nil {
-			return msg, nil, err
+			return 0, nil, err
 		}
 	}
-	members, err := q.ListMentionableMembers(ctx)
+	mentioned, err = syncMentions(ctx, q, id, memberID, draft.body, draft.replyTo)
 	if err != nil {
-		return msg, nil, err
+		return 0, nil, err
 	}
-	for _, m := range findMentions(body, members) {
-		if m.ID == memberID {
-			continue
-		}
-		if err := q.CreateChatMention(ctx, sqlcdb.CreateChatMentionParams{MessageID: msg.ID, MemberID: m.ID}); err != nil {
-			return msg, nil, err
-		}
-		mentioned = append(mentioned, m.ID)
-	}
-	return msg, mentioned, tx.Commit()
+	return id, mentioned, tx.Commit()
 }
 
 func (s *Server) handleServeChatAttachment(w http.ResponseWriter, r *http.Request) {

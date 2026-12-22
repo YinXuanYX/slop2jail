@@ -51,6 +51,48 @@ export function burst(from: HTMLElement, motion: MotionMode, pieces = 22) {
   void Promise.allSettled(flights).then(() => layer.remove());
 }
 
+/** A reaction bubbling up from where it was picked. */
+export function popEmoji(from: HTMLElement, emoji: string, motion: MotionMode) {
+  if (motion === 'reduced') return;
+  const rect = from.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText =
+    `position:fixed;z-index:70;pointer-events:none;left:${rect.left + rect.width / 2}px;top:${rect.top + rect.height / 2}px`;
+  const flights = Array.from({ length: motion === 'balanced' ? 3 : 7 }, (_, i) => {
+    const bit = document.createElement('i');
+    bit.textContent = emoji;
+    bit.style.cssText = `position:absolute;font-style:normal;line-height:1;font-size:${i === 0 ? 34 : 14 + Math.random() * 12}px`;
+    layer.append(bit);
+    const x = i === 0 ? 0 : (Math.random() - 0.5) * 130;
+    const y = i === 0 ? -64 : -50 - Math.random() * 80;
+    const tilt = (Math.random() - 0.5) * 70;
+    return bit.animate(
+      [
+        { transform: 'translate(-50%, -50%) scale(0.2)', opacity: 1, easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)' },
+        { transform: `translate(calc(-50% + ${x * 0.8}px), calc(-50% + ${y * 0.8}px)) scale(1.15) rotate(${tilt}deg)`, opacity: 1, offset: 0.5 },
+        { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y - 26}px)) scale(0.7) rotate(${tilt * 1.4}deg)`, opacity: 0 },
+      ],
+      { duration: 700 + Math.random() * 350, fill: 'both' },
+    ).finished;
+  });
+  document.body.append(layer);
+  void Promise.allSettled(flights).then(() => layer.remove());
+}
+
+/** Points out the message a jump landed on. Only a colour change, so it runs with reduced motion too. */
+export function flashMessage(row: HTMLElement) {
+  row.animate(
+    [
+      { backgroundColor: 'transparent' },
+      { backgroundColor: 'color-mix(in srgb, var(--facet-accent) 26%, transparent)', offset: 0.3 },
+      { backgroundColor: 'color-mix(in srgb, var(--facet-accent) 26%, transparent)', offset: 0.55 },
+      { backgroundColor: 'transparent' },
+    ],
+    { duration: 1700, easing: 'ease-in-out' },
+  );
+}
+
 /** Your name gets highlighted by hand: the marker sweeps across it, the name pops, the message takes the knock. */
 export function strikeTag(name: HTMLElement, motion: MotionMode) {
   if (motion === 'reduced') return;

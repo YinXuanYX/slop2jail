@@ -102,7 +102,9 @@ func (s *Server) buildRouter() chi.Router {
 		// Group chat
 		r.Get("/api/chat", s.handleListChat)
 		r.Post("/api/chat", s.handleSendChat)
+		r.Patch("/api/chat/{messageId}", s.handleEditChat)
 		r.Delete("/api/chat/{messageId}", s.handleDeleteChat)
+		r.Post("/api/chat/{messageId}/reactions", s.handleReactToChat)
 		r.Get("/api/chat/attachments/{attachmentId}", s.handleServeChatAttachment)
 		r.Get("/api/chat/members", s.handleListMentionable)
 		r.Get("/api/chat/mentions", s.handleUnseenMentions)

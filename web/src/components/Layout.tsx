@@ -45,7 +45,7 @@ const MOBILE_MORE = NAV.filter((item) => !MOBILE_PRIMARY_ROUTES.includes(item.to
 const mobileLinkClass =
   'app-nav-link flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-xs leading-none font-semibold focus-visible:outline-offset-0';
 
-/** Marks the chat icon: "@" and a count when someone tagged you, a dot for other new messages. */
+/** Marks the chat icon: "@" and a count when someone tagged you or replied to you, a dot for other new messages. */
 export function UnreadDot() {
   const { unseenMentions } = useApp();
   if (unseenMentions.length > 0) {
@@ -55,7 +55,7 @@ export function UnreadDot() {
         className="tag-badge absolute -top-3 -right-2 rounded-full bg-[var(--facet-accent)] px-1.5 text-[11px] leading-[17px] font-extrabold text-[var(--app-accent-ink)]"
       >
         <span aria-hidden="true">@{unseenMentions.length > 1 && unseenMentions.length}</span>
-        <span className="sr-only">You were tagged</span>
+        <span className="sr-only">Someone tagged you or replied to you</span>
       </span>
     );
   }
