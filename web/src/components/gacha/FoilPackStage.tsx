@@ -124,7 +124,6 @@ function pullToCard(pull: GachaPullResult, index: number): HoloCardData {
       ratingCount: p.ratingCount,
       avatarSeed: p.avatarSeed || p.displayName,
       avatarUrl: p.hasAvatar ? p.avatarUrl : undefined,
-      overallMarks: p.overallScore,
       attributeAverages: {
         looks: p.looks,
         competence: p.competence,
@@ -186,10 +185,7 @@ export function FoilPackStage({
   const cards = useMemo(() => batch.pulls.map((p, idx) => pullToCard(p, idx)), [batch.pulls]);
 
   const sortedSummaryCards = useMemo(() => {
-    return [...cards].sort((a, b) => {
-      if (b.rarity !== a.rarity) return b.rarity - a.rarity;
-      return (b.overallMarks ?? 0) - (a.overallMarks ?? 0);
-    });
+    return [...cards].sort((a, b) => b.rarity - a.rarity);
   }, [cards]);
 
   useEffect(() => {

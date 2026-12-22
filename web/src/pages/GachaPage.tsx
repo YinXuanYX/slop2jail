@@ -136,7 +136,6 @@ function collectionEntryToCard(entry: CollectionEntry, idx: number): HoloCardDat
     ratingCount: p.ratingCount,
     avatarSeed: p.avatarSeed || p.displayName,
     avatarUrl: p.hasAvatar ? p.avatarUrl : undefined,
-    overallMarks: p.overallScore,
     attributeAverages: {
       looks: p.looks,
       competence: p.competence,
@@ -213,7 +212,7 @@ export function GachaPage() {
   const [loading, setLoading] = useState(true);
   const [pulling, setPulling] = useState(false);
   const [activeBatch, setActiveBatch] = useState<GachaBatchResponse | null>(null);
-  const [inspectedBinderCard, setInspectedBinderCard] = useState<HoloCardData | null>(null);
+  const [inspectedBinderId, setInspectedBinderId] = useState<string | null>(null);
   const [muted, setMuted] = useState(() => {
     try {
       return localStorage.getItem('facet_gacha_muted') === '1';
@@ -307,6 +306,11 @@ export function GachaPage() {
       setPulling(false);
     }
   };
+
+  // Looked up on every render so an open card follows live rating updates.
+  const inspectedIndex = collection?.entries.findIndex((e) => e.owned && e.profile.id === inspectedBinderId) ?? -1;
+  const inspectedBinderCard =
+    collection && inspectedIndex >= 0 ? collectionEntryToCard(collection.entries[inspectedIndex], inspectedIndex) : null;
 
   const currentBanner = state?.banners[bannerKey] ?? null;
   const featured5 = currentBanner?.featured5 ?? state?.pools.fiveStars[0] ?? null;
@@ -615,7 +619,7 @@ export function GachaPage() {
                       size="compact"
                       interactiveTilt
                       reducedMotion={isReduced}
-                      onClick={() => setInspectedBinderCard(card)}
+                      onClick={() => setInspectedBinderId(card.id)}
                     />
                   );
                 }
@@ -734,7 +738,7 @@ export function GachaPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setInspectedBinderCard(null)}
+            onClick={() => setInspectedBinderId(null)}
             className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/80 backdrop-blur-lg p-4"
           >
             <motion.div
@@ -753,7 +757,7 @@ export function GachaPage() {
             </motion.div>
             <button
               type="button"
-              onClick={() => setInspectedBinderCard(null)}
+              onClick={() => setInspectedBinderId(null)}
               className="app-btn-secondary min-h-11 px-6 text-[15px]"
             >
               Close Inspector

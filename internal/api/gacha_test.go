@@ -30,12 +30,20 @@ func TestGachaPoolsPullsPityHistoryAndCollection(t *testing.T) {
 		return pid
 	}
 
-	makeRated("Sora Apex", 92, 90, 88, 86, 84)   // 88.0 -> 5*
-	makeRated("Elena Prime", 84, 86, 82, 80, 83) // 83.0 -> 5*
-	makeRated("Toby Chill", 70, 72, 74, 68, 66)  // 70.0 -> 4*
-	makeRated("Rohan Cozy", 62, 65, 68, 60, 55)  // 62.0 -> 3*
-	makeRated("Milo Mid", 50, 52, 54, 48, 46)    // 50.0 -> 2*
-	makeRated("Niko Low", 35, 38, 40, 32, 30)    // 35.0 -> 1*
+	makeRated("Sora Apex", 92, 90, 88, 86, 84)          // 88.0 -> 5*
+	makeRated("Elena Prime", 84, 86, 82, 80, 83)        // 83.0 -> 5*
+	toby := makeRated("Toby Chill", 70, 72, 74, 68, 66) // 70.0 -> 4*
+	makeRated("Rohan Cozy", 62, 65, 68, 60, 55)         // 62.0 -> 3*
+	makeRated("Milo Mid", 50, 52, 54, 48, 46)           // 50.0 -> 2*
+	makeRated("Niko Low", 35, 38, 40, 32, 30)           // 35.0 -> 1*
+
+	// A second rater gives Toby fractional averages: 70.5, 71.5, 74.5, 67.5, 66.5.
+	resp, _ := c2.doJSON(http.MethodPut, "/api/profiles/"+toby+"/rating", map[string]any{
+		"looks": 71, "competence": 71, "real": 75, "humble": 67, "normality": 67,
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("second rating failed: %d", resp.StatusCode)
+	}
 
 	resp, state := c1.doJSON(http.MethodGet, "/api/gacha/state", nil)
 	if resp.StatusCode != http.StatusOK {
@@ -83,6 +91,21 @@ func TestGachaPoolsPullsPityHistoryAndCollection(t *testing.T) {
 	resp, col := c1.doJSON(http.MethodGet, "/api/gacha/collection", nil)
 	if resp.StatusCode != http.StatusOK || int(col["ownedCount"].(float64)) < 1 {
 		t.Fatalf("expected >=1 owned profile in collection after 10-pull, got %v", col)
+	}
+
+	// Card stats must be the same numbers the profile page shows.
+	for _, raw := range col["entries"].([]any) {
+		card := raw.(map[string]any)["profile"].(map[string]any)
+		resp, detail := c1.doJSON(http.MethodGet, "/api/profiles/"+card["id"].(string), nil)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("profile detail failed: %d", resp.StatusCode)
+		}
+		stats := detail["stats"].(map[string]any)
+		for _, key := range []string{"looks", "competence", "real", "humble", "normality", "ratingCount"} {
+			if card[key] != stats[key] {
+				t.Fatalf("%s %s: card shows %v, profile shows %v", card["displayName"], key, card[key], stats[key])
+			}
+		}
 	}
 
 	resp, _ = c1.doJSON(http.MethodPost, "/api/gacha/pull", map[string]any{"banner": "featured", "count": 5})

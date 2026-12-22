@@ -94,10 +94,12 @@
   gap: 1.7cqw;
   font-size: 6cqw;
 }
-.holo-ranking strong { line-height: .94; letter-spacing: -.045em; }
 .holo-stars { display: flex; gap: .35cqw; color: var(--metal); }
 .holo-stars svg { width: 4.6cqw; height: 4.6cqw; }
 .holo-tier { letter-spacing: .12em; font-size: 5.3cqw; padding-left: .12em; }
+.holo-ranking:not(.holo-item) { top: 17cqw; gap: 2.2cqw; }
+.holo-ranking:not(.holo-item) .holo-stars svg { width: 5.4cqw; height: 5.4cqw; }
+.holo-ranking:not(.holo-item) .holo-tier { font-weight: 700; font-size: 8cqw; letter-spacing: .02em; padding: 0; }
 .holo-category {
   width: 95%;
   padding-top: 2cqw;
@@ -114,7 +116,7 @@
 .holo-item .holo-badge { margin-right: 9cqw; }
 .holo-name {
   position: absolute;
-  inset: 76cqw 7cqw auto;
+  inset: 74cqw 7cqw auto;
   height: 15cqw;
   display: grid;
   place-items: center;
@@ -127,21 +129,12 @@
 .holo-name span { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .holo-stats, .holo-lore {
   position: absolute;
-  inset: 94cqw 8cqw 12cqw;
-  display: grid;
-  grid-template: repeat(3, 1fr) / repeat(2, 1fr);
-  grid-auto-flow: column;
-  font-size: 7cqw;
+  inset: 90.5cqw 8cqw 11.5cqw;
 }
-.holo-stats::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 50%;
-  width: max(1px, .35cqw);
-  background: linear-gradient(transparent, var(--metal) 16% 84%, transparent);
-}
-.holo-stats div { display: flex; align-items: center; gap: 2.6cqw; }
-.holo-stats b { width: 50%; text-align: right; font-size: 8cqw; letter-spacing: -.02em; }
+.holo-stats { display: grid; grid-auto-rows: minmax(0, 1fr); margin: 0 3cqw; font-size: 5.8cqw; }
+.holo-stats div { display: flex; align-items: center; justify-content: space-between; }
+.holo-stats div + div { border-top: 1px solid color-mix(in srgb, var(--metal) 40%, transparent); }
+.holo-stats dd { margin: 0; font-weight: 700; font-size: 6.4cqw; }
 .holo-lore {
   display: flex;
   flex-direction: column;
@@ -168,7 +161,9 @@
 }
 .holo-imprint a { display: flex; align-items: center; gap: 1cqw; text-decoration: underline; text-underline-offset: .18em; }
 .holo-glare { position: absolute; inset: 0; transition: opacity .2s; mix-blend-mode: screen; pointer-events: none; }
-.holo-card[data-size=compact] :is(.holo-stats, .holo-lore) { bottom: 8cqw; }
+.holo-card[data-size=compact] :is(.holo-stats, .holo-lore) { bottom: 7cqw; }
+.holo-card[data-size=compact] .holo-stats { font-size: 6.8cqw; }
+.holo-card[data-size=compact] .holo-stats dd { font-size: 7.2cqw; }
 .holo-card[data-size=compact] .holo-category { font-size: 5.4cqw; }
 .holo-card[data-size=compact] .holo-badge { font-size: 5.6cqw; }
 .holo-card[data-size=compact] .holo-lore { font-size: 5.8cqw; }
