@@ -126,11 +126,19 @@ export interface ChatAttachment {
   height?: number;
 }
 
+/** A member who can be, or was, tagged with "@username". */
+export interface ChatMention {
+  username: string;
+  displayName: string;
+  isMe: boolean;
+}
+
 export interface ChatMessage {
   id: number;
   /** Empty when the message is only attachments. */
   body: string;
   attachments: ChatAttachment[];
+  mentions: ChatMention[];
   author: AuthorView;
   createdAt: string;
 }

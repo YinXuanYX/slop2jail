@@ -163,6 +163,94 @@
     margin-inline: -0.28em;
   }
 
+  /* ---------- tags in chat ---------- */
+  .tag-name {
+    display: inline-block;
+    max-width: 100%;
+    font-weight: 750;
+  }
+
+  .paper .tag-name:not(.marker) {
+    color: var(--app-secondary-fg);
+  }
+
+  .tag-name.marker {
+    background-repeat: no-repeat;
+    margin-inline: 0;
+  }
+
+  .tags-me {
+    box-shadow: 0 0 0 2.5px var(--facet-accent), 0 10px 26px -8px color-mix(in srgb, var(--facet-accent) 45%, transparent);
+  }
+
+  /* Lies under the same word in the message box, so it must not take up any room of its own. */
+  .tag-draft {
+    color: transparent;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--facet-accent) 32%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--facet-accent) 32%, transparent);
+  }
+
+  .tag-draft[data-fresh] {
+    animation: tag-lock 460ms ease-out;
+  }
+
+  .tag-badge {
+    animation: tag-badge 620ms cubic-bezier(0.2, 0.9, 0.25, 1.05);
+  }
+
+  .tag-wiggle {
+    animation: tag-wiggle 2.4s ease-in-out infinite;
+  }
+
+  /* Shipping tag on a string, hung from the top edge of the screen. */
+  .paper-tag {
+    --string: 44px;
+    transform-origin: 50% 0;
+    padding-top: var(--string);
+    filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.5));
+  }
+
+  .paper-tag-string {
+    position: absolute;
+    z-index: 1;
+    top: -200px;
+    left: calc(50% - 1px);
+    width: 2px;
+    height: calc(200px + var(--string) + 14px);
+    background: repeating-linear-gradient(160deg, #e9dcc0 0 3px, #a98f62 3px 5px);
+  }
+
+  .paper-tag-card {
+    border-radius: 8px;
+    background: linear-gradient(168deg, #f5f2e7, #eeeadd 38%, #e8e3d3);
+    clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%, 0 26px);
+  }
+
+  /* The reinforced hole the string goes through. */
+  .paper-tag-card::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--string) + 7px);
+    left: calc(50% - 9px);
+    width: 18px;
+    height: 18px;
+    border: 5px solid #c9763f;
+    border-radius: 50%;
+    background: #2b2330;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.tag-draft[data-fresh], .tag-badge, .tag-wiggle) {
+      animation: none;
+    }
+  }
+
+  [data-motion='reduced'] :is(.tag-draft[data-fresh], .tag-badge, .tag-wiggle),
+  [data-reduced='true'] .tag-badge {
+    animation: none;
+  }
+
   /* ---------- roster card ---------- */
   .roster-card {
     --tilt: 0deg;
@@ -409,6 +497,26 @@
   [data-motion='reduced'] :is(.roster-card, .roster-card::before, .hand > *, .scale > i) {
     transition: none;
   }
+}
+
+@keyframes tag-lock {
+  from {
+    background: var(--facet-accent);
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--facet-accent) 60%, transparent);
+  }
+}
+
+@keyframes tag-badge {
+  0% { transform: scale(0); }
+  45% { transform: scale(1.5) rotate(-14deg); }
+  70% { transform: scale(0.9) rotate(8deg); }
+}
+
+@keyframes tag-wiggle {
+  0%, 70%, 100% { transform: none; }
+  76% { transform: rotate(-18deg) scale(1.2); }
+  84% { transform: rotate(14deg) scale(1.2); }
+  92% { transform: rotate(-7deg); }
 }
 
 @keyframes deal {

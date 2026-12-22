@@ -11,7 +11,7 @@ import type { TabletopScene } from '../components/tabletop/tabletopScene';
 import '../components/tabletop/tabletop.css';
 
 export function TabletopPage() {
-  const { member, preferences, effectiveMotion, isOnline, sseConnected, subscribeLive, chatUnread, quickAddOpen,
+  const { member, preferences, effectiveMotion, isOnline, sseConnected, subscribeLive, chatUnread, unseenMentions, quickAddOpen,
     setQuickAddOpen, logout } = useApp();
   const navigate = useNavigate();
   const admin = member?.role === 'admin';
@@ -117,8 +117,8 @@ export function TabletopPage() {
           <Link className="desk-action" to="/dashboard" aria-label="Dashboard">
             <Home /><span>Dashboard</span>
           </Link>
-          <Link className="desk-action" to="/chat" aria-label={chatUnread ? 'Chat, unread messages' : 'Chat'}>
-            <span className="desk-icon"><MessagesSquare />{chatUnread && <UnreadDot />}</span><span>Chat</span>
+          <Link className="desk-action" to="/chat" aria-label={unseenMentions.length > 0 ? 'Chat, you were tagged' : chatUnread ? 'Chat, unread messages' : 'Chat'}>
+            <span className="desk-icon"><MessagesSquare />{(chatUnread || unseenMentions.length > 0) && <UnreadDot />}</span><span>Chat</span>
           </Link>
           <Link className="desk-action" to="/gacha" aria-label="Gacha Packs">
             <PackageOpen /><span>Gacha</span>

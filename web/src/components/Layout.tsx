@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Compass, LogOut, MessagesSquare, MoreHorizontal, PackageOpen, Plus, WifiOff, X, type LucideIcon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Member } from '../types/facet';
+import { TagBanner } from './chat/TagBanner';
 import { FacetLogo } from './FacetLogo';
 import { QuickAddModal } from './QuickAddModal';
 import { destinations, type Route } from './tabletop/tabletopConfig';
@@ -44,7 +45,20 @@ const MOBILE_MORE = NAV.filter((item) => !MOBILE_PRIMARY_ROUTES.includes(item.to
 const mobileLinkClass =
   'app-nav-link flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-xs leading-none font-semibold focus-visible:outline-offset-0';
 
+/** Marks the chat icon: "@" and a count when someone tagged you, a dot for other new messages. */
 export function UnreadDot() {
+  const { unseenMentions } = useApp();
+  if (unseenMentions.length > 0) {
+    return (
+      <span
+        key={unseenMentions.length}
+        className="tag-badge absolute -top-3 -right-2 rounded-full bg-[var(--facet-accent)] px-1.5 text-[11px] leading-[17px] font-extrabold text-[var(--app-accent-ink)]"
+      >
+        <span aria-hidden="true">@{unseenMentions.length > 1 && unseenMentions.length}</span>
+        <span className="sr-only">You were tagged</span>
+      </span>
+    );
+  }
   return (
     <span className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-[#ff6b6b] shadow-[0_0_0_2px_var(--facet-surface)]">
       <span className="sr-only">Unread messages</span>
@@ -53,12 +67,12 @@ export function UnreadDot() {
 }
 
 function NavIcon({ to, icon: Icon, size }: { to: NavRoute; icon: LucideIcon; size: number }) {
-  const { chatUnread } = useApp();
+  const { chatUnread, unseenMentions } = useApp();
   const { pathname } = useLocation();
   return (
     <span className="relative">
       <Icon aria-hidden="true" size={size} />
-      {to === '/chat' && chatUnread && pathname !== '/chat' && <UnreadDot />}
+      {to === '/chat' && (chatUnread || unseenMentions.length > 0) && pathname !== '/chat' && <UnreadDot />}
     </span>
   );
 }
@@ -291,6 +305,7 @@ function GlobalOverlays() {
   return (
     <>
       <QuickAddModal />
+      <TagBanner />
       <div aria-live="polite" className="pointer-events-none fixed right-4 bottom-20 left-4 z-50 ml-auto flex max-w-sm flex-col items-end gap-2 lg:bottom-28">
         <AnimatePresence>
           {toasts.map(({ id, tone, message }) => (

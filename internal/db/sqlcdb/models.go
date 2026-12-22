@@ -45,6 +45,12 @@ type ChatAttachment struct {
 	Height    int64  `json:"height"`
 }
 
+type ChatMention struct {
+	MessageID int64  `json:"message_id"`
+	MemberID  string `json:"member_id"`
+	Seen      int64  `json:"seen"`
+}
+
 type ChatMessage struct {
 	ID        int64  `json:"id"`
 	MemberID  string `json:"member_id"`
@@ -170,6 +176,12 @@ type Profile struct {
 	CreatedAt                 string         `json:"created_at"`
 	UpdatedAt                 string         `json:"updated_at"`
 	Gender                    string         `json:"gender"`
+}
+
+type ProfilePortrait struct {
+	ProfileID string `json:"profile_id"`
+	Version   string `json:"version"`
+	Png       []byte `json:"png"`
 }
 
 type ProfileStat struct {
